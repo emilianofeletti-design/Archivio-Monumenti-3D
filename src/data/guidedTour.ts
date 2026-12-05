@@ -76,6 +76,12 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
         caption: 'Apparecchio lapideo in Pierre de Lutèce, fregi fogliati e balaustre gotiche traforate.',
       },
       {
+        url: '/src/assets/images/atlas_chandeliers_point_zero_1796464923966.jpg',
+        title: 'Point Zéro des Routes de France e Couronnes de Lumière',
+        alt: 'Medaglione ottagonale in bronzo del Point Zéro sul Parvis e fregio dorato dei lampadari gotici',
+        caption: 'La rosa dei venti in bronzo del Point Zéro sul sagrato e i lampadari gotici di Viollet-le-Duc.',
+      },
+      {
         url: '/src/assets/images/detail_west_portals_1796419420923.jpg',
         title: 'Prospetto dei Portali e Galleria Inferiore',
         alt: 'Vista ravvicinata dei tre portali occidentali nella facciata armonica',
@@ -300,9 +306,15 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
       'Costruito da François Thierry nel 1733, arricchito da Clicquot nel 1788 e reso celeberrimo capolavoro sinfonico da Aristide Cavaillé-Coll nel 1868, lo strumento fu risparmiato dalle fiamme del 2019: tutte le quasi ottomila canne vennero smontate, ripulite dalle polveri di piombo e riarmonizzate per sei mesi nel 2024.',
     narrationScript:
       'Volgiamo ora lo sguardo verso la controfacciata occidentale per ammirare il Grand Orgue di Notre-Dame, il più vasto organo a canne di Francia. Incastonato sotto il Rosone Ovest, il suo grandioso buffet Luigi Quindicesimo in quercia scolpita e dorata ospita quasi ottomila canne, centoquindici registri e cinque tastiere, incluse le spettacolari trombe orizzontali en chamade che proiettano il suono attraverso tutta la navata e il Positif de dos avanzato sulla tribuna. Creato nel Settecento da Thierry e Clicquot e trasformato in strumento sinfonico da Aristide Cavaillé-Coll nel milleottocentosessantotto, fu interamente smontato, ripulito e riaccordato canna per canna fino al risveglio liturgico del dicembre duemilaventiquattro.',
-    photoUrl: '/src/assets/images/detail_nave_vaults_organ_1796419424869.jpg',
-    photoAlt: 'Il monumentale Grand Orgue nella controfacciata di Notre-Dame',
+    photoUrl: '/src/assets/images/atlas_grand_orgue_louis_xv_1796464923936.jpg',
+    photoAlt: 'Buffet Luigi XV, trafori dorati claire-voies, orologio settecentesco e angeli dorati del Grand Orgue',
     gallery: [
+      {
+        url: '/src/assets/images/atlas_grand_orgue_louis_xv_1796464923936.jpg',
+        title: 'Buffet Luigi XV, Horloge, Claire-voies e Angeli Dorati',
+        alt: 'Rilievo ortografico delle boiseries del Grand Orgue, trafori acantiformi dorati, orologio barocco e angeli musicanti',
+        caption: 'Boiseries intagliate con trofei musicali dorati, claire-voies traforate, orologio a numeri romani e coronamenti.',
+      },
       {
         url: '/src/assets/images/detail_nave_vaults_organ_1796419424869.jpg',
         title: 'Il Grand Orgue e il Buffet Luigi XV',

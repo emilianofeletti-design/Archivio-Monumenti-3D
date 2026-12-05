@@ -2353,21 +2353,22 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     addBox(organGroup, 0.92, 1.05, 4.4, px, -0.75, 0.35, mats.stoneDetailMat);
   });
 
-  // Molded stone tribune platform & carved Louis XV oak gallery parapet with turned balusters
+  // Molded stone tribune platform & Louis XV carved oak & 24k gilded gallery parapet flanking Positif de dos
   addBox(organGroup, 13.4, 1.2, 4.8, 0, 0, 0.1, mats.stoneDetailMat);
   addBox(organGroup, 13.4, 0.22, 0.5, 0, 0.72, -2.15, mats.darkWoodMat);
   addBox(organGroup, 13.4, 0.2, 0.46, 0, 1.88, -2.15, mats.darkWoodMat);
   addBox(organGroup, 13.45, 0.12, 0.52, 0, 2.02, -2.15, mats.goldMat);
 
-  const balusterGeo = new THREE.CylinderGeometry(0.055, 0.075, 1.08, 6);
-  for (let bx = -6.1; bx <= 6.1; bx += 0.48) {
-    if (Math.abs(bx) < 1.95) continue; // Center occupied by Positif de dos
-    const bal = new THREE.Mesh(balusterGeo, mats.darkWoodMat);
-    bal.position.set(bx, 1.32, -2.15);
-    organGroup.add(bal);
-  }
+  // Louis XV carved oak & gilded gallery front panels flanking the Positif de dos
+  [-4.25, 4.25].forEach((gx) => {
+    addBox(organGroup, 4.45, 1.06, 0.24, gx, 1.32, -2.15, mats.darkWoodMat, false);
+    const parPanel = new THREE.Mesh(new THREE.PlaneGeometry(4.35, 1.0), mats.organCaseworkMat);
+    parPanel.rotation.y = Math.PI;
+    parPanel.position.set(gx, 1.32, -2.29);
+    organGroup.add(parPanel);
+  });
 
-  // Helper to add a gleaming tin organ pipe with conical foot & dark mouth/labium detail
+  // Helper to add a gleaming silver-tin Montre organ pipe with conical foot, chamfered mouth/labium & bevel lip
   const addOrganPipe = (
     parent: THREE.Object3D,
     px: number,
@@ -2376,44 +2377,64 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     radius: number,
     totalH: number
   ) => {
-    const footH = Math.min(0.68, totalH * 0.18);
+    const footH = Math.min(0.72, totalH * 0.19);
     const bodyH = Math.max(0.35, totalH - footH);
     const foot = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius, radius * 0.28, footH, 8),
+      new THREE.CylinderGeometry(radius, radius * 0.26, footH, 10),
       mats.organPipeMat
     );
     foot.position.set(px, baseY + footH / 2, pz);
     parent.add(foot);
 
-    // Subtle dark horizontal mouth (labium) band
+    // Authentic chamfered dark mouth (labium) & brass upper lip accent
     const mouth = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 1.03, radius * 1.03, 0.08, 8),
+      new THREE.CylinderGeometry(radius * 1.04, radius * 1.04, 0.085, 10),
       mats.bronzeMat
     );
     mouth.position.set(px, baseY + footH + 0.04, pz);
     parent.add(mouth);
 
+    const upperLip = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 1.02, radius * 1.06, 0.055, 10),
+      mats.goldMat
+    );
+    upperLip.position.set(px, baseY + footH + 0.11, pz);
+    parent.add(upperLip);
+
     const body = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius, radius, bodyH, 10),
+      new THREE.CylinderGeometry(radius, radius, bodyH, 12),
       mats.organPipeMat
     );
     body.position.set(px, baseY + footH + bodyH / 2, pz);
     parent.add(body);
   };
 
-  // Positif de dos (sculpted forward miniature organ case centered on the tribune railing)
+  // Positif de dos (sculpted forward miniature Louis XV organ case centered on the tribune railing)
   const positif = new THREE.Group();
   positif.position.set(0, 0.65, -2.45);
   organGroup.add(positif);
   addBox(positif, 3.85, 2.75, 1.05, 0, 1.38, 0.2, mats.darkWoodMat);
   addBox(positif, 4.05, 0.24, 1.22, 0, 2.82, 0.18, mats.goldMat);
+  // Carved Louis XV gilded oak panels on Positif de dos front face & flanking flats
+  const posFront = new THREE.Mesh(new THREE.PlaneGeometry(3.75, 2.55), mats.organCaseworkMat);
+  posFront.rotation.y = Math.PI;
+  posFront.position.set(0, 1.38, -0.34);
+  positif.add(posFront);
+  [-0.72, 0.72].forEach((pfx) => {
+    for (let pp = -2; pp <= 2; pp++) {
+      const ph = 1.68 + (2 - Math.abs(pp)) * 0.12;
+      addOrganPipe(positif, pfx + pp * 0.12, 0.52, -0.44, 0.04, ph);
+    }
+    const posFlatShade = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.34), mats.organPipeShadeMat);
+    posFlatShade.rotation.y = Math.PI;
+    posFlatShade.position.set(pfx, 2.38, -0.48);
+    positif.add(posFlatShade);
+  });
+
   [-1.45, 0, 1.45].forEach((tx, idx) => {
     const th = idx === 1 ? 2.55 : 2.15;
     addBox(positif, 0.85, 0.42, 0.85, tx, 0.22, -0.35, mats.darkWoodMat);
     addBox(positif, 0.92, 0.26, 0.92, tx, 0.55 + th, -0.35, mats.goldMat);
-    const pTurret = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.72, 6), mats.darkWoodMat);
-    pTurret.position.set(tx, 1.02 + th, -0.35);
-    positif.add(pTurret);
     for (let p = -2; p <= 2; p++) {
       const a = (p / 2) * 0.85;
       addOrganPipe(
@@ -2425,42 +2446,97 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
         th * (0.9 + Math.cos(a) * 0.1)
       );
     }
+    // Pierced gilded acanthus pipe shade curving across top of each Positif pipe tower
+    const pShade = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.45, 0.42, 12, 1, true, Math.PI * 0.55, Math.PI * 0.9),
+      mats.organPipeShadeMat
+    );
+    pShade.position.set(tx, 0.36 + th, -0.36);
+    positif.add(pShade);
+
+    // Sculpted 24k gilded baroque angel finial atop central Positif turret
+    if (idx === 1) {
+      const pAngel = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 1.28), mats.organFinialAngelMat);
+      pAngel.rotation.y = Math.PI;
+      pAngel.position.set(tx, 1.22 + th, -0.38);
+      positif.add(pAngel);
+    }
   });
 
-  // 5-Manual Organist Console visible behind the Positif de dos on the stone tribune
-  addBox(organGroup, 1.85, 1.35, 0.95, 0, 1.25, -0.95, mats.darkWoodMat);
+  // 5-Manual Cavaillé-Coll Organist Console (ivory/ebony manuals, drawknob stop-jambs, music desk & bench)
+  addBox(organGroup, 2.25, 1.38, 1.02, 0, 1.28, -0.95, mats.darkWoodMat);
   for (let m = 0; m < 5; m++) {
-    addBox(organGroup, 1.45, 0.05, 0.14, 0, 1.38 + m * 0.08, -1.42 + m * 0.07, mats.altarMarbleMat, false);
+    addBox(
+      organGroup,
+      1.38,
+      0.045,
+      0.13,
+      0,
+      1.36 + m * 0.085,
+      -1.42 + m * 0.068,
+      mats.altarMarbleMat,
+      false
+    );
   }
+  // Twin terraced stop-jamb wings with porcelain drawknobs
+  [-0.92, 0.92].forEach((sx) => {
+    const jamb = addBox(organGroup, 0.34, 0.62, 0.42, sx, 1.62, -1.24, mats.darkWoodMat, false);
+    jamb.rotation.y = sx > 0 ? -0.35 : 0.35;
+  });
+  // Illuminated music desk & organist oak bench
+  const musicDesk = addBox(organGroup, 1.1, 0.42, 0.04, 0, 1.96, -1.04, mats.naveOakWoodMat, false);
+  musicDesk.rotation.x = -0.25;
+  addBox(organGroup, 1.55, 0.08, 0.38, 0, 1.12, -1.86, mats.naveOakWoodMat, false);
 
-  // Main Louis XV Dark Oak Buffet Casing with carved panels & gilded cornice
+  // Main Louis XV Dark Oak Buffet Casing clad in photographic carved oak & 24k gilded rocaille paneling
   addBox(organGroup, 12.6, 2.35, 2.05, 0, 1.78, 0.92, mats.darkWoodMat);
+  const buffetBaseFront = new THREE.Mesh(
+    new THREE.PlaneGeometry(12.45, 2.22),
+    mats.organCaseworkMat
+  );
+  buffetBaseFront.rotation.y = Math.PI;
+  buffetBaseFront.position.set(0, 1.78, -0.125);
+  organGroup.add(buffetBaseFront);
+
   addBox(organGroup, 12.8, 0.26, 2.25, 0, 3.05, 0.88, mats.goldMat);
   addBox(organGroup, 12.4, 8.6, 1.75, 0, 7.35, 1.08, mats.darkWoodMat);
+  // Carved dark-oak & gilded backing visible cleanly behind the silver-tin pipe ranks
+  const buffetUpperBack = new THREE.Mesh(
+    new THREE.PlaneGeometry(12.2, 8.2),
+    mats.organCaseworkMat
+  );
+  buffetUpperBack.rotation.y = Math.PI;
+  buffetUpperBack.position.set(0, 7.35, 0.19);
+  organGroup.add(buffetUpperBack);
   addBox(organGroup, 12.85, 0.42, 2.1, 0, 11.75, 0.96, mats.goldMat);
 
-  // Horizontal Brass "En Chamade" Trumpet Pipes projecting dramatically into the nave
+  // 18 Horizontal Brass "En Chamade" Trumpet Pipes with flared 3D trumpet bells projecting into the nave
+  const chamadeBellGeo = new THREE.CylinderGeometry(0.115, 0.058, 0.26, 10, 1, true);
+  mats.goldMat.side = THREE.DoubleSide;
   for (let c = -9; c <= 9; c++) {
-    if (Math.abs(c) === 0) continue;
+    if (c === 0) continue;
     const cx = c * 0.56;
-    const len = 1.35 - Math.abs(c) * 0.055;
+    const len = 1.38 - Math.abs(c) * 0.055;
     const chamade = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.068, 0.025, len, 7),
+      new THREE.CylinderGeometry(0.062, 0.022, len, 8),
       mats.goldMat
     );
     chamade.rotation.x = Math.PI / 2;
-    chamade.position.set(cx, 3.22, -0.18 - len / 2);
+    chamade.position.set(cx, 3.24, -0.18 - len / 2);
     organGroup.add(chamade);
+
+    // Flared brass trumpet bell (pavillon) at the projecting nave tip
+    const bell = new THREE.Mesh(chamadeBellGeo, mats.goldMat);
+    bell.rotation.x = -Math.PI / 2;
+    bell.position.set(cx, 3.24, -0.18 - len - 0.1);
+    organGroup.add(bell);
   }
 
-  // 18th-century gilded clock dial centered beneath the grand central tower
-  const clockFrame = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.1, 8, 20), mats.goldMat);
-  clockFrame.position.set(0, 2.05, -0.15);
-  organGroup.add(clockFrame);
-  const clockFace = new THREE.Mesh(new THREE.CircleGeometry(0.55, 20), mats.altarMarbleMat);
-  clockFace.position.set(0, 2.05, -0.17);
-  clockFace.rotation.y = Math.PI;
-  organGroup.add(clockFace);
+  // Authentic 18th-Century Gilded Rococo Sunburst Clock Dial (Horloge du Grand Orgue) with Roman Numerals I–XII
+  const clockDial = new THREE.Mesh(new THREE.PlaneGeometry(1.78, 1.78), mats.organClockMat);
+  clockDial.rotation.y = Math.PI;
+  clockDial.position.set(0, 2.04, -0.22);
+  organGroup.add(clockDial);
 
   // 5 Sculpted Semicircular Projecting Pipe Towers (Outer 32ft Bass, Intermediate, & Soaring Central Tower)
   const organTowers: Array<[number, number, number, number, number]> = [
@@ -2472,18 +2548,18 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
   ];
 
   organTowers.forEach(([ox, ow, oh, pipeCount, pipeR]) => {
-    // Sculpted corbelled oak tower base with gilded foliage molding
+    // Sculpted corbelled oak tower base with gilded acanthus molding
     const corbel = new THREE.Mesh(
-      new THREE.CylinderGeometry(ow * 0.58, ow * 0.28, 1.1, 8),
+      new THREE.CylinderGeometry(ow * 0.58, ow * 0.28, 1.15, 12),
       mats.darkWoodMat
     );
     corbel.position.set(ox, 2.55, -0.12);
     organGroup.add(corbel);
     const baseRing = new THREE.Mesh(
-      new THREE.CylinderGeometry(ow * 0.62, ow * 0.6, 0.24, 8),
+      new THREE.CylinderGeometry(ow * 0.62, ow * 0.6, 0.26, 12),
       mats.goldMat
     );
-    baseRing.position.set(ox, 3.15, -0.12);
+    baseRing.position.set(ox, 3.16, -0.12);
     organGroup.add(baseRing);
 
     // Semicircular array of gleaming silver-tin Montre pipes
@@ -2496,30 +2572,45 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
       addOrganPipe(organGroup, px, 3.24, pz, pipeR, ph);
     }
 
-    // Ornate carved gilded pipe shade (claire-voie) & projecting tower crown entablature
+    // Pierced 24k Gilded Baroque Acanthus Pipe Shade (Claire-voie dorée) curving gracefully across top of tower pipes
+    const towerShade = new THREE.Mesh(
+      new THREE.CylinderGeometry(ow * 0.58, ow * 0.58, 0.92, 16, 1, true, Math.PI * 0.54, Math.PI * 0.92),
+      mats.organPipeShadeMat
+    );
+    towerShade.position.set(ox, 3.12 + oh - 0.25, -0.12);
+    organGroup.add(towerShade);
+
+    // Projecting molded oak & gilded tower crown entablature
     const crownCap = new THREE.Mesh(
-      new THREE.CylinderGeometry(ow * 0.68, ow * 0.6, 0.58, 8),
+      new THREE.CylinderGeometry(ow * 0.68, ow * 0.6, 0.54, 12),
       mats.darkWoodMat
     );
     crownCap.position.set(ox, 3.45 + oh, -0.12);
     organGroup.add(crownCap);
     const goldCrest = new THREE.Mesh(
-      new THREE.CylinderGeometry(ow * 0.72, ow * 0.68, 0.22, 8),
+      new THREE.CylinderGeometry(ow * 0.72, ow * 0.68, 0.22, 12),
       mats.goldMat
     );
-    goldCrest.position.set(ox, 3.84 + oh, -0.12);
+    goldCrest.position.set(ox, 3.82 + oh, -0.12);
     organGroup.add(goldCrest);
 
-    // Sculpted gilded baroque finial / angel statue atop each pipe tower
-    const turret = new THREE.Mesh(new THREE.ConeGeometry(ow * 0.36, 1.15, 6), mats.darkWoodMat);
-    turret.position.set(ox, 4.5 + oh, -0.12);
-    organGroup.add(turret);
-    const finialStatue = createGothicStatue(1.25, mats.goldMat, undefined, false, 0);
-    finialStatue.position.set(ox, 5.0 + oh, -0.12);
-    organGroup.add(finialStatue);
+    // Sculpted 24k Gilded Baroque Trumpeting Angel atop Flaming Urn (Ange Musicien du Grand Orgue)
+    const finialH = ox === 0 ? 2.65 : 2.15;
+    const finialW = finialH * 0.64;
+    const finialGeo = new THREE.PlaneGeometry(finialW, finialH);
+    const finialFront = new THREE.Mesh(finialGeo, mats.organFinialAngelMat);
+    finialFront.rotation.y = Math.PI;
+    finialFront.position.set(ox, 3.92 + oh + finialH * 0.48, -0.16);
+    organGroup.add(finialFront);
+
+    // Angled side-cross plane for genuine 3D parallax when viewing the organ from oblique nave angles
+    const finialCross = new THREE.Mesh(finialGeo, mats.organFinialAngelMat);
+    finialCross.rotation.y = Math.PI / 2;
+    finialCross.position.set(ox, 3.92 + oh + finialH * 0.48, -0.16);
+    organGroup.add(finialCross);
   });
 
-  // 4 Two-Tier Intermediate Pipe Flats (Plates-faces) filling the bays between the 5 grand towers
+  // 4 Two-Tier Intermediate Pipe Flats (Plates-faces) with pierced gilded acanthus pipe shades (claire-voies)
   const pipeFlats: Array<[number, number, number]> = [
     [-3.95, 1.05, 7.6],
     [-1.32, 1.15, 8.2],
@@ -2533,20 +2624,43 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     for (let p = 0; p < 7; p++) {
       const frac = p / 6 - 0.5;
       const ph = tierH * (0.78 + (1 - Math.abs(frac) * 1.4) * 0.22);
-      addOrganPipe(organGroup, fx + frac * fw, 3.24, 0.16, 0.062, ph);
+      addOrganPipe(organGroup, fx + frac * fw, 3.24, 0.12, 0.062, ph);
     }
-    // Carved gilded oak transom dividing lower & upper pipe flats
-    addBox(organGroup, fw + 0.22, 0.28, 0.55, fx, 3.24 + tierH + 0.18, 0.16, mats.darkWoodMat);
-    addBox(organGroup, fw + 0.26, 0.12, 0.62, fx, 3.24 + tierH + 0.34, 0.16, mats.goldMat);
+    // Lower tier pierced 24k gilded acanthus pipe shade (claire-voie)
+    const lowerShade = new THREE.Mesh(
+      new THREE.PlaneGeometry(fw + 0.18, 0.62),
+      mats.organPipeShadeMat
+    );
+    lowerShade.rotation.y = Math.PI;
+    lowerShade.position.set(fx, 3.24 + tierH - 0.22, -0.02);
+    organGroup.add(lowerShade);
+
+    // Carved Louis XV gilded oak transom dividing lower & upper pipe flats
+    addBox(organGroup, fw + 0.24, 0.34, 0.56, fx, 3.24 + tierH + 0.18, 0.16, mats.darkWoodMat);
+    const transomFace = new THREE.Mesh(
+      new THREE.PlaneGeometry(fw + 0.22, 0.32),
+      mats.organCaseworkMat
+    );
+    transomFace.rotation.y = Math.PI;
+    transomFace.position.set(fx, 3.24 + tierH + 0.18, -0.13);
+    organGroup.add(transomFace);
+    addBox(organGroup, fw + 0.28, 0.12, 0.62, fx, 3.24 + tierH + 0.38, 0.16, mats.goldMat);
 
     // Upper tier pipes
     for (let p = 0; p < 7; p++) {
       const frac = p / 6 - 0.5;
       const ph = tierH * (0.8 + (1 - Math.abs(frac) * 1.3) * 0.2);
-      addOrganPipe(organGroup, fx + frac * fw, 3.24 + tierH + 0.4, 0.16, 0.056, ph);
+      addOrganPipe(organGroup, fx + frac * fw, 3.24 + tierH + 0.44, 0.12, 0.056, ph);
     }
-    // Gilded upper pipe shade (claire-voie)
-    addBox(organGroup, fw + 0.24, 0.42, 0.52, fx, 3.24 + fh + 0.35, 0.16, mats.goldMat);
+    // Upper tier pierced 24k gilded acanthus pipe shade (claire-voie)
+    const upperShade = new THREE.Mesh(
+      new THREE.PlaneGeometry(fw + 0.2, 0.78),
+      mats.organPipeShadeMat
+    );
+    upperShade.rotation.y = Math.PI;
+    upperShade.position.set(fx, 3.24 + fh + 0.04, -0.02);
+    organGroup.add(upperShade);
+    addBox(organGroup, fw + 0.26, 0.22, 0.54, fx, 3.24 + fh + 0.46, 0.16, mats.goldMat);
   });
 
   // 3. Nave (8 bays) & Choir (5 bays) with Sexpartite Vaults & Gilded Keystones (flush with 33.0m vault shell)
@@ -3938,16 +4052,74 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
   viergeDeParis.rotation.y = -0.35;
   viergePillarGroup.add(viergeDeParis);
 
-  // Wrought-iron votive candle stand in front of La Vierge de Paris
-  addBox(viergePillarGroup, 1.15, 0.92, 0.42, -0.35, 0.46, 0.95, mats.bronzeMat);
-  for (let vc = -2; vc <= 2; vc++) {
-    const votive = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.025, 0.025, 0.22, 6),
-      mats.candleGlowMat
-    );
-    votive.position.set(-0.35 + vc * 0.2, 1.02, 0.95);
-    viergePillarGroup.add(votive);
+  // Sculpted tiered wrought-iron votive candle stand (porte-cierges) in front of La Vierge de Paris
+  const votiveStand = new THREE.Group();
+  votiveStand.position.set(-0.35, 0, 0.95);
+  viergePillarGroup.add(votiveStand);
+  [-0.58, 0.58].forEach((lx) => {
+    addBox(votiveStand, 0.055, 0.86, 0.42, lx, 0.43, 0, mats.bronzeMat, false);
+  });
+  addBox(votiveStand, 1.24, 0.06, 0.48, 0, 0.84, 0, mats.bronzeMat, false);
+  addBox(votiveStand, 1.18, 0.04, 0.22, 0, 1.02, -0.1, mats.goldMat, false);
+  const votiveCupGeo = new THREE.CylinderGeometry(0.032, 0.026, 0.075, 8);
+  const votiveFlameGeo = new THREE.ConeGeometry(0.015, 0.055, 6);
+  for (let row = 0; row < 2; row++) {
+    const ry = row === 0 ? 0.9 : 1.07;
+    const rz = row === 0 ? 0.1 : -0.1;
+    for (let vc = -3; vc <= 3; vc++) {
+      const cup = new THREE.Mesh(votiveCupGeo, mats.altarMarbleMat);
+      cup.position.set(vc * 0.16, ry, rz);
+      votiveStand.add(cup);
+      const vFlame = new THREE.Mesh(votiveFlameGeo, mats.candleGlowMat);
+      vFlame.position.set(vc * 0.16, ry + 0.065, rz);
+      votiveStand.add(vFlame);
+    }
   }
+
+  // 2024 Guillaume Bardet Sculpted Cast-Bronze Baptismal Font (Baptistère) on the Central Nave Axis
+  const baptistery = new THREE.Group();
+  baptistery.position.set(0, 0.08, 48.2);
+  furn.add(baptistery);
+  const bapStep = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.52, 1.62, 0.12, 32),
+    mats.interiorStoneMat
+  );
+  bapStep.position.y = 0.06;
+  bapStep.receiveShadow = true;
+  baptistery.add(bapStep);
+  const bapProfile = [
+    new THREE.Vector2(0.01, 0.12),
+    new THREE.Vector2(0.54, 0.12),
+    new THREE.Vector2(0.56, 0.22),
+    new THREE.Vector2(0.58, 0.46),
+    new THREE.Vector2(0.76, 0.78),
+    new THREE.Vector2(0.94, 1.02),
+    new THREE.Vector2(0.96, 1.08),
+    new THREE.Vector2(0.84, 1.08),
+    new THREE.Vector2(0.68, 0.86),
+    new THREE.Vector2(0.01, 0.84),
+  ];
+  const bapBasin = new THREE.Mesh(new THREE.LatheGeometry(bapProfile, 32), mats.bardetBronzeMat);
+  bapBasin.castShadow = true;
+  bapBasin.receiveShadow = true;
+  baptistery.add(bapBasin);
+  const bapRimGold = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.018, 8, 32), mats.goldMat);
+  bapRimGold.rotation.x = Math.PI / 2;
+  bapRimGold.position.y = 1.08;
+  baptistery.add(bapRimGold);
+  const bapWater = new THREE.Mesh(
+    new THREE.CircleGeometry(0.82, 28),
+    new THREE.MeshStandardMaterial({
+      color: 0x3b6476,
+      roughness: 0.08,
+      metalness: 0.72,
+      normalMap: mats.waterNormalTex,
+      normalScale: new THREE.Vector2(0.25, 0.25),
+    })
+  );
+  bapWater.rotation.x = -Math.PI / 2;
+  bapWater.position.y = 0.99;
+  baptistery.add(bapWater);
 
   // Interior Devotional Statues of Sainte Jeanne d'Arc (South Transept/Ambulatory) & Saint Denis (North Transept/Ambulatory)
   const jeanneGroup = createGothicStatue(
@@ -4623,48 +4795,92 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     }
   });
 
-  // Hanging Gothic Brass Ring Chandeliers suspended all the way from the 33.0m vault crown
+  // 6 Monumental Viollet-le-Duc Gothic Revival Pierced Gilded-Bronze Corona Lucis Chandeliers (Couronnes de Lumière)
+  // Suspended cleanly from the 33.0m vault crowns with pierced trefoil/quatrefoil corona bands, fleur-de-lis cresting,
+  // 12 sculpted brass drip pans (bobèches), ivory wax tapers, warm teardrop flames, and central gilded finial drops
   const chandelierZs = [43, 31, 19, 7, -19, -31];
   const chainGeo = new THREE.CylinderGeometry(0.032, 0.032, 19.6, 6);
-  const spokeGeo = new THREE.CylinderGeometry(0.022, 0.022, 2.02, 5);
-  const hubGeo = new THREE.SphereGeometry(0.14, 7, 6);
-  const ringGeo = new THREE.TorusGeometry(1.5, 0.085, 6, 18);
-  const candleGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.36, 6);
+  const spokeGeo = new THREE.CylinderGeometry(0.02, 0.02, 2.08, 5);
+  const hubGeo = new THREE.SphereGeometry(0.16, 10, 8);
+  const coronaBandGeo = new THREE.CylinderGeometry(1.56, 1.56, 0.62, 28, 1, true);
+  const ringTopGeo = new THREE.TorusGeometry(1.56, 0.045, 7, 28);
+  const ringBotGeo = new THREE.TorusGeometry(1.56, 0.055, 7, 28);
+  const innerRingGeo = new THREE.TorusGeometry(0.72, 0.032, 6, 18);
+  const pendantGeo = new THREE.ConeGeometry(0.14, 0.42, 8);
+  const bobecheGeo = new THREE.CylinderGeometry(0.11, 0.055, 0.08, 10);
+  const waxCandleGeo = new THREE.CylinderGeometry(0.032, 0.035, 0.38, 8);
+  const chFlameGeo = new THREE.ConeGeometry(0.024, 0.09, 7);
 
   chandelierZs.forEach((cz) => {
     const ch = new THREE.Group();
     ch.position.set(0, 12.2, cz);
 
-    // Central brass hub connecting main chain to 4 angled suspension rods
+    // Central gilded brass hub & hanging finial drop (cul-de-lampe)
     const hub = new THREE.Mesh(hubGeo, mats.goldMat);
-    hub.position.y = 1.35;
+    hub.position.y = 1.48;
     ch.add(hub);
 
-    // Main chain reaching from hub (13.55m world) all the way into vault crown (33.15m world)
+    const dropStem = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.65, 6), mats.goldMat);
+    dropStem.position.y = 0.65;
+    ch.add(dropStem);
+    const pendant = new THREE.Mesh(pendantGeo, mats.goldMat);
+    pendant.rotation.x = Math.PI;
+    pendant.position.y = -0.35;
+    ch.add(pendant);
+
+    const innerRing = new THREE.Mesh(innerRingGeo, mats.goldMat);
+    innerRing.rotation.x = Math.PI / 2;
+    innerRing.position.y = 0.0;
+    ch.add(innerRing);
+
+    // Main chain reaching from hub (13.68m world) all the way into vault crown (33.15m world)
     const chain = new THREE.Mesh(chainGeo, mats.bronzeMat);
-    chain.position.y = 1.35 + 19.6 / 2;
+    chain.position.y = 1.48 + 19.6 / 2;
     ch.add(chain);
 
-    // 4 angled bronze suspension chains physically joining the hub to the outer brass candle ring
-    for (let s = 0; s < 4; s++) {
-      const a = (s / 4) * Math.PI * 2 + Math.PI / 4;
-      const spoke = new THREE.Mesh(spokeGeo, mats.bronzeMat);
-      spoke.position.set(Math.cos(a) * 0.75, 0.675, Math.sin(a) * 0.75);
+    // 6 angled gilded-bronze suspension chains joining the hub to the outer corona ring
+    for (let s = 0; s < 6; s++) {
+      const a = (s / 6) * Math.PI * 2;
+      const spoke = new THREE.Mesh(spokeGeo, mats.goldMat);
+      spoke.position.set(Math.cos(a) * 0.78, 0.78, Math.sin(a) * 0.78);
       spoke.rotation.order = 'YXZ';
       spoke.rotation.y = -a;
-      spoke.rotation.z = Math.atan2(1.5, 1.35);
+      spoke.rotation.z = Math.atan2(1.56, 1.48);
       ch.add(spoke);
     }
 
-    const ring = new THREE.Mesh(ringGeo, mats.goldMat);
-    ring.rotation.x = Math.PI / 2;
-    ch.add(ring);
+    // Viollet-le-Duc Pierced Gilded-Bronze Gothic Corona Band (trefoil arches, quatrefoils & fleur-de-lis cresting)
+    const coronaBand = new THREE.Mesh(coronaBandGeo, mats.coronaChandelierMat);
+    coronaBand.position.y = 0.04;
+    ch.add(coronaBand);
 
-    for (let c = 0; c < 10; c++) {
-      const a = (c / 10) * Math.PI * 2;
-      const candle = new THREE.Mesh(candleGeo, mats.candleGlowMat);
-      candle.position.set(Math.cos(a) * 1.5, 0.24, Math.sin(a) * 1.5);
+    const topRim = new THREE.Mesh(ringTopGeo, mats.goldMat);
+    topRim.rotation.x = Math.PI / 2;
+    topRim.position.y = 0.24;
+    ch.add(topRim);
+
+    const botRim = new THREE.Mesh(ringBotGeo, mats.goldMat);
+    botRim.rotation.x = Math.PI / 2;
+    botRim.position.y = -0.24;
+    ch.add(botRim);
+
+    // 12 Sculpted Brass Bobèches, Ivory Wax Candles & Glowing Teardrop Flames around the Corona Ring
+    for (let c = 0; c < 12; c++) {
+      const a = (c / 12) * Math.PI * 2;
+      const cx = Math.cos(a) * 1.58;
+      const czPos = Math.sin(a) * 1.58;
+
+      const bobeche = new THREE.Mesh(bobecheGeo, mats.goldMat);
+      bobeche.position.set(cx, 0.3, czPos);
+      ch.add(bobeche);
+
+      const candle = new THREE.Mesh(waxCandleGeo, mats.altarMarbleMat);
+      candle.position.set(cx, 0.52, czPos);
       ch.add(candle);
+
+      const flame = new THREE.Mesh(chFlameGeo, mats.candleGlowMat);
+      flame.position.set(cx, 0.75, czPos);
+      ch.add(flame);
     }
     furn.add(ch);
   });

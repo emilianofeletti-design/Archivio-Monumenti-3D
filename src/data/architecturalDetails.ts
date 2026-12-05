@@ -435,6 +435,48 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     },
   },
   {
+    id: 'grand-orgue-louis-xv',
+    title: 'Il Grand Orgue di Notre-Dame: Buffet Luigi XV, Horloge, Claire-voies e Trombe en Chamade',
+    era: '1733 (Thierry) · 1788 (Clicquot) · 1868 (Cavaillé-Coll) · Restauro 2024',
+    master: 'François Thierry · François-Henri Clicquot · Aristide Cavaillé-Coll',
+    dimension: 'Quasi 8.000 canne (fino a 32 piedi) · 5 torrette · 5 tastiere e pedaliera',
+    imageUrl: '/src/assets/images/atlas_grand_orgue_louis_xv_1796464923936.jpg',
+    imageAlt:
+      'Atlante ortografico del Grand Orgue Luigi XV di Notre-Dame: boiseries in quercia scolpita con trofei musicali dorati, trafori dorati claire-voies, orologio settecentesco a numeri romani e angeli trombettieri dorati',
+    summary:
+      'Sulla grande tribuna di controfacciata si erge il Grand Orgue di Notre-Dame, il più grande organo a canne di Francia: il buffet settecentesco in quercia scura scolpita con trofei musicali dorati (lire, trombe e cartigli rocaille) sorregge cinque torrette semicircolari di canne di mostra in stagno lucido, sormontate da trafori acantiformi dorati (claire-voies) e dagli angeli musicanti su urne fiammate, con al centro l’orologio barocco a numeri romani e le diciotto trombe orizzontali en chamade con padiglione svasato.',
+    craftNote:
+      'Nel modello 3D il buffet Luigi XV, il Positif de dos, le cinque torrette di canne con bocca (labium) e labbro dorato, la consolle Cavaillé-Coll a cinque manuali e i trafori dorati sono ricostruiti con geometria tridimensionale abbinata a rilievo fotografico ad altissima fedeltà con normal map Sobel.',
+    cameraFocus: {
+      mode: 'explore',
+      pos: [0, 14.5, 42.5],
+      yaw: Math.PI,
+      pitch: 0.14,
+      toastLabel: 'Dettaglio 3D Ravvicinato — Il Grand Orgue Luigi XV di Notre-Dame',
+    },
+  },
+  {
+    id: 'chandeliers-point-zero',
+    title: 'Couronnes de Lumière di Viollet-le-Duc, Battistero (2024) e Point Zéro des Routes de France',
+    era: '1860 (Lampadari Corona Lucis) · 1924 (Point Zéro) · 2024 (Battistero Bardet)',
+    master: 'Eugène Viollet-le-Duc · Guillaume Bardet',
+    dimension: '6 lampadari Ø 3,1 m · Medaglione Point Zéro sul Parvis · Vasca battesimale in bronzo',
+    imageUrl: '/src/assets/images/atlas_chandeliers_point_zero_1796464923966.jpg',
+    imageAlt:
+      'Atlante ortografico del fregio gotico traforato in bronzo dorato dei lampadari Corona Lucis di Viollet-le-Duc e del medaglione ottagonale in bronzo del Point Zéro des Routes de France sul Parvis',
+    summary:
+      'Lungo l’asse centrale della Navata e del Coro pendono dalle chiavi di volta a 33 metri sei monumentali lampadari circolari «Corona Lucis» disegnati da Viollet-le-Duc in bronzo dorato traforato con archi trilobati, quadrilobi, merlatura a gigli e dodici ceri su bobèches. All’ingresso della navata sorge la nuova vasca battesimale in bronzo di Guillaume Bardet (2024), mentre sul Parvis esterno il medaglione ottagonale in bronzo del Point Zéro segna il chilometro zero di tutte le strade di Francia.',
+    craftNote:
+      'Sia le fasce gotiche traforate dei sei lampadari sospesi che l’incisione metallica della rosa dei venti del Point Zéro sul sagrato sono mappati da rilievo fotografico ortografico con normal map Sobel e trasparenza calibrata su ogni archetto.',
+    cameraFocus: {
+      mode: 'explore',
+      pos: [0, 2.2, 92.5],
+      yaw: Math.PI,
+      pitch: -0.42,
+      toastLabel: 'Dettaglio 3D — Point Zéro des Routes de France sul Parvis',
+    },
+  },
+  {
     id: 'nave-vaults-organ',
     title: 'Volte Esapartite, Chiavi Dorate e Grand Orgue',
     era: '1163–1220 · Organo 1733 / 1868',

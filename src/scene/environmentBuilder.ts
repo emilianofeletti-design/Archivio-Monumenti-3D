@@ -532,16 +532,12 @@ export function buildParisEnvironment(mats: MaterialLibrary): EnvironmentObjects
   eastParapet.castShadow = true;
   group.add(eastParapet);
 
-  // Point Zéro des routes de France (golden bronze medallion on the Parvis)
-  const ptZeroOuter = new THREE.Mesh(new THREE.RingGeometry(0.5, 1.15, 24), mats.goldMat);
-  ptZeroOuter.rotation.x = -Math.PI / 2;
-  ptZeroOuter.position.set(0, 0.05, 96);
-  group.add(ptZeroOuter);
-
-  const ptZeroCenter = new THREE.Mesh(new THREE.CircleGeometry(0.38, 16), mats.bronzeMat);
-  ptZeroCenter.rotation.x = -Math.PI / 2;
-  ptZeroCenter.position.set(0, 0.06, 96);
-  group.add(ptZeroCenter);
+  // Point Zéro des Routes de France — High-Fidelity Photographic Cast-Bronze Compass Star & Octagonal Limestone Slab
+  const ptZeroSlab = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 2.35), mats.pointZeroMat);
+  ptZeroSlab.rotation.x = -Math.PI / 2;
+  ptZeroSlab.position.set(0, 0.045, 96);
+  ptZeroSlab.receiveShadow = true;
+  group.add(ptZeroSlab);
 
   // 2. Normal-mapped Rippling Seine River surrounding Île de la Cité
   const waterMat = track(

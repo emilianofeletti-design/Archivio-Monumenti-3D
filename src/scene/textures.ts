@@ -58,6 +58,12 @@ export interface MaterialLibrary {
   navePewBackMat: THREE.MeshStandardMaterial;
   navePewEndMat: THREE.MeshStandardMaterial;
   naveOakWoodMat: THREE.MeshStandardMaterial;
+  organCaseworkMat: THREE.MeshStandardMaterial;
+  organClockMat: THREE.MeshStandardMaterial;
+  organPipeShadeMat: THREE.MeshStandardMaterial;
+  organFinialAngelMat: THREE.MeshStandardMaterial;
+  coronaChandelierMat: THREE.MeshStandardMaterial;
+  pointZeroMat: THREE.MeshStandardMaterial;
   leadMat: THREE.MeshStandardMaterial;
   spireLeadMat: THREE.MeshStandardMaterial;
   roofCrestingMat: THREE.MeshStandardMaterial;
@@ -579,6 +585,8 @@ const SCENE_TEXTURE_ASSET_URLS: readonly string[] = [
   '/src/assets/images/atlas_interior_vaults_pier_ribs_1796463305780.jpg',
   '/src/assets/images/atlas_portal_doors_interior_exterior_1796464146362.jpg',
   '/src/assets/images/atlas_nave_oak_pews_seating_1796464146755.jpg',
+  '/src/assets/images/atlas_grand_orgue_louis_xv_1796464923936.jpg',
+  '/src/assets/images/atlas_chandeliers_point_zero_1796464923966.jpg',
 ];
 
 const atlasImageCache = new Map<
@@ -4540,6 +4548,141 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
   naveOakWoodMat.metalness = 0.04;
   naveOakWoodMat.normalScale.set(1.25, 1.25);
 
+  // =========================================================================
+  // GRAND ORGUE LOUIS XV (1733 / CAVAILLÉ-COLL 1868), VIOLLET-LE-DUC CORONA
+  // CHANDELIERS & POINT ZÉRO DES ROUTES DE FRANCE FROM ORTHOGRAPHIC PHOTOGRAPHY
+  // =========================================================================
+  const grandOrgueAtlasUrl =
+    '/src/assets/images/atlas_grand_orgue_louis_xv_1796464923936.jpg';
+  const chandeliersPointZeroUrl =
+    '/src/assets/images/atlas_chandeliers_point_zero_1796464923966.jpg';
+
+  const organCaseworkMat = createExteriorArchitecturalReliefMaterial(
+    grandOrgueAtlasUrl,
+    [0.004, 0.006, 0.738, 0.578],
+    {
+      width: 1024,
+      height: 512,
+      tileable: true,
+      repeatX: 2,
+      repeatY: 1,
+      normalStrength: 3.0,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  organCaseworkMat.roughness = 0.46;
+  organCaseworkMat.metalness = 0.24;
+  organCaseworkMat.normalScale.set(1.85, 1.85);
+
+  const organPipeShadeMat = createExteriorArchitecturalReliefMaterial(
+    grandOrgueAtlasUrl,
+    [0.014, 0.658, 0.718, 0.292],
+    {
+      width: 1024,
+      height: 384,
+      keyOutDarkHoles: true,
+      borderKeyOnly: false,
+      normalStrength: 3.1,
+      darkBgLumMax: 0.14,
+      darkBgChromaLumMax: 0.26,
+      darkBgChromaMax: 0.075,
+      edgeFringeLumMax: 0.32,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  organPipeShadeMat.metalness = 0.82;
+  organPipeShadeMat.roughness = 0.28;
+  organPipeShadeMat.normalScale.set(1.9, 1.9);
+
+  const organClockMat = createExteriorArchitecturalReliefMaterial(
+    grandOrgueAtlasUrl,
+    [0.754, 0.025, 0.242, 0.452],
+    {
+      width: 512,
+      height: 512,
+      keyOutDarkHoles: true,
+      borderKeyOnly: true,
+      normalStrength: 2.6,
+      darkBgLumMax: 0.12,
+      darkBgChromaLumMax: 0.22,
+      darkBgChromaMax: 0.06,
+      edgeFringeLumMax: 0.28,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  organClockMat.metalness = 0.55;
+  organClockMat.roughness = 0.34;
+  organClockMat.normalScale.set(1.6, 1.6);
+
+  const organFinialAngelMat = createExteriorArchitecturalReliefMaterial(
+    grandOrgueAtlasUrl,
+    [0.778, 0.515, 0.194, 0.476],
+    {
+      width: 384,
+      height: 640,
+      keyOutDarkHoles: true,
+      borderKeyOnly: false,
+      normalStrength: 3.1,
+      darkBgLumMax: 0.14,
+      darkBgChromaLumMax: 0.26,
+      darkBgChromaMax: 0.075,
+      edgeFringeLumMax: 0.32,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  organFinialAngelMat.metalness = 0.84;
+  organFinialAngelMat.roughness = 0.26;
+  organFinialAngelMat.normalScale.set(1.95, 1.95);
+
+  const coronaChandelierMat = createExteriorArchitecturalReliefMaterial(
+    chandeliersPointZeroUrl,
+    [0.002, 0.128, 0.494, 0.682],
+    {
+      width: 768,
+      height: 512,
+      tileable: true,
+      repeatX: 4,
+      repeatY: 1,
+      keyOutDarkHoles: true,
+      borderKeyOnly: false,
+      normalStrength: 3.1,
+      darkBgLumMax: 0.14,
+      darkBgChromaLumMax: 0.26,
+      darkBgChromaMax: 0.075,
+      edgeFringeLumMax: 0.32,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  coronaChandelierMat.metalness = 0.82;
+  coronaChandelierMat.roughness = 0.28;
+  coronaChandelierMat.normalScale.set(1.85, 1.85);
+
+  const pointZeroMat = createExteriorArchitecturalReliefMaterial(
+    chandeliersPointZeroUrl,
+    [0.506, 0.012, 0.488, 0.976],
+    {
+      width: 768,
+      height: 768,
+      normalStrength: 2.6,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  pointZeroMat.roughness = 0.58;
+  pointZeroMat.metalness = 0.32;
+  pointZeroMat.normalScale.set(1.65, 1.65);
+
   return {
     stoneMat,
     stoneDetailMat,
@@ -4573,6 +4716,12 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
     navePewBackMat,
     navePewEndMat,
     naveOakWoodMat,
+    organCaseworkMat,
+    organClockMat,
+    organPipeShadeMat,
+    organFinialAngelMat,
+    coronaChandelierMat,
+    pointZeroMat,
     leadMat,
     spireLeadMat,
     roofCrestingMat,
