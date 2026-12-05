@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PantheonMaterialLibrary } from './textures';
+import { createVolumetricSculptureMesh, Sculpture3DCache } from '../sculpted3D';
 
 export interface PantheonBuildResult {
   group: THREE.Group;
@@ -132,14 +133,16 @@ function createRomanCorinthianColumn(
 
 /**
  * Creates a Classical Roman Aedicula (Tabernacle Shrine) with alternating triangular or segmental pediment,
- * paired red porphyry or Giallo Antico colonnettes, recessed marble niche, and sculpted marble statue.
+ * paired red porphyry or Giallo Antico colonnettes, recessed marble niche, and true 3D watertight
+ * volumetric Carrara marble sculpture (or the 3D architectural & sculptural Tomb of Raphael).
  */
 function createAediculaShrine(
   isTriangular: boolean,
   isRaphaelTomb: boolean,
   statueMat: THREE.Material,
   statueWidth: number,
-  mats: PantheonMaterialLibrary
+  mats: PantheonMaterialLibrary,
+  sculptureCache: Sculpture3DCache
 ): THREE.Group {
   const g = new THREE.Group();
   const w = 4.55;
@@ -153,40 +156,132 @@ function createAediculaShrine(
   addBox(g, w, podiumH - 0.35, 1.28, 0, 0.35 + (podiumH - 0.35) / 2, 0.18, mats.travertineMat, false);
   addBox(g, w + 0.3, 0.22, 1.44, 0, podiumH, 0.22, mats.travertineMat, false);
 
-  // Recessed photographic Raphael's Tomb (true 0.768 aspect matching atlas!) OR clean polychrome marble niche backing
-  const backW = isRaphaelTomb ? 3.65 : w - 0.3;
+  // Recessed polychrome marble niche backing
+  const backW = isRaphaelTomb ? 3.55 : w - 0.3;
   const backH = colH + 0.4;
-  const backMat = isRaphaelTomb ? mats.raphaelTombMat : mats.aediculaShrineMat;
-  const backPanel = new THREE.Mesh(new THREE.PlaneGeometry(backW, backH), backMat);
-  backPanel.position.set(0, podiumH + backH * 0.5, 0.09);
+  const backPanel = new THREE.Mesh(
+    new THREE.PlaneGeometry(backW, backH),
+    mats.aediculaShrineMat
+  );
+  backPanel.position.set(0, podiumH + backH * 0.5, 0.08);
   g.add(backPanel);
 
-  // Subtle carved marble side jambs framing the recessed niche interior
+  // Molded white Carrara marble jambs & semicircular niche arch framing the recessed interior
   [-backW * 0.5 - 0.1, backW * 0.5 + 0.1].forEach((jx) => {
-    addBox(g, 0.24, backH, 0.28, jx, podiumH + backH * 0.5, 0.14, mats.travertineMat, false);
+    addBox(g, 0.26, backH, 0.32, jx, podiumH + backH * 0.5, 0.16, mats.travertineMat, false);
   });
 
   if (isRaphaelTomb) {
-    // Keep Raphael's sculpted sarcophagus & Madonna del Sasso 100% unobstructed and 1:1 proportioned!
-    addBox(g, 2.55, 0.16, 0.42, 0, podiumH + 0.08, 0.38, mats.travertineMat, false);
-    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.042, 8, 20), mats.gildedBronzeMat);
+    // =========================================================================
+    // TRUE 3D ARCHITECTURAL & SCULPTURAL TOMB OF RAPHAEL SANZIO (1520)
+    // =========================================================================
+    // Deep arched dark-marble interior niche surround framing Lorenzetto's Madonna del Sasso
+    const nicheArch = new THREE.Mesh(
+      new THREE.TorusGeometry(1.18, 0.14, 10, 24, Math.PI),
+      mats.travertineMat
+    );
+    nicheArch.position.set(0, podiumH + 3.22, 0.22);
+    g.add(nicheArch);
+
+    // Sculpted 3D Roman White Carrara Marble Sarcophagus projecting outward onto twin console brackets
+    const sarcGroup = new THREE.Group();
+    sarcGroup.position.set(0, podiumH + 0.11, 0.48);
+    g.add(sarcGroup);
+
+    // Twin carved classical marble scroll / lion-paw console supports lifting the sarcophagus
+    [-0.78, 0.78].forEach((bx) => {
+      addBox(sarcGroup, 0.32, 0.34, 0.64, bx, 0.17, 0.02, mats.travertineMat, true);
+      const paw = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.18, 0.16, 10),
+        mats.travertineMat
+      );
+      paw.position.set(bx, 0.08, 0.28);
+      sarcGroup.add(paw);
+    });
+
+    // Flaring Roman marble sarcophagus chest with recessed molded panel & gilded bronze inscription band
+    addBox(sarcGroup, 2.18, 0.12, 0.68, 0, 0.38, 0, mats.travertineMat, true);
+    addBox(sarcGroup, 2.28, 0.54, 0.72, 0, 0.71, 0, mats.travertineMat, true);
+    addBox(sarcGroup, 1.84, 0.34, 0.06, 0, 0.71, 0.36, mats.pavonazzettoMat, false);
+    addBox(sarcGroup, 1.96, 0.04, 0.08, 0, 0.91, 0.36, mats.gildedBronzeMat, false);
+    addBox(sarcGroup, 1.96, 0.04, 0.08, 0, 0.51, 0.36, mats.gildedBronzeMat, false);
+
+    // Overhanging molded sarcophagus cornice lid with twin classical spiral volute cushions (pulvini)
+    addBox(sarcGroup, 2.46, 0.14, 0.82, 0, 1.05, 0.02, mats.travertineMat, true);
+    [-0.96, 0.96].forEach((vx) => {
+      const volute = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.15, 0.15, 0.76, 14),
+        mats.travertineMat
+      );
+      volute.rotation.x = Math.PI / 2;
+      volute.position.set(vx, 1.24, 0.02);
+      volute.castShadow = true;
+      sarcGroup.add(volute);
+
+      const rosette = new THREE.Mesh(
+        new THREE.TorusGeometry(0.09, 0.024, 8, 16),
+        mats.gildedBronzeMat
+      );
+      rosette.position.set(vx, 1.24, 0.41);
+      sarcGroup.add(rosette);
+    });
+    // Low classical pediment crest on top of the sarcophagus lid
+    addBox(sarcGroup, 1.62, 0.18, 0.66, 0, 1.21, 0, mats.travertineMat, true);
+
+    // Molded Carrara statue plinth seated atop the sarcophagus supporting the Madonna del Sasso
+    addBox(sarcGroup, 0.96, 0.18, 0.58, 0, 1.38, -0.06, mats.travertineMat, false);
+
+    // TRUE 3D Watertight Volumetric Carrara Marble Statue of the Madonna del Sasso (Lorenzetto, 1520)
+    const madonnaDelSasso = createVolumetricSculptureMesh(
+      mats.statueMadonnaMat,
+      {
+        width: 1.52,
+        height: 2.74,
+        depth: 0.54,
+        cols: 54,
+        rows: 90,
+        frontRatio: 0.56,
+        reliefStrength: 0.25,
+        draperyBack: true,
+      },
+      sculptureCache
+    );
+    madonnaDelSasso.position.set(0, 1.46, -0.04);
+    sarcGroup.add(madonnaDelSasso);
+
+    // 3D Gilded-Bronze Laurel Wreath on the lower marble altar front
+    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.048, 10, 24), mats.gildedBronzeMat);
     wreath.position.set(0, podiumH - 0.85, 0.85);
     g.add(wreath);
 
     // Pietro Bembo's famous Latin Epitaph Tablet ("ILLE HIC EST RAPHAEL...") mounted on the adjacent left pier!
     const plaqueGroup = new THREE.Group();
     plaqueGroup.position.set(-2.65, podiumH + 1.05, 0.18);
-    addBox(plaqueGroup, 0.9, 1.08, 0.08, 0, 0, 0, mats.travertineMat, false);
+    addBox(plaqueGroup, 0.92, 1.1, 0.09, 0, 0, 0, mats.travertineMat, false);
     const plaqueFace = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 1.0), mats.raphaelEpitaphMat);
-    plaqueFace.position.z = 0.048;
+    plaqueFace.position.z = 0.052;
     plaqueGroup.add(plaqueFace);
     g.add(plaqueGroup);
   } else {
-    // Grounded white marble statue plinth + 3D sculpted alpha-keyed Carrara marble statue at true 1:1 aspect ratio
-    addBox(g, 1.05, 0.16, 0.65, 0, podiumH + 0.18, 0.36, mats.travertineMat, false);
-    const statueGeo = new THREE.PlaneGeometry(statueWidth, 3.3, 14, 24);
-    const statueMesh = new THREE.Mesh(statueGeo, statueMat);
-    statueMesh.position.set(0, podiumH + 0.24 + 1.65, 0.38);
+    // Stepped molded Carrara marble statue plinth + TRUE 3D Watertight Volumetric Carrara Marble Statue
+    addBox(g, 1.24, 0.12, 0.78, 0, podiumH + 0.16, 0.42, mats.travertineMat, false);
+    addBox(g, 1.04, 0.14, 0.66, 0, podiumH + 0.28, 0.42, mats.travertineMat, false);
+
+    const statueMesh = createVolumetricSculptureMesh(
+      statueMat,
+      {
+        width: statueWidth,
+        height: 3.3,
+        depth: 0.62,
+        cols: 54,
+        rows: 92,
+        frontRatio: 0.56,
+        reliefStrength: 0.25,
+        draperyBack: true,
+      },
+      sculptureCache
+    );
+    statueMesh.position.set(0, podiumH + 0.34, 0.44);
     g.add(statueMesh);
   }
 
@@ -252,6 +347,7 @@ function createAediculaShrine(
 export function buildPantheonMonument(mats: PantheonMaterialLibrary): PantheonBuildResult {
   const group = new THREE.Group();
   const interiorLights: THREE.PointLight[] = [];
+  const sculptureCache = new Sculpture3DCache();
 
   // =========================================================================
   // 1. POLYGONAL / CIRCULAR OPUS SECTILE MARBLE FLOOR (R = 21.85 m, y = 0.0)
@@ -356,7 +452,8 @@ export function buildPantheonMonument(mats: PantheonMaterialLibrary): PantheonBu
       isRaphael,
       spec.mat,
       spec.width,
-      mats
+      mats,
+      sculptureCache
     );
     aedicula.position.set(0, 0.02, R_INNER - 0.1);
     aedicula.rotation.y = Math.PI; // Face inward toward (0,0,0)
@@ -406,9 +503,9 @@ export function buildPantheonMonument(mats: PantheonMaterialLibrary): PantheonBu
     if (isHighAltar) {
       // HIGH ALTAR APSE OF SANTA MARIA AD MARTYRES (South, -Z)
       // Elevated polychrome marble presbytery dais (3 curved/stepped marble steps)
-      addBox(bayGroup, 9.6, 0.25, 4.6, 0, 0.125, R_INNER + 0.5, mats.travertineMat, false);
-      addBox(bayGroup, 8.8, 0.25, 4.0, 0, 0.375, R_INNER + 0.85, mats.porphyryMat, false);
-      addBox(bayGroup, 8.0, 0.25, 3.4, 0, 0.625, R_INNER + 1.15, mats.travertineMat, false);
+      addBox(bayGroup, 10.6, 0.25, 4.7, 0, 0.125, R_INNER + 0.5, mats.travertineMat, false);
+      addBox(bayGroup, 9.8, 0.25, 4.1, 0, 0.375, R_INNER + 0.82, mats.porphyryMat, false);
+      addBox(bayGroup, 9.0, 0.25, 3.5, 0, 0.625, R_INNER + 1.12, mats.travertineMat, false);
 
       // Photographic High Altar Retable (Byzantine Madonna del Pantheon Icon in Radiant Baroque Glory)
       // True 1.43:1 photographic aspect seated cleanly above the 3D porphyry & white marble Altar Mensa!
@@ -424,21 +521,89 @@ export function buildPantheonMonument(mats: PantheonMaterialLibrary): PantheonBu
       addBox(bayGroup, 4.2, 1.15, 1.35, 0, 1.32, R_INNER + 0.9, mats.porphyryMat, true);
       addBox(bayGroup, 4.5, 0.16, 1.52, 0, 1.96, R_INNER + 0.9, mats.travertineMat, true);
 
-      // 3D Alpha-Keyed Gilded Bronze Altar Crucifix & 6 Tall Sanctuary Candlesticks with glowing flames
-      const crucifix = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.95), mats.altarCrucifixMat);
-      crucifix.position.set(0, 3.0, R_INNER + 0.92);
+      // True 3D Sculpted Polychrome Marble & Gilded-Bronze Altar Tabernacle Pavilion
+      addBox(bayGroup, 0.74, 0.72, 0.56, 0, 2.4, R_INNER + 1.22, mats.travertineMat, true);
+      addBox(bayGroup, 0.44, 0.48, 0.08, 0, 2.38, R_INNER + 0.93, mats.gildedBronzeMat, false);
+      const tabDome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        mats.gildedBronzeMat
+      );
+      tabDome.position.set(0, 2.74, R_INNER + 1.22);
+      bayGroup.add(tabDome);
+
+      // TRUE 3D Watertight Volumetric Gilded-Bronze Altar Crucifix
+      const crucifix = createVolumetricSculptureMesh(
+        mats.altarCrucifixMat,
+        {
+          width: 1.02,
+          height: 1.92,
+          depth: 0.2,
+          cols: 58,
+          rows: 92,
+          frontRatio: 0.5,
+          reliefStrength: 0.22,
+          draperyBack: false,
+          mirrorBackTexture: true,
+        },
+        sculptureCache
+      );
+      crucifix.position.set(0, 2.04, R_INNER + 0.92);
       crucifix.rotation.y = Math.PI;
       bayGroup.add(crucifix);
 
-      [-1.75, -1.25, -0.75, 0.75, 1.25, 1.75].forEach((cx) => {
-        const stick = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 1.48), mats.altarCandlestickMat);
-        stick.position.set(cx, 2.74, R_INNER + 0.95);
-        stick.rotation.y = Math.PI;
+      // 6 True 3D Turned Gilded-Bronze Baroque Sanctuary Candlesticks (LatheGeometry) + Wax Tapers & Flames
+      const candleLathePts = [
+        new THREE.Vector2(0.01, 0.0),
+        new THREE.Vector2(0.18, 0.0),
+        new THREE.Vector2(0.15, 0.08),
+        new THREE.Vector2(0.085, 0.2),
+        new THREE.Vector2(0.115, 0.34),
+        new THREE.Vector2(0.055, 0.48),
+        new THREE.Vector2(0.042, 0.82),
+        new THREE.Vector2(0.095, 0.92),
+        new THREE.Vector2(0.048, 1.0),
+        new THREE.Vector2(0.13, 1.08),
+        new THREE.Vector2(0.08, 1.12),
+      ];
+      const baroqueStickGeo = new THREE.LatheGeometry(candleLathePts, 16);
+      const taperGeo = new THREE.CylinderGeometry(0.028, 0.032, 0.36, 10);
+      [-1.78, -1.28, -0.78, 0.78, 1.28, 1.78].forEach((cx) => {
+        const stick = new THREE.Mesh(baroqueStickGeo, mats.gildedBronzeMat);
+        stick.position.set(cx, 2.04, R_INNER + 0.94);
+        stick.castShadow = true;
         bayGroup.add(stick);
 
-        const flame = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), mats.candleGlowMat);
-        flame.position.set(cx, 3.48, R_INNER + 0.95);
+        const taper = new THREE.Mesh(taperGeo, mats.travertineMat);
+        taper.position.set(cx, 3.32, R_INNER + 0.94);
+        bayGroup.add(taper);
+
+        const flame = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), mats.candleGlowMat);
+        flame.scale.set(0.75, 1.45, 0.75);
+        flame.position.set(cx, 3.55, R_INNER + 0.94);
         bayGroup.add(flame);
+      });
+
+      // Twin TRUE 3D Volumetric Carrara Marble Sanctuary Statues flanking the High Altar Presbytery
+      [-3.88, 3.88].forEach((sx, idx) => {
+        addBox(bayGroup, 1.18, 1.15, 1.05, sx, 1.18, R_INNER + 0.78, mats.travertineMat, true);
+        addBox(bayGroup, 1.28, 0.14, 1.16, sx, 1.82, R_INNER + 0.78, mats.porphyryMat, false);
+        const altarStatue = createVolumetricSculptureMesh(
+          idx === 0 ? mats.statueSaintMat : mats.statueClassicalMat,
+          {
+            width: 1.56,
+            height: 2.95,
+            depth: 0.56,
+            cols: 50,
+            rows: 86,
+            frontRatio: 0.56,
+            reliefStrength: 0.25,
+            draperyBack: true,
+          },
+          sculptureCache
+        );
+        altarStatue.position.set(sx, 1.88, R_INNER + 0.78);
+        altarStatue.rotation.y = Math.PI + (idx === 0 ? -0.34 : 0.34);
+        bayGroup.add(altarStatue);
       });
 
       // Coffered golden apse triumphal arch ring & semicircular Roman apse conch rising above the High Altar
@@ -463,14 +628,24 @@ export function buildPantheonMonument(mats: PantheonMaterialLibrary): PantheonBu
       interiorLights.push(altarLight);
     } else if (isEastRoyalTomb || isWestRoyalTomb) {
       // ROYAL TOMBS OF ITALY (King Vittorio Emanuele II & King Umberto I)
-      // True 1.48:1 heroic photographic bronze royal mausoleum seated on a Pavonazzetto marble dado
+      // Heroic photographic bronze royal mausoleum + projecting 3D patinated bronze sarcophagus & Savoy wreath
       addBox(bayGroup, 8.2, 1.4, 0.32, 0, 0.7, R_INNER + 2.38, mats.pavonazzettoMat, false);
       const tombPanel = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 5.25), mats.royalTombMat);
       tombPanel.position.set(0, 4.02, R_INNER + 2.32);
       tombPanel.rotation.y = Math.PI;
       bayGroup.add(tombPanel);
 
-      addBox(bayGroup, 5.4, 0.34, 1.45, 0, 0.18, R_INNER + 1.68, mats.travertineMat, false);
+      // Stepped marble altar dais + projecting 3D patinated bronze sarcophagus & gilded Savoy wreath
+      addBox(bayGroup, 5.4, 0.36, 1.55, 0, 0.18, R_INNER + 1.65, mats.travertineMat, true);
+      addBox(bayGroup, 3.8, 1.05, 0.92, 0, 0.88, R_INNER + 1.85, mats.antiqueBronzeMat, true);
+      addBox(bayGroup, 4.1, 0.18, 1.08, 0, 1.48, R_INNER + 1.85, mats.antiqueBronzeMat, true);
+      const royalWreath = new THREE.Mesh(
+        new THREE.TorusGeometry(0.38, 0.06, 10, 24),
+        mats.gildedBronzeMat
+      );
+      royalWreath.position.set(0, 0.92, R_INNER + 1.36);
+      bayGroup.add(royalWreath);
+
       [-2.35, 2.35].forEach((bx) => {
         const post = new THREE.Mesh(
           new THREE.CylinderGeometry(0.07, 0.1, 1.12, 10),
@@ -1197,6 +1372,7 @@ export function buildPantheonMonument(mats: PantheonMaterialLibrary): PantheonBu
     interiorLights,
     structuralArchesGroup,
     dispose: () => {
+      sculptureCache.dispose();
       spotTex.dispose();
       oculusThroatMat.dispose();
       oculusBeamMat.dispose();

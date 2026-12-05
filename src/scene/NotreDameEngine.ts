@@ -1486,6 +1486,9 @@ export class NotreDameEngine {
     this.unbindEvents();
 
     this.scene.traverse((obj) => {
+      if (obj.userData?.sculptureCache && typeof obj.userData.sculptureCache.dispose === 'function') {
+        obj.userData.sculptureCache.dispose();
+      }
       if (obj instanceof THREE.Mesh) {
         obj.geometry.dispose();
       }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { resolveAssetUrl } from '../utils/assetUrl';
+import { attachSculptureVolumeSource, type SculptureMaterialKind } from './sculpted3D';
 
 interface CachedAtlasEntry {
   img: HTMLImageElement;
@@ -230,6 +231,10 @@ export function createArchitecturalReliefMaterial(
   }
   const dispCtx = dispCan ? dispCan.getContext('2d')! : null;
 
+  let lastInsideMask: Uint8Array | null = null;
+  let lastLumArr: Float32Array | null = null;
+  let lastAvgRgb: [number, number, number] = [212, 198, 176];
+
   const paintFromImage = (img: HTMLImageElement) => {
     const sx = Math.round(crop[0] * img.naturalWidth);
     const sy = Math.round(crop[1] * img.naturalHeight);
@@ -307,8 +312,8 @@ export function createArchitecturalReliefMaterial(
         }
       }
 
-      // 2-pass dark edge fringe erosion
-      for (let erodePass = 0; erodePass < 2; erodePass++) {
+      // 3-pass dark edge fringe erosion to strip dark JPEG anti-aliased charcoal halos cleanly
+      for (let erodePass = 0; erodePass < 3; erodePass++) {
         const fringeMask = new Uint8Array(w * h);
         for (let y = 0; y < h; y++) {
           for (let x = 0; x < w; x++) {
@@ -328,19 +333,42 @@ export function createArchitecturalReliefMaterial(
         }
       }
 
+      // Compute exact foreground mask & clean average RGB BEFORE dilation
+      const inside = new Uint8Array(w * h);
+      let rAvgSum = 0;
+      let gAvgSum = 0;
+      let bAvgSum = 0;
+      let fgCount = 0;
       for (let i = 0; i < w * h; i++) {
         if (bgMask[i] === 1) {
           data[i * 4 + 3] = 0;
+        } else {
+          inside[i] = 1;
+          const idx = i * 4;
+          rAvgSum += data[idx];
+          gAvgSum += data[idx + 1];
+          bAvgSum += data[idx + 2];
+          fgCount++;
         }
       }
+      lastInsideMask = inside;
+      if (fgCount > 0) {
+        lastAvgRgb = [
+          Math.round(rAvgSum / fgCount),
+          Math.round(gAvgSum / fgCount),
+          Math.round(bAvgSum / fgCount),
+        ];
+      }
 
-      // 6-pass RGB edge color dilation into transparent pixels to prevent black mipmap halos
+      // 20-pass RGB edge color dilation into transparent pixels + avgRgb fill on far background
+      // Guarantees ZERO black/charcoal pixels exist anywhere in the RGB channels (zero dark rims!)
       const valid = new Uint8Array(w * h);
       for (let i = 0; i < w * h; i++) {
         valid[i] = bgMask[i] === 0 ? 1 : 0;
       }
-      for (let pass = 0; pass < 6; pass++) {
+      for (let pass = 0; pass < 20; pass++) {
         const nextValid = new Uint8Array(valid);
+        let changed = false;
         for (let y = 0; y < h; y++) {
           for (let x = 0; x < w; x++) {
             const i = y * w + x;
@@ -383,25 +411,35 @@ export function createArchitecturalReliefMaterial(
               data[idx + 1] = Math.round(gSum / count);
               data[idx + 2] = Math.round(bSum / count);
               nextValid[i] = 1;
+              changed = true;
             }
           }
         }
         valid.set(nextValid);
+        if (!changed) break;
+      }
+      for (let i = 0; i < w * h; i++) {
+        if (valid[i] === 0) {
+          const idx = i * 4;
+          data[idx] = lastAvgRgb[0];
+          data[idx + 1] = lastAvgRgb[1];
+          data[idx + 2] = lastAvgRgb[2];
+        }
       }
 
       colCtx.putImageData(imgData, 0, 0);
     }
 
-    // Build luminance height field for Sobel normal map (+ optional displacement)
+    // Build luminance height field from CLEAN DILATED RGB (no alpha black-cliff at silhouette!)
     const lumArr = new Float32Array(w * h);
     const dispImg = dispCtx ? dispCtx.createImageData(w, h) : null;
     for (let i = 0; i < w * h; i++) {
       const idx = i * 4;
-      const a = data[idx + 3] / 255;
-      const lum = ((data[idx] * 0.299 + data[idx + 1] * 0.587 + data[idx + 2] * 0.114) / 255) * a;
+      const lum = (data[idx] * 0.299 + data[idx + 1] * 0.587 + data[idx + 2] * 0.114) / 255;
       lumArr[i] = lum;
       if (dispImg) {
-        const bVal = Math.round(lum * 255);
+        const a = data[idx + 3] / 255;
+        const bVal = Math.round(lum * a * 255);
         dispImg.data[idx] = bVal;
         dispImg.data[idx + 1] = bVal;
         dispImg.data[idx + 2] = bVal;
@@ -411,6 +449,7 @@ export function createArchitecturalReliefMaterial(
     if (dispCtx && dispImg) {
       dispCtx.putImageData(dispImg, 0, 0);
     }
+    lastLumArr = lumArr;
 
     const normImg = normCtx.createImageData(w, h);
     const sampleLum = (px: number, py: number) => {
@@ -486,12 +525,42 @@ export function createArchitecturalReliefMaterial(
     })
   );
 
+  const inferredKind: SculptureMaterialKind =
+    (options.metalness ?? 0.06) > 0.45
+      ? 'bronze'
+      : (options.roughness ?? 0.72) < 0.5
+        ? 'marble'
+        : 'limestone';
+
+  if (options.keyOutDarkHoles) {
+    attachSculptureVolumeSource(mat, {
+      width: w,
+      height: h,
+      insideMask: lastInsideMask ?? new Uint8Array(w * h),
+      lum: lastLumArr ?? new Float32Array(w * h),
+      avgRgb: lastAvgRgb,
+      kind: inferredKind,
+      listeners: [],
+    });
+  }
+
   if (!preloaded) {
     loadCachedAtlasImage(url, (img) => {
       paintFromImage(img);
       mapTex.needsUpdate = true;
       normalTex.needsUpdate = true;
       if (dispTex) dispTex.needsUpdate = true;
+      if (options.keyOutDarkHoles && lastInsideMask && lastLumArr) {
+        attachSculptureVolumeSource(mat, {
+          width: w,
+          height: h,
+          insideMask: lastInsideMask,
+          lum: lastLumArr,
+          avgRgb: lastAvgRgb,
+          kind: inferredKind,
+          listeners: [],
+        });
+      }
     });
   }
 
@@ -527,6 +596,11 @@ export function createSculptureReliefMaterial(
   normCan.width = w;
   normCan.height = h;
   const normCtx = normCan.getContext('2d')!;
+
+  let lastInsideMask = new Uint8Array(w * h);
+  let lastLumArr = new Float32Array(w * h);
+  let lastAvgRgb: [number, number, number] =
+    materialKind === 'bronze' ? [196, 158, 78] : materialKind === 'marble' ? [232, 224, 212] : [206, 194, 174];
 
   const paintStatue = (img: HTMLImageElement) => {
     const sx = Math.round(crop[0] * img.naturalWidth);
@@ -654,8 +728,8 @@ export function createSculptureReliefMaterial(
       }
     }
 
-    // 2-pass edge fringe erosion
-    for (let erodePass = 0; erodePass < 2; erodePass++) {
+    // 3-pass dark edge fringe erosion to strip dark anti-aliased charcoal rims completely
+    for (let erodePass = 0; erodePass < 3; erodePass++) {
       const fringeMask = new Uint8Array(w * h);
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
@@ -714,11 +788,57 @@ export function createSculptureReliefMaterial(
       }
     }
 
-    // 6-pass RGB edge dilation into transparent pixels
+    // Capture exact foreground silhouette mask & sampled average marble/bronze/stone color for 3D volume builder
+    const inside = new Uint8Array(w * h);
+    let fgRSum = 0;
+    let fgGSum = 0;
+    let fgBSum = 0;
+    let fgCount = 0;
+    for (let i = 0; i < w * h; i++) {
+      if (bgMask[i] === 0) {
+        inside[i] = 1;
+        const idx = i * 4;
+        fgRSum += data[idx];
+        fgGSum += data[idx + 1];
+        fgBSum += data[idx + 2];
+        fgCount++;
+      }
+    }
+    lastInsideMask = inside;
+    lastLumArr = lumArr;
+    if (fgCount > 0) {
+      lastAvgRgb = [
+        Math.round(fgRSum / fgCount),
+        Math.round(fgGSum / fgCount),
+        Math.round(fgBSum / fgCount),
+      ];
+    }
+
+    // Seed RGB edge dilation strictly from clean interior pixels (strip 1px darkened border pixels from seed!)
     const valid = new Uint8Array(w * h);
-    for (let i = 0; i < w * h; i++) valid[i] = bgMask[i] === 0 ? 1 : 0;
-    for (let pass = 0; pass < 6; pass++) {
+    const minCleanSeedLum = materialKind === 'marble' ? 0.34 : materialKind === 'limestone' ? 0.28 : 0.14;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (bgMask[i] === 1) continue;
+        const touchesBg =
+          (x > 0 && bgMask[i - 1] === 1) ||
+          (x < w - 1 && bgMask[i + 1] === 1) ||
+          (y > 0 && bgMask[i - w] === 1) ||
+          (y < h - 1 && bgMask[i + w] === 1);
+        // If outermost foreground pixel is darkened by charcoal AA bleed, let clean interior replace its RGB!
+        if (touchesBg && lumArr[i] < minCleanSeedLum) {
+          valid[i] = 0;
+        } else {
+          valid[i] = 1;
+        }
+      }
+    }
+
+    // 20-pass RGB edge dilation into all darkened border + transparent background pixels
+    for (let pass = 0; pass < 20; pass++) {
       const nextValid = new Uint8Array(valid);
+      let changed = false;
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           const i = y * w + x;
@@ -761,26 +881,43 @@ export function createSculptureReliefMaterial(
             data[idx + 1] = Math.round(gSum / count);
             data[idx + 2] = Math.round(bSum / count);
             nextValid[i] = 1;
+            changed = true;
           }
         }
       }
       valid.set(nextValid);
+      if (!changed) break;
+    }
+
+    // Fill any remaining far background pixels with clean average marble/stone/bronze RGB (ZERO black pixels anywhere!)
+    for (let i = 0; i < w * h; i++) {
+      if (valid[i] === 0) {
+        const idx = i * 4;
+        data[idx] = lastAvgRgb[0];
+        data[idx + 1] = lastAvgRgb[1];
+        data[idx + 2] = lastAvgRgb[2];
+      }
     }
 
     colCtx.putImageData(imgData, 0, 0);
     dispCtx.putImageData(dispImg, 0, 0);
 
+    // Compute clean Sobel normal map from DILATED RGB luminance ONLY (zero black-cliff edge normals!)
+    const dilatedLum = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      const idx = i * 4;
+      dilatedLum[i] = (data[idx] * 0.299 + data[idx + 1] * 0.587 + data[idx + 2] * 0.114) / 255;
+    }
     const normImg = normCtx.createImageData(w, h);
     const sampleH = (px: number, py: number) => {
       const cx = Math.max(0, Math.min(w - 1, px));
       const cy = Math.max(0, Math.min(h - 1, py));
-      const ii = cy * w + cx;
-      return lumArr[ii] * 0.75 + heightArr[ii] * 0.25;
+      return dilatedLum[cy * w + cx];
     };
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        const dX = (sampleH(x + 1, y) - sampleH(x - 1, y)) * 3.0;
-        const dY = (sampleH(x, y + 1) - sampleH(x, y - 1)) * 3.0;
+        const dX = (sampleH(x + 1, y) - sampleH(x - 1, y)) * 2.6;
+        const dY = (sampleH(x, y + 1) - sampleH(x, y - 1)) * 2.6;
         const inv = 1 / Math.hypot(dX, dY, 1);
         const idx = (y * w + x) * 4;
         normImg.data[idx] = Math.round((-dX * inv * 0.5 + 0.5) * 255);
@@ -823,12 +960,31 @@ export function createSculptureReliefMaterial(
     })
   );
 
+  attachSculptureVolumeSource(mat, {
+    width: w,
+    height: h,
+    insideMask: lastInsideMask,
+    lum: lastLumArr,
+    avgRgb: lastAvgRgb,
+    kind: materialKind,
+    listeners: [],
+  });
+
   if (!preloaded) {
     loadCachedAtlasImage(url, (img) => {
       paintStatue(img);
       mapTex.needsUpdate = true;
       dispTex.needsUpdate = true;
       normTex.needsUpdate = true;
+      attachSculptureVolumeSource(mat, {
+        width: w,
+        height: h,
+        insideMask: lastInsideMask,
+        lum: lastLumArr,
+        avgRgb: lastAvgRgb,
+        kind: materialKind,
+        listeners: [],
+      });
     });
   }
 

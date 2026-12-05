@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { resolveAssetUrl } from '../utils/assetUrl';
+import { attachSculptureVolumeSource } from './sculpted3D';
 
 export type StatueMaterialKey =
   | 'beauDieu'
@@ -82,7 +83,6 @@ export interface MaterialLibrary {
   baroqueAltarCartoucheMat: THREE.MeshStandardMaterial;
   languedocMarbleMat: THREE.MeshStandardMaterial;
   gloryCrossReliefMat: THREE.MeshStandardMaterial;
-  baroqueCandelabraMat: THREE.MeshStandardMaterial;
   choirStallsBoiserieMat: THREE.MeshStandardMaterial;
   sanctuaryGrilleMat: THREE.MeshStandardMaterial;
   interiorCapitalMat: THREE.MeshStandardMaterial;
@@ -719,6 +719,15 @@ function createStatueReliefMaterial(
   normCan.height = h;
   const normCtx = normCan.getContext('2d')!;
 
+  let lastInsideMask = new Uint8Array(w * h);
+  let lastLumArr = new Float32Array(w * h);
+  let lastAvgRgb: [number, number, number] =
+    materialKind === 'copper'
+      ? [98, 134, 114]
+      : materialKind === 'marble'
+        ? [236, 228, 214]
+        : [206, 194, 174];
+
   const paintStatueFromImage = (img: HTMLImageElement) => {
     const sx = Math.round(crop[0] * img.naturalWidth);
     const sy = Math.round(crop[1] * img.naturalHeight);
@@ -931,13 +940,52 @@ function createStatueReliefMaterial(
       }
     }
 
-    // 6-pass RGB edge color dilation into transparent pixels to prevent black mipmap halos
-    const valid = new Uint8Array(w * h);
+    // Capture exact foreground silhouette mask & sampled average material albedo for true 3D volumetric mesh
+    const inside = new Uint8Array(w * h);
+    let fgRSum = 0;
+    let fgGSum = 0;
+    let fgBSum = 0;
+    let fgCount = 0;
     for (let i = 0; i < w * h; i++) {
-      valid[i] = bgMask[i] === 0 ? 1 : 0;
+      if (bgMask[i] === 0) {
+        inside[i] = 1;
+        const idx = i * 4;
+        fgRSum += data[idx];
+        fgGSum += data[idx + 1];
+        fgBSum += data[idx + 2];
+        fgCount++;
+      }
     }
-    for (let pass = 0; pass < 6; pass++) {
+    lastInsideMask = inside;
+    lastLumArr = lumArr;
+    if (fgCount > 0) {
+      lastAvgRgb = [
+        Math.round(fgRSum / fgCount),
+        Math.round(fgGSum / fgCount),
+        Math.round(fgBSum / fgCount),
+      ];
+    }
+
+    // Seed RGB edge dilation strictly from clean interior pixels (strip darkened border AA bleed!)
+    const valid = new Uint8Array(w * h);
+    const minCleanSeedLum = materialKind === 'marble' ? 0.34 : materialKind === 'limestone' ? 0.28 : 0.16;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (bgMask[i] === 1) continue;
+        const touchesBg =
+          (x > 0 && bgMask[i - 1] === 1) ||
+          (x < w - 1 && bgMask[i + 1] === 1) ||
+          (y > 0 && bgMask[i - w] === 1) ||
+          (y < h - 1 && bgMask[i + w] === 1);
+        valid[i] = touchesBg && lumArr[i] < minCleanSeedLum ? 0 : 1;
+      }
+    }
+
+    // 20-pass RGB edge color dilation + avgRgb fill guarantees ZERO dark pixels anywhere in RGB channels
+    for (let pass = 0; pass < 20; pass++) {
       const nextValid = new Uint8Array(valid);
+      let changed = false;
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           const i = y * w + x;
@@ -980,27 +1028,42 @@ function createStatueReliefMaterial(
             data[idx + 1] = Math.round(gSum / count);
             data[idx + 2] = Math.round(bSum / count);
             nextValid[i] = 1;
+            changed = true;
           }
         }
       }
       valid.set(nextValid);
+      if (!changed) break;
+    }
+    for (let i = 0; i < w * h; i++) {
+      if (valid[i] === 0) {
+        const idx = i * 4;
+        data[idx] = lastAvgRgb[0];
+        data[idx + 1] = lastAvgRgb[1];
+        data[idx + 2] = lastAvgRgb[2];
+      }
     }
 
     colCtx.putImageData(imgData, 0, 0);
     dispCtx.putImageData(dispImg, 0, 0);
 
+    // Compute clean Sobel normal map strictly from DILATED RGB luminance (zero black-cliff edge normals!)
+    const dilatedLum = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      const idx = i * 4;
+      dilatedLum[i] = (data[idx] * 0.299 + data[idx + 1] * 0.587 + data[idx + 2] * 0.114) / 255;
+    }
     const normImg = normCtx.createImageData(w, h);
     const sampleH = (px: number, py: number) => {
       const cx = Math.max(0, Math.min(w - 1, px));
       const cy = Math.max(0, Math.min(h - 1, py));
-      const ii = cy * w + cx;
-      return lumArr[ii] * 0.75 + heightArr[ii] * 0.25;
+      return dilatedLum[cy * w + cx];
     };
 
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        const dX = (sampleH(x + 1, y) - sampleH(x - 1, y)) * 3.1;
-        const dY = (sampleH(x, y + 1) - sampleH(x, y - 1)) * 3.1;
+        const dX = (sampleH(x + 1, y) - sampleH(x - 1, y)) * 2.6;
+        const dY = (sampleH(x, y + 1) - sampleH(x, y - 1)) * 2.6;
         const inv = 1 / Math.hypot(dX, dY, 1);
         const idx = (y * w + x) * 4;
         normImg.data[idx] = Math.round((-dX * inv * 0.5 + 0.5) * 255);
@@ -1070,12 +1133,31 @@ function createStatueReliefMaterial(
     })
   );
 
+  attachSculptureVolumeSource(mat, {
+    width: w,
+    height: h,
+    insideMask: lastInsideMask,
+    lum: lastLumArr,
+    avgRgb: lastAvgRgb,
+    kind: materialKind,
+    listeners: [],
+  });
+
   if (!preloaded) {
     loadCachedAtlasImage(url, (img) => {
       paintStatueFromImage(img);
       mapTex.needsUpdate = true;
       dispTex.needsUpdate = true;
       normalTex.needsUpdate = true;
+      attachSculptureVolumeSource(mat, {
+        width: w,
+        height: h,
+        insideMask: lastInsideMask,
+        lum: lastLumArr,
+        avgRgb: lastAvgRgb,
+        kind: materialKind,
+        listeners: [],
+      });
     });
   }
 
@@ -1135,6 +1217,10 @@ function createExteriorArchitecturalReliefMaterial(
     dispCan.height = h;
   }
   const dispCtx = dispCan ? dispCan.getContext('2d')! : null;
+
+  let lastInsideMask: Uint8Array | null = null;
+  let lastLumArr: Float32Array | null = null;
+  let lastAvgRgb: [number, number, number] = [202, 184, 152];
 
   const paintReliefFromImage = (img: HTMLImageElement) => {
     const sx = Math.round(crop[0] * img.naturalWidth);
@@ -1215,40 +1301,63 @@ function createExteriorArchitecturalReliefMaterial(
         }
       }
 
-      // Erode 1px dark JPEG compression anti-aliasing fringe adjacent to keyed background
-      const fringeMask = new Uint8Array(w * h);
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const i = y * w + x;
-          if (bgMask[i] === 0 && isEdgeFringe(x, y)) {
-            const touchesBg =
-              (x > 0 && bgMask[i - 1] === 1) ||
-              (x < w - 1 && bgMask[i + 1] === 1) ||
-              (y > 0 && bgMask[i - w] === 1) ||
-              (y < h - 1 && bgMask[i + w] === 1);
-            if (touchesBg) {
-              fringeMask[i] = 1;
+      // Erode 3 passes of dark JPEG compression anti-aliasing fringe adjacent to keyed background
+      for (let erodePass = 0; erodePass < 3; erodePass++) {
+        const fringeMask = new Uint8Array(w * h);
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const i = y * w + x;
+            if (bgMask[i] === 0 && isEdgeFringe(x, y)) {
+              const touchesBg =
+                (x > 0 && bgMask[i - 1] === 1) ||
+                (x < w - 1 && bgMask[i + 1] === 1) ||
+                (y > 0 && bgMask[i - w] === 1) ||
+                (y < h - 1 && bgMask[i + w] === 1);
+              if (touchesBg) {
+                fringeMask[i] = 1;
+              }
             }
           }
         }
-      }
-      for (let i = 0; i < w * h; i++) {
-        if (fringeMask[i] === 1) {
-          bgMask[i] = 1;
-        }
-        if (bgMask[i] === 1) {
-          data[i * 4 + 3] = 0;
+        for (let i = 0; i < w * h; i++) {
+          if (fringeMask[i] === 1) bgMask[i] = 1;
         }
       }
 
-      // RGB Edge Color Dilation (6 passes) into transparent pixels so WebGL mipmaps
-      // and bilinear filtering NEVER bleed (0,0,0) black halos into filigree edges
+      const inside = new Uint8Array(w * h);
+      let fgRSum = 0;
+      let fgGSum = 0;
+      let fgBSum = 0;
+      let fgCount = 0;
+      for (let i = 0; i < w * h; i++) {
+        if (bgMask[i] === 1) {
+          data[i * 4 + 3] = 0;
+        } else {
+          inside[i] = 1;
+          const idx = i * 4;
+          fgRSum += data[idx];
+          fgGSum += data[idx + 1];
+          fgBSum += data[idx + 2];
+          fgCount++;
+        }
+      }
+      lastInsideMask = inside;
+      if (fgCount > 0) {
+        lastAvgRgb = [
+          Math.round(fgRSum / fgCount),
+          Math.round(fgGSum / fgCount),
+          Math.round(fgBSum / fgCount),
+        ];
+      }
+
+      // 20-pass RGB Edge Color Dilation + avgRgb fill so ZERO black halos exist anywhere in RGB channels
       const valid = new Uint8Array(w * h);
       for (let i = 0; i < w * h; i++) {
         valid[i] = bgMask[i] === 0 ? 1 : 0;
       }
-      for (let pass = 0; pass < 6; pass++) {
+      for (let pass = 0; pass < 20; pass++) {
         const nextValid = new Uint8Array(valid);
+        let changed = false;
         for (let y = 0; y < h; y++) {
           for (let x = 0; x < w; x++) {
             const i = y * w + x;
@@ -1291,13 +1400,30 @@ function createExteriorArchitecturalReliefMaterial(
               data[idx + 1] = Math.round(gSum / count);
               data[idx + 2] = Math.round(bSum / count);
               nextValid[i] = 1;
+              changed = true;
             }
           }
         }
         valid.set(nextValid);
+        if (!changed) break;
+      }
+      for (let i = 0; i < w * h; i++) {
+        if (valid[i] === 0) {
+          const idx = i * 4;
+          data[idx] = lastAvgRgb[0];
+          data[idx + 1] = lastAvgRgb[1];
+          data[idx + 2] = lastAvgRgb[2];
+        }
       }
 
       colCtx.putImageData(imgData, 0, 0);
+
+      const lumBuf = new Float32Array(w * h);
+      for (let i = 0; i < w * h; i++) {
+        const idx = i * 4;
+        lumBuf[i] = (data[idx] * 0.299 + data[idx + 1] * 0.587 + data[idx + 2] * 0.114) / 255;
+      }
+      lastLumArr = lumBuf;
     }
 
     const lumAt = (px: number, py: number) => {
@@ -1399,12 +1525,35 @@ function createExteriorArchitecturalReliefMaterial(
     })
   );
 
+  if (options.keyOutDarkHoles) {
+    attachSculptureVolumeSource(mat, {
+      width: w,
+      height: h,
+      insideMask: lastInsideMask ?? new Uint8Array(w * h),
+      lum: lastLumArr ?? new Float32Array(w * h),
+      avgRgb: lastAvgRgb,
+      kind: 'bronze',
+      listeners: [],
+    });
+  }
+
   if (!preloaded) {
     loadCachedAtlasImage(url, (img) => {
       paintReliefFromImage(img);
       mapTex.needsUpdate = true;
       normalTex.needsUpdate = true;
       if (dispTex) dispTex.needsUpdate = true;
+      if (options.keyOutDarkHoles && lastInsideMask && lastLumArr) {
+        attachSculptureVolumeSource(mat, {
+          width: w,
+          height: h,
+          insideMask: lastInsideMask,
+          lum: lastLumArr,
+          avgRgb: lastAvgRgb,
+          kind: 'bronze',
+          listeners: [],
+        });
+      }
     });
   }
 
@@ -4255,29 +4404,6 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
   gloryCrossReliefMat.emissiveIntensity = 0.32;
   gloryCrossReliefMat.normalScale.set(2.0, 2.0);
 
-  const baroqueCandelabraMat = createExteriorArchitecturalReliefMaterial(
-    baroqueAltarCrossAtlasUrl,
-    [0.875, 0.044, 0.108, 0.922],
-    {
-      width: 256,
-      height: 1024,
-      keyOutDarkHoles: true,
-      borderKeyOnly: false,
-      normalStrength: 3.0,
-      darkBgLumMax: 0.14,
-      darkBgChromaLumMax: 0.28,
-      darkBgChromaMax: 0.075,
-      edgeFringeLumMax: 0.34,
-    },
-    anisotropy,
-    trackTex,
-    trackMat
-  );
-  baroqueCandelabraMat.metalness = 0.78;
-  baroqueCandelabraMat.roughness = 0.28;
-  baroqueCandelabraMat.emissive = new THREE.Color(0x2c1b02);
-  baroqueCandelabraMat.emissiveIntensity = 0.18;
-
   const choirStallsBoiserieMat = createExteriorArchitecturalReliefMaterial(
     choirStallsGrillesAtlasUrl,
     [0.0, 0.0, 1.0, 0.488],
@@ -4772,7 +4898,6 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
     baroqueAltarCartoucheMat,
     languedocMarbleMat,
     gloryCrossReliefMat,
-    baroqueCandelabraMat,
     choirStallsBoiserieMat,
     sanctuaryGrilleMat,
     interiorCapitalMat,

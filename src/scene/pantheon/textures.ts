@@ -60,7 +60,6 @@ export interface PantheonMaterialLibrary {
 
   // Sacred Altars, Raphael, Royal Tombs & Classical Statues
   highAltarMat: THREE.MeshStandardMaterial;
-  raphaelTombMat: THREE.MeshStandardMaterial;
   raphaelEpitaphMat: THREE.MeshStandardMaterial;
   royalTombMat: THREE.MeshStandardMaterial;
   melozzoFrescoMat: THREE.MeshStandardMaterial;
@@ -68,7 +67,6 @@ export interface PantheonMaterialLibrary {
   statueSaintMat: THREE.MeshStandardMaterial;
   statueClassicalMat: THREE.MeshStandardMaterial;
   altarCrucifixMat: THREE.MeshStandardMaterial;
-  altarCandlestickMat: THREE.MeshStandardMaterial;
 
   // Piazza della Rotonda & Rome context
   fountainBasinMat: THREE.MeshStandardMaterial;
@@ -666,23 +664,6 @@ export function createPantheonMaterialLibrary(anisotropy: number): PantheonMater
     trackMat
   );
 
-  // Centered Tomb of Raphael niche (Lorenzetti's Madonna del Sasso + Roman sarcophagus + coffered arch — true 0.765 aspect!)
-  const raphaelTombMat = createArchitecturalReliefMaterial(
-    PANTHEON_ATLAS_URLS.altarRaphael,
-    [0.645, 0.006, 0.210, 0.488],
-    {
-      width: 640,
-      height: 832,
-      normalStrength: 2.8,
-      roughness: 0.46,
-      metalness: 0.05,
-      fallbackColor: '#dfd6c5',
-    },
-    anisotropy,
-    trackTex,
-    trackMat
-  );
-
   // Pietro Bembo's famous Latin epitaph marble plaque ("ILLE HIC EST RAPHAEL...") mounted beside the Tomb of Raphael
   const raphaelEpitaphMat = createArchitecturalReliefMaterial(
     PANTHEON_ATLAS_URLS.altarRaphael,
@@ -780,28 +761,6 @@ export function createPantheonMaterialLibrary(anisotropy: number): PantheonMater
       metalness: 0.85,
       side: THREE.DoubleSide,
       fallbackColor: '#d9b154',
-    },
-    anisotropy,
-    trackTex,
-    trackMat
-  );
-
-  const altarCandlestickMat = createArchitecturalReliefMaterial(
-    PANTHEON_ATLAS_URLS.frescoesDetails,
-    [0.604, 0.612, 0.056, 0.358],
-    {
-      width: 192,
-      height: 512,
-      keyOutDarkHoles: true,
-      borderKeyOnly: true,
-      darkBgLumMax: 0.16,
-      darkBgChromaLumMax: 0.28,
-      edgeFringeLumMax: 0.34,
-      normalStrength: 2.8,
-      roughness: 0.28,
-      metalness: 0.84,
-      side: THREE.DoubleSide,
-      fallbackColor: '#d4ac4e',
     },
     anisotropy,
     trackTex,
@@ -1135,7 +1094,6 @@ export function createPantheonMaterialLibrary(anisotropy: number): PantheonMater
     pavonazzettoMat,
     porphyryMat,
     highAltarMat,
-    raphaelTombMat,
     raphaelEpitaphMat,
     royalTombMat,
     melozzoFrescoMat,
@@ -1143,7 +1101,6 @@ export function createPantheonMaterialLibrary(anisotropy: number): PantheonMater
     statueSaintMat,
     statueClassicalMat,
     altarCrucifixMat,
-    altarCandlestickMat,
     fountainBasinMat,
     fountainPortaSantaMat,
     fountainPapalPlaqueMat,

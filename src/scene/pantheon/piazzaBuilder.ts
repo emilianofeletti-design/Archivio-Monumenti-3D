@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PantheonMaterialLibrary } from './textures';
+import { createVolumetricSculptureMesh, Sculpture3DCache } from '../sculpted3D';
 
 export interface PiazzaEnvironmentObjects {
   group: THREE.Group;
@@ -20,6 +21,7 @@ export function buildPiazzaDellaRotonda(mats: PantheonMaterialLibrary): PiazzaEn
   const group = new THREE.Group();
   const waterJets: THREE.Mesh[] = [];
   const lampLights: THREE.PointLight[] = [];
+  const sculptureCache = new Sculpture3DCache();
 
   // 1. Expansive Roman Sampietrini Basalt Cobblestone Ground Plane (y = -0.35 m)
   const plazaGeo = new THREE.PlaneGeometry(340, 340);
@@ -181,62 +183,68 @@ export function buildPiazzaDellaRotonda(mats: PantheonMaterialLibrary): PiazzaEn
     fountain.add(boulder);
   });
 
-  // 4 Sculpted 3D Baroque Grotesque Water-Spouting Masks (Mascheroni) + Shell Catch-Basins on Cardinal Faces
+  // 4 TRUE 3D Watertight Volumetric Baroque Grotesque Water-Spouting Masks (Mascheroni) + Shell Basins
   for (let m = 0; m < 4; m++) {
     const ma = (m / 4) * Math.PI * 2;
     const maskGroup = new THREE.Group();
     maskGroup.rotation.y = ma;
     fountain.add(maskGroup);
 
-    // Subtle curved travertine relief backing so the mask reads with full sculptural mass from side angles
-    const maskBack = new THREE.Mesh(
-      new THREE.BoxGeometry(1.18, 0.98, 0.34),
-      mats.travertineMat
+    // Full 3D bulging volumetric Baroque bearded mask with volute scrolls (solid marble relief from all angles!)
+    const maskSculpture = createVolumetricSculptureMesh(
+      mats.fountainMaskSculptureMat,
+      {
+        width: 1.92,
+        height: 1.24,
+        depth: 0.62,
+        cols: 64,
+        rows: 44,
+        frontRatio: 0.68,
+        reliefStrength: 0.28,
+        draperyBack: false,
+      },
+      sculptureCache
     );
-    maskBack.position.set(0, 2.86, 1.56);
-    maskBack.castShadow = true;
-    maskGroup.add(maskBack);
-
-    // Razor-sharp alpha-keyed photographic Baroque bearded grotesque mask with volute scrolls
-    const maskRelief = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.92, 1.24),
-      mats.fountainMaskSculptureMat
-    );
-    maskRelief.position.set(0, 2.88, 1.76);
-    maskGroup.add(maskRelief);
+    maskSculpture.position.set(0, 2.26, 1.66);
+    maskGroup.add(maskSculpture);
 
     // Carved semicircular fluted stone shell basin directly below each mask
     const shell = new THREE.Mesh(
       new THREE.CylinderGeometry(0.68, 0.38, 0.32, 16, 1, false, -Math.PI / 2, Math.PI),
       mats.travertineMat
     );
-    shell.position.set(0, 2.18, 2.02);
+    shell.position.set(0, 2.18, 2.04);
     shell.castShadow = true;
     maskGroup.add(shell);
   }
 
-  // 4 Sculpted 3D Baroque Heraldic Dolphins (Delfini Barocchi) arching on the 4 diagonal corners of the scogliera
+  // 4 TRUE 3D Watertight Full-In-The-Round Baroque Heraldic Dolphins (Delfini Barocchi) on the 4 diagonal corners
   for (let d = 0; d < 4; d++) {
     const da = (d / 4) * Math.PI * 2 + Math.PI / 4;
     const dolphinGroup = new THREE.Group();
     dolphinGroup.rotation.y = da;
     fountain.add(dolphinGroup);
 
-    // Crossed radial + tangential pair of sculpted dolphin reliefs for rich 3D volume from all angles
-    const dolphinMain = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.38, 1.48),
-      mats.fountainDolphinSculptureMat
+    // Solid plump 3D sculpted marble dolphin arching radially outward with carved scales on both flanks
+    const dolphin3D = createVolumetricSculptureMesh(
+      mats.fountainDolphinSculptureMat,
+      {
+        width: 1.44,
+        height: 1.5,
+        depth: 0.58,
+        cols: 56,
+        rows: 56,
+        frontRatio: 0.5,
+        reliefStrength: 0.24,
+        draperyBack: false,
+        mirrorBackTexture: true,
+      },
+      sculptureCache
     );
-    dolphinMain.position.set(0, 2.95, 1.88);
-    dolphinMain.rotation.y = Math.PI / 2;
-    dolphinGroup.add(dolphinMain);
-
-    const dolphinFront = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.12, 1.32),
-      mats.fountainDolphinSculptureMat
-    );
-    dolphinFront.position.set(0, 2.9, 1.96);
-    dolphinGroup.add(dolphinFront);
+    dolphin3D.position.set(0, 2.18, 1.9);
+    // Snout in atlas faces +X: rotate -PI/2 around Y so snout points radially outward (+Z) toward the water jet
+    dolphin3D.rotation.y = -Math.PI / 2;
+    dolphinGroup.add(dolphin3D);
   }
 
   // 2d. Molded Baroque Obelisk Pedestal with Pope Clement XI Albani Coat of Arms (1711)
@@ -417,21 +425,28 @@ export function buildPiazzaDellaRotonda(mats: PantheonMaterialLibrary): PiazzaEn
   pyramidion.castShadow = true;
   fountain.add(pyramidion);
 
-  // 2g. Ornate Gilded Bronze 8-Pointed Papal Albani Star & Baroque Cross Finial (y = 13.02 .. 14.55 m)
-  const finialOrb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), mats.gildedBronzeMat);
+  // 2g. TRUE 3D Sculpted Gilded Bronze 8-Pointed Papal Albani Star & Baroque Cross Finial (y = 13.02 .. 14.55 m)
+  const finialOrb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 12), mats.gildedBronzeMat);
   finialOrb.position.y = 13.08;
   fountain.add(finialOrb);
 
-  // Orthogonal crossed planes of our crisp alpha-keyed gilded 8-pointed star & papal cross finial
-  [0, Math.PI / 2].forEach((rotY) => {
-    const finialPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.88, 1.56),
-      mats.fountainStarCrossMat
-    );
-    finialPlane.position.y = 13.86;
-    finialPlane.rotation.y = rotY;
-    fountain.add(finialPlane);
-  });
+  const starFinial3D = createVolumetricSculptureMesh(
+    mats.fountainStarCrossMat,
+    {
+      width: 0.9,
+      height: 1.56,
+      depth: 0.24,
+      cols: 44,
+      rows: 68,
+      frontRatio: 0.5,
+      reliefStrength: 0.28,
+      draperyBack: false,
+      mirrorBackTexture: true,
+    },
+    sculptureCache
+  );
+  starFinial3D.position.y = 13.08;
+  fountain.add(starFinial3D);
 
   // =========================================================================
   // 3. HISTORIC ROMAN BAROQUE PALAZZI FRAMING PIAZZA DELLA ROTONDA
@@ -545,6 +560,7 @@ export function buildPiazzaDellaRotonda(mats: PantheonMaterialLibrary): PiazzaEn
     waterJets,
     lampLights,
     dispose: () => {
+      sculptureCache.dispose();
       jetMat.dispose();
       splashMat.dispose();
       group.traverse((obj) => {

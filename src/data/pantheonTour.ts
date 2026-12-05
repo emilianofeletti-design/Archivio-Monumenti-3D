@@ -315,10 +315,10 @@ export const PANTHEON_TOUR_STOPS: TourStop[] = [
         caption: 'L’affresco quattrocentesco di Melozzo da Forlì in cornice marmorea scolpita.',
       },
     ],
-    cameraPos: [10.5, 2.4, 4.5],
-    lookAt: [19.8, 3.8, 8.2],
+    cameraPos: [10.4, 2.6, 4.4],
+    lookAt: [19.8, 4.25, 8.2],
     dwellAngles: [
-      { cameraPos: [10.5, 2.4, 4.5], lookAt: [19.8, 3.8, 8.2], label: 'Tomba di Raffaello Sanzio' },
+      { cameraPos: [10.4, 2.6, 4.4], lookAt: [19.8, 4.25, 8.2], label: 'Tomba di Raffaello Sanzio' },
       { cameraPos: [8.8, 2.6, 10.5], lookAt: [15.5, 4.6, 15.5], label: 'Cappella di Melozzo da Forlì' },
     ],
     approachFromPrev: [

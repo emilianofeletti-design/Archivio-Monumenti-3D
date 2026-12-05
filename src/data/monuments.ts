@@ -136,7 +136,7 @@ export const MONUMENTS_CATALOG: MonumentEntry[] = [
     status: 'upcoming',
     scaleLabel: 'Scala reale 1:1',
     summary:
-      'Archetipo del Gotico classico francese, célebre per i due campanili asimmetrici (Clocher Vieux e Clocher Neuf), le 176 vetrate originali nel celebre Blu di Chartres e il grande labirinto pavimentale.',
+      'Archetipo del Gotico classico francese, celebre per i due campanili asimmetrici (Clocher Vieux e Clocher Neuf), le 176 vetrate originali nel celebre Blu di Chartres e il grande labirinto pavimentale.',
     curatorialNote:
       'La scheda 3D includerà l’esplorazione ravvicinata delle statue-colonna del Portale Reale, la chiusura scolpita del coro e il percorso completo lungo il labirinto circolare della navata.',
     imageUrl: '/src/assets/images/monument_chartres_cathedral_1796458840234.jpg',

@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import type { MaterialLibrary } from './textures';
+import { createVolumetricSculptureMesh, Sculpture3DCache } from './sculpted3D';
+
+let activeCathedralSculptureCache: Sculpture3DCache | null = null;
 
 function addBox(
   parent: THREE.Object3D,
@@ -573,39 +576,6 @@ type StatueRole =
  * - 12 Apostles (keys of St. Peter, sword of St. Paul, cross of St. Andrew, chalice of St. John, pilgrim staff of St. James, architect's rule of St. Thomas / Viollet-le-Duc)
  * - Kneeling Kings Louis XIII & Louis XIV (offering the golden royal crown on a cushion)
  */
-/**
- * Creates a subdivided 3D cylindrical high-relief geometry whose normals radiate outward
- * so hardware displacementMap + normalMap extrude facial features, hands, and drapery folds in 3D.
- */
-function createCurvedSculptureReliefGeo(
-  width: number,
-  height: number,
-  curveDepth: number,
-  segW = 28,
-  segH = 56
-): THREE.PlaneGeometry {
-  const geo = new THREE.PlaneGeometry(width, height, segW, segH);
-  const pos = geo.attributes.position;
-  const norm = geo.attributes.normal;
-
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const u = width > 0 ? (x / (width * 0.5)) : 0; // [-1, 1]
-    const angle = u * Math.PI * 0.42;
-    const zCurve = Math.cos(angle) * curveDepth;
-    pos.setXYZ(i, x, y, zCurve);
-
-    const nx = Math.sin(angle) * 0.46;
-    const nz = Math.cos(angle);
-    const inv = 1 / Math.hypot(nx, nz);
-    norm.setXYZ(i, nx * inv, 0, nz * inv);
-  }
-
-  pos.needsUpdate = true;
-  norm.needsUpdate = true;
-  return geo;
-}
 
 /**
  * Multi-part sculpted Gothic statue with authentic historical iconography, 3D curved high-relief
@@ -666,33 +636,53 @@ function createGothicStatue(
   const bodyH = role === 'kneeling-king' ? height * 0.56 : height * 0.66;
   const headR = height * 0.095;
 
-  if (reliefMat) {
-    // Solid 3D stone/marble/copper anatomical core backing the high-relief sculpted shell
-    // Slimmed & recessed cleanly behind the sculpted silhouette so it never pokes past crowns or shoulders
-    const coreH = height * 0.6;
-    const core = new THREE.Mesh(
-      new THREE.CylinderGeometry(height * 0.048, height * 0.082, coreH, 10),
-      mat
-    );
-    core.position.set(0, pedH + coreH * 0.46, -height * 0.055);
-    core.castShadow = true;
-    core.receiveShadow = true;
-    g.add(core);
+  if (reliefMat && activeCathedralSculptureCache) {
+    const isHeroRole =
+      height >= 2.05 ||
+      role === 'kneeling-king' ||
+      role === 'vierge-enfant' ||
+      role === 'vierge-de-paris' ||
+      role === 'jeanne-d-arc' ||
+      role === 'beau-dieu' ||
+      role === 'saint-denis-cephalophore' ||
+      role === 'saint-marcel-dragon' ||
+      role === 'angel-passion' ||
+      role === 'angel-taper' ||
+      role === 'saint-genevieve' ||
+      role === 'ecclesia' ||
+      role === 'synagoga';
 
-    // Subdivided 3D curved high-relief displaced sculpture mesh (map + normalMap + displacementMap)
     const reliefW =
       role === 'kneeling-king'
-        ? height * 0.58
+        ? height * 0.62
         : role === 'angel-taper' || role === 'angel-passion'
-          ? height * 0.54
-          : height * 0.46;
+          ? height * 0.56
+          : height * 0.48;
     const reliefH = height * 0.88;
-    const reliefGeo = createCurvedSculptureReliefGeo(reliefW, reliefH, height * 0.105);
-    const reliefMesh = new THREE.Mesh(reliefGeo, reliefMat);
-    reliefMesh.position.set(0, pedH + reliefH * 0.48, height * 0.015);
-    reliefMesh.castShadow = true;
-    reliefMesh.receiveShadow = true;
-    g.add(reliefMesh);
+    const reliefD =
+      role === 'kneeling-king'
+        ? height * 0.42
+        : isHeroRole
+          ? height * 0.34
+          : height * 0.31;
+
+    // TRUE 3D Watertight Volumetric Sculpted Statue (solid front + sculpted draped back in the round!)
+    const statueMesh = createVolumetricSculptureMesh(
+      reliefMat,
+      {
+        width: reliefW,
+        height: reliefH,
+        depth: reliefD,
+        cols: isHeroRole ? 46 : 30,
+        rows: isHeroRole ? 82 : 54,
+        frontRatio: 0.56,
+        reliefStrength: 0.24,
+        draperyBack: true,
+      },
+      activeCathedralSculptureCache
+    );
+    statueMesh.position.set(0, pedH - 0.015, 0.02);
+    g.add(statueMesh);
 
     // Glowing 3D candle flame on Sainte Geneviève and Anges Céroféraires
     if ((role === 'angel-taper' || role === 'saint-genevieve') && glowMat) {
@@ -701,7 +691,7 @@ function createGothicStatue(
         glowMat
       );
       flame.scale.set(0.8, 1.6, 0.8);
-      flame.position.set(0, pedH + height * 0.62, height * 0.18);
+      flame.position.set(0, pedH + height * 0.62, reliefD * 0.62);
       g.add(flame);
     }
   } else {
@@ -796,13 +786,23 @@ function createChimeraSculpture(
     g.add(wing);
   });
 
-  if (reliefMat) {
-    // High-relief 3D displaced Le Stryge sculpture (horned demon resting chin in hands with tongue out)
-    const strygeGeo = createCurvedSculptureReliefGeo(1.05, 1.52, 0.22, 24, 44);
-    const strygeMesh = new THREE.Mesh(strygeGeo, reliefMat);
-    strygeMesh.position.set(0, 0.96, 0.36);
-    strygeMesh.castShadow = true;
-    strygeMesh.receiveShadow = true;
+  if (reliefMat && activeCathedralSculptureCache) {
+    // TRUE 3D Watertight Volumetric Le Stryge Chimera (solid sculpted limestone body, horned head & arms)
+    const strygeMesh = createVolumetricSculptureMesh(
+      reliefMat,
+      {
+        width: 1.08,
+        height: 1.54,
+        depth: 0.58,
+        cols: 42,
+        rows: 62,
+        frontRatio: 0.58,
+        reliefStrength: 0.26,
+        draperyBack: false,
+      },
+      activeCathedralSculptureCache
+    );
+    strygeMesh.position.set(0, 0.34, 0.14);
     g.add(strygeMesh);
   } else {
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 7), mat);
@@ -1562,6 +1562,9 @@ function createCopperTetramorph(
 export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
   const cathedral = new THREE.Group();
   cathedral.name = 'NotreDameCathedral';
+  const sculptureCache = new Sculpture3DCache();
+  activeCathedralSculptureCache = sculptureCache;
+  cathedral.userData.sculptureCache = sculptureCache;
 
   // 1. Polished Marble Floor & Base (4 strictly non-overlapping zones at y = 0.08 to prevent Z-fighting)
   const naveFloor = new THREE.Mesh(new THREE.PlaneGeometry(43.5, 58), mats.floorMat);
@@ -2454,11 +2457,25 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     pShade.position.set(tx, 0.36 + th, -0.36);
     positif.add(pShade);
 
-    // Sculpted 24k gilded baroque angel finial atop central Positif turret
+    // Sculpted 24k gilded baroque angel finial atop central Positif turret (TRUE 3D Volumetric)
     if (idx === 1) {
-      const pAngel = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 1.28), mats.organFinialAngelMat);
+      const pAngel = createVolumetricSculptureMesh(
+        mats.organFinialAngelMat,
+        {
+          width: 0.78,
+          height: 1.28,
+          depth: 0.34,
+          cols: 42,
+          rows: 68,
+          frontRatio: 0.5,
+          reliefStrength: 0.24,
+          draperyBack: false,
+          mirrorBackTexture: true,
+        },
+        sculptureCache
+      );
       pAngel.rotation.y = Math.PI;
-      pAngel.position.set(tx, 1.22 + th, -0.38);
+      pAngel.position.set(tx, 0.66 + th, -0.36);
       positif.add(pAngel);
     }
   });
@@ -2594,20 +2611,27 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     goldCrest.position.set(ox, 3.82 + oh, -0.12);
     organGroup.add(goldCrest);
 
-    // Sculpted 24k Gilded Baroque Trumpeting Angel atop Flaming Urn (Ange Musicien du Grand Orgue)
+    // Sculpted 24k Gilded Baroque Trumpeting Angel atop Flaming Urn (TRUE 3D Volumetric Sculpture)
     const finialH = ox === 0 ? 2.65 : 2.15;
     const finialW = finialH * 0.64;
-    const finialGeo = new THREE.PlaneGeometry(finialW, finialH);
-    const finialFront = new THREE.Mesh(finialGeo, mats.organFinialAngelMat);
-    finialFront.rotation.y = Math.PI;
-    finialFront.position.set(ox, 3.92 + oh + finialH * 0.48, -0.16);
-    organGroup.add(finialFront);
-
-    // Angled side-cross plane for genuine 3D parallax when viewing the organ from oblique nave angles
-    const finialCross = new THREE.Mesh(finialGeo, mats.organFinialAngelMat);
-    finialCross.rotation.y = Math.PI / 2;
-    finialCross.position.set(ox, 3.92 + oh + finialH * 0.48, -0.16);
-    organGroup.add(finialCross);
+    const finialAngel = createVolumetricSculptureMesh(
+      mats.organFinialAngelMat,
+      {
+        width: finialW,
+        height: finialH,
+        depth: ox === 0 ? 0.52 : 0.44,
+        cols: 44,
+        rows: 72,
+        frontRatio: 0.5,
+        reliefStrength: 0.25,
+        draperyBack: false,
+        mirrorBackTexture: true,
+      },
+      sculptureCache
+    );
+    finialAngel.rotation.y = Math.PI;
+    finialAngel.position.set(ox, 3.91 + oh, -0.14);
+    organGroup.add(finialAngel);
   });
 
   // 4 Two-Tier Intermediate Pipe Flats (Plates-faces) with pierced gilded acanthus pipe shades (claire-voies)
@@ -4355,27 +4379,33 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     altarGroup.add(flame);
   });
 
-  // High-Fidelity Sculpted Cast-Bronze & Gold Bardet Altar Crucifix (hybrid 3D core + photographic relief)
+  // TRUE 3D Watertight Volumetric Cast-Bronze & Gold Bardet Altar Crucifix
   const crucifixGroup = new THREE.Group();
   crucifixGroup.position.set(0, 1.47, -0.62);
   altarGroup.add(crucifixGroup);
   const crucifixFoot = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.065, 0.13, 0.14, 16),
+    new THREE.CylinderGeometry(0.065, 0.135, 0.14, 16),
     mats.bardetBronzeMat
   );
   crucifixFoot.position.y = 0.07;
   crucifixGroup.add(crucifixFoot);
-  // Subtle 3D bronze cross core for authentic side silhouette
-  addBox(crucifixGroup, 0.045, 0.96, 0.032, 0, 0.62, 0, mats.goldMat, false);
-  addBox(crucifixGroup, 0.48, 0.045, 0.032, 0, 0.88, 0, mats.goldMat, false);
-  const crucifixReliefGeo = new THREE.PlaneGeometry(0.68, 1.18, 20, 32);
-  const crucifixFront = new THREE.Mesh(crucifixReliefGeo, mats.bardetCrucifixMat);
-  crucifixFront.position.set(0, 0.59, 0.024);
-  crucifixGroup.add(crucifixFront);
-  const crucifixBack = new THREE.Mesh(crucifixReliefGeo, mats.bardetCrucifixMat);
-  crucifixBack.position.set(0, 0.59, -0.024);
-  crucifixBack.rotation.y = Math.PI;
-  crucifixGroup.add(crucifixBack);
+  const crucifix3D = createVolumetricSculptureMesh(
+    mats.bardetCrucifixMat,
+    {
+      width: 0.68,
+      height: 1.18,
+      depth: 0.14,
+      cols: 40,
+      rows: 66,
+      frontRatio: 0.5,
+      reliefStrength: 0.24,
+      draperyBack: false,
+      mirrorBackTexture: true,
+    },
+    sculptureCache
+  );
+  crucifix3D.position.set(0, 0.12, 0);
+  crucifixGroup.add(crucifix3D);
 
   // Guillaume Bardet Sculpted Cast-Bronze Ambo (Lectern) with 3D Open Illuminated Gospel Lectionary
   const ambo = new THREE.Group();
@@ -4494,59 +4524,68 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
   gloryCross.add(cartoucheFront);
 
   // Sculpted Nicolas Coustou Marble Pietà (1723 — Virgin cradling the reclining body of Christ)
-  // Seated cleanly atop the 2.88m Baroque marble & gilded-bronze Master Altar pedestal
+  // TRUE 3D Watertight Full-In-The-Round Volumetric Carrara Marble Masterpiece atop the Baroque Master Altar
   const pietaGroup = new THREE.Group();
   pietaGroup.position.set(0, 2.88, 1.02);
   gloryCross.add(pietaGroup);
 
-  // Subtle recessed 3D Carrara marble backing mass tucked strictly inside Mary's silhouette
-  const maryBackMass = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.22, 0.56, 1.52, 12),
-    mats.altarMarbleMat
+  const pieta3DMesh = createVolumetricSculptureMesh(
+    mats.statueMats.pietaCoustou,
+    {
+      width: 2.58,
+      height: 2.72,
+      depth: 1.02,
+      cols: 64,
+      rows: 68,
+      frontRatio: 0.58,
+      reliefStrength: 0.28,
+      draperyBack: true,
+    },
+    sculptureCache
   );
-  maryBackMass.scale.set(1.08, 1, 0.52);
-  maryBackMass.position.set(0, 0.78, -0.22);
-  maryBackMass.castShadow = true;
-  pietaGroup.add(maryBackMass);
+  pieta3DMesh.position.set(0, -0.02, 0.08);
+  pietaGroup.add(pieta3DMesh);
 
-  // High-Resolution 512x512 3D Displaced Carrara Marble Pietà Sculpture (BFS-keyed + RGB edge dilated)
-  const pietaReliefGeo = createCurvedSculptureReliefGeo(2.55, 2.7, 0.28, 44, 60);
-  const pietaReliefMesh = new THREE.Mesh(pietaReliefGeo, mats.statueMats.pietaCoustou);
-  pietaReliefMesh.position.set(0, 1.32, 0.14);
-  pietaReliefMesh.castShadow = true;
-  pietaReliefMesh.receiveShadow = true;
-  pietaGroup.add(pietaReliefMesh);
-
-  // 6 Monumental 18th-Century Baroque Gilded-Bronze Sanctuary Floor Candelabras (Grands Chandeliers Baroques)
-  // Flanking the Pietà atop the sanctuary retable bench (crossed 3D photographic relief + warm candle flames)
-  const baroqueCandPlaneGeo = new THREE.PlaneGeometry(0.68, 2.42);
-  const baroqueCandCoreGeo = new THREE.CylinderGeometry(0.032, 0.055, 1.45, 8);
-  const baroqueFlameGeo = new THREE.ConeGeometry(0.026, 0.095, 8);
+  // 6 Monumental 18th-Century Baroque Gilded-Bronze Sanctuary Floor Candelabras (True 3D Turned LatheGeometry)
+  const baroqueCandProfile = [
+    new THREE.Vector2(0.01, 0.0),
+    new THREE.Vector2(0.28, 0.0),
+    new THREE.Vector2(0.25, 0.14),
+    new THREE.Vector2(0.14, 0.34),
+    new THREE.Vector2(0.18, 0.52),
+    new THREE.Vector2(0.09, 0.72),
+    new THREE.Vector2(0.065, 1.18),
+    new THREE.Vector2(0.135, 1.36),
+    new THREE.Vector2(0.068, 1.54),
+    new THREE.Vector2(0.055, 1.78),
+    new THREE.Vector2(0.185, 1.92),
+    new THREE.Vector2(0.11, 1.98),
+    new THREE.Vector2(0.045, 2.0),
+  ];
+  const baroqueCandLatheGeo = new THREE.LatheGeometry(baroqueCandProfile, 18);
+  const baroqueWaxGeo = new THREE.CylinderGeometry(0.042, 0.048, 0.42, 10);
+  const baroqueFlameGeo = new THREE.ConeGeometry(0.032, 0.11, 8);
   [-4.15, -3.35, -2.55, 2.55, 3.35, 4.15].forEach((cx) => {
     const candGroup = new THREE.Group();
     candGroup.position.set(cx, 1.73, 0.02);
     gloryCross.add(candGroup);
 
-    const core = new THREE.Mesh(baroqueCandCoreGeo, mats.goldMat);
-    core.position.y = 0.72;
-    candGroup.add(core);
+    const candShaft = new THREE.Mesh(baroqueCandLatheGeo, mats.goldMat);
+    candShaft.castShadow = true;
+    candShaft.receiveShadow = true;
+    candGroup.add(candShaft);
 
-    const p1 = new THREE.Mesh(baroqueCandPlaneGeo, mats.baroqueCandelabraMat);
-    p1.position.y = 1.21;
-    candGroup.add(p1);
-    const p2 = new THREE.Mesh(baroqueCandPlaneGeo, mats.baroqueCandelabraMat);
-    p2.position.y = 1.21;
-    p2.rotation.y = Math.PI / 2;
-    candGroup.add(p2);
+    const wax = new THREE.Mesh(baroqueWaxGeo, mats.altarMarbleMat);
+    wax.position.y = 2.18;
+    candGroup.add(wax);
 
     const flame = new THREE.Mesh(baroqueFlameGeo, mats.candleGlowMat);
-    flame.position.y = 2.42;
+    flame.position.y = 2.44;
     candGroup.add(flame);
   });
 
   // Grounded Marc Couturier Golden Glory Cross (La Croix Glorieuse, 1993)
   // Rising majestically above the Pietà with foliate finials, INRI titulus, sculpted Golden Corpus & Sunburst Glory
-  // Grounded gilded-bronze plinth & vertical sanctuary support stem behind the retable + fine golden suspension wires
   addBox(gloryCross, 1.4, 1.72, 0.96, 0, 0.86, -0.35, mats.altarMarbleMat);
   const glorySupportRod = new THREE.Mesh(
     new THREE.CylinderGeometry(0.06, 0.09, 3.8, 10),
@@ -4568,19 +4607,24 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
   gloryCrossAssembly.position.set(0, 8.75, -0.35);
   gloryCross.add(gloryCrossAssembly);
 
-  // Solid 3D hammered-gold Latin Cross structural core (ensures solid golden thickness from side angles)
-  addBox(gloryCrossAssembly, 0.42, 6.25, 0.2, 0, 0.05, 0, mats.goldMat);
-  addBox(gloryCrossAssembly, 4.15, 0.42, 0.2, 0, 0.95, 0, mats.goldMat);
-  // High-Resolution 768x1024 3D Displaced Sculpted Gold Croix Glorieuse (Front & Back faces)
-  const gloryReliefGeo = new THREE.PlaneGeometry(5.15, 7.25, 48, 68);
-  const gloryFront = new THREE.Mesh(gloryReliefGeo, mats.gloryCrossReliefMat);
-  gloryFront.position.set(0, 0, 0.13);
-  gloryFront.castShadow = true;
-  gloryCrossAssembly.add(gloryFront);
-  const gloryBack = new THREE.Mesh(gloryReliefGeo, mats.gloryCrossReliefMat);
-  gloryBack.position.set(0, 0, -0.13);
-  gloryBack.rotation.y = Math.PI;
-  gloryCrossAssembly.add(gloryBack);
+  // TRUE 3D Watertight Volumetric Sculpted Gold Croix Glorieuse (solid golden cross, corpus & sunburst rays)
+  const glory3DMesh = createVolumetricSculptureMesh(
+    mats.gloryCrossReliefMat,
+    {
+      width: 5.15,
+      height: 7.25,
+      depth: 0.44,
+      cols: 54,
+      rows: 74,
+      frontRatio: 0.5,
+      reliefStrength: 0.28,
+      draperyBack: false,
+      mirrorBackTexture: true,
+    },
+    sculptureCache
+  );
+  glory3DMesh.position.set(0, -3.625, 0);
+  gloryCrossAssembly.add(glory3DMesh);
 
   // Kneeling royal Carrara marble statues of Louis XIV (left, by Coysevox) & Louis XIII (right, by Guillaume Coustou)
   // Mounted on tiered Baroque Carrara & Languedoc Red-Breccia Marble pedestals with gilded bronze trim
@@ -4983,5 +5027,6 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     furn.add(ch);
   });
 
+  activeCathedralSculptureCache = null;
   return cathedral;
 }
