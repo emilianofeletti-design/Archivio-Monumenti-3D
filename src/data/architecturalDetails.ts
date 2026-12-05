@@ -477,6 +477,48 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     },
   },
   {
+    id: 'portal-doors-biscornette-interior',
+    title: 'Portoni Monumentali in Quercia: Ferramenta di Biscornette e Boiseries Interne',
+    era: 'XIII sec. (Ferramenta di Biscornette) · Restauro XIX–XXI sec.',
+    master: 'Fabbro Biscornette · Maestri falegnami della Cattedrale',
+    dimension: '5 portoni doppi (Facciata Ovest, Transetto Nord/Sud e Porte Rouge)',
+    imageUrl: '/src/assets/images/atlas_portal_doors_interior_exterior_1796464146362.jpg',
+    imageAlt:
+      'Atlante ortografico fronte e retro dei portoni monumentali di Notre-Dame: esterno con ferramenta in ferro battuto di Biscornette e interno in quercia a specchiature gotiche e barre di chiusura',
+    summary:
+      'I grandi portoni in quercia massiccia di Notre-Dame offrono due volti distinti e complementari: all’esterno le celebri cerniere a volute floreali in ferro forgiato del fabbro Biscornette (XIII sec.) con rosoni sbalzati e battente ad anello; all’interno maestose boiseries gotiche a specchiature trilobate e pieghe di pergamena (plis de serviette) serrate da robuste barre trasversali in ferro battuto, chiavistelli scorrevoli e maniglioni ad anello.',
+    craftNote:
+      'Ogni anta dei portali occidentali, dei portali del transetto (Portail Saint-Étienne e Portail du Cloître) e della Porte Rouge integra ora entrambe le facce fotografiche con normal map Sobel, modanature lignee perimetrali 3D, ferramenta interna tridimensionale e ghiere interne in pietra calcarea (arrière-voussures).',
+    cameraFocus: {
+      mode: 'explore',
+      pos: [14.5, 2.6, 56.5],
+      yaw: Math.PI,
+      pitch: 0.02,
+      toastLabel: 'Dettaglio 3D — Faccia Interna dei Portoni Monumentali in Quercia',
+    },
+  },
+  {
+    id: 'nave-oak-pews',
+    title: 'Panche in Quercia Massiccia della Navata (Chêne de France)',
+    era: 'Ebanisteria liturgica della Navata · Restauro 2024',
+    master: 'Maestri ebanisti di Francia · Quercia massiccia segata di quarto',
+    dimension: '32 file di panche lungo la Navata · Schienali gotici e inginocchiatoi',
+    imageUrl: '/src/assets/images/atlas_nave_oak_pews_seating_1796464146755.jpg',
+    imageAlt:
+      'Atlante ortografico delle panche in quercia bionda della Navata di Notre-Dame con schienali scolpiti a trilobi gotici e plis de serviette, fiancate traforate e venatura naturale della quercia',
+    summary:
+      'Lungo le otto campate della navata centrale si allineano trentadue panche in calda quercia francese color miele, scolpite con pannelli gotici a sesto acuto trilobato e motivi «plis de serviette» sia sul fronte che sul retro dello schienale, sormontate da corrimano sagomati con barra in bronzo patinato e completate da leggii poggia-messale e inginocchiatoi.',
+    craftNote:
+      'Le fiancate scolpite (jouées de banc) recano su entrambi i lati il traforo cieco trilobato ad altissima definizione con normal map Sobel, mentre sedute sagomate, zoccoli e inginocchiatoi riproducono la venatura setosa della quercia francese segata di quarto.',
+    cameraFocus: {
+      mode: 'explore',
+      pos: [0.8, 1.85, 36.2],
+      yaw: -0.45,
+      pitch: -0.28,
+      toastLabel: 'Dettaglio 3D — Panche in Quercia Massiccia della Navata',
+    },
+  },
+  {
     id: 'transept-tympanums-porte-rouge',
     title: 'Timpani del Transetto (S. Stefano, Teofilo) e La Porte Rouge (1270)',
     era: '1250 (Portail du Cloître) · 1260 (Portail Saint-Étienne) · 1270 (Porte Rouge)',

@@ -48,6 +48,16 @@ export interface MaterialLibrary {
   clotureChoeurMat: THREE.MeshStandardMaterial;
   statueMats: Record<StatueMaterialKey, THREE.MeshStandardMaterial>;
   portalDoorMat: THREE.MeshStandardMaterial;
+  portalDoorExtLeftMat: THREE.MeshStandardMaterial;
+  portalDoorExtRightMat: THREE.MeshStandardMaterial;
+  portalDoorIntLeftMat: THREE.MeshStandardMaterial;
+  portalDoorIntRightMat: THREE.MeshStandardMaterial;
+  portalDoorDoubleExtMat: THREE.MeshStandardMaterial;
+  portalDoorDoubleIntMat: THREE.MeshStandardMaterial;
+  porteRougeIntMat: THREE.MeshStandardMaterial;
+  navePewBackMat: THREE.MeshStandardMaterial;
+  navePewEndMat: THREE.MeshStandardMaterial;
+  naveOakWoodMat: THREE.MeshStandardMaterial;
   leadMat: THREE.MeshStandardMaterial;
   spireLeadMat: THREE.MeshStandardMaterial;
   roofCrestingMat: THREE.MeshStandardMaterial;
@@ -567,6 +577,8 @@ const SCENE_TEXTURE_ASSET_URLS: readonly string[] = [
   '/src/assets/images/atlas_interior_limestone_capitals_1796463304689.jpg',
   '/src/assets/images/atlas_interior_tribune_gallery_1796463305534.jpg',
   '/src/assets/images/atlas_interior_vaults_pier_ribs_1796463305780.jpg',
+  '/src/assets/images/atlas_portal_doors_interior_exterior_1796464146362.jpg',
+  '/src/assets/images/atlas_nave_oak_pews_seating_1796464146755.jpg',
 ];
 
 const atlasImageCache = new Map<
@@ -4391,6 +4403,143 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
   vaultKeystoneMat.roughness = 0.5;
   vaultKeystoneMat.normalScale.set(1.9, 1.9);
 
+  // =========================================================================
+  // ULTRA-HIGH-FIDELITY PORTAL DOORS (EXTERIOR BISCORNETTE & INTERIOR COFFERED OAK)
+  // & SOLID FRENCH OAK NAVE PEWS (CHÊNE DE FRANCE) FROM ORTHOGRAPHIC PHOTOGRAPHY
+  // =========================================================================
+  const portalDoorsAtlasUrl =
+    '/src/assets/images/atlas_portal_doors_interior_exterior_1796464146362.jpg';
+  const navePewsAtlasUrl =
+    '/src/assets/images/atlas_nave_oak_pews_seating_1796464146755.jpg';
+
+  const portalDoorExtLeftMat = createExteriorArchitecturalReliefMaterial(
+    portalDoorsAtlasUrl,
+    [0.043, 0.042, 0.205, 0.922],
+    { width: 512, height: 1024, normalStrength: 3.1 },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  portalDoorExtLeftMat.roughness = 0.62;
+  portalDoorExtLeftMat.metalness = 0.26;
+  portalDoorExtLeftMat.normalScale.set(1.85, 1.85);
+
+  const portalDoorExtRightMat = createExteriorArchitecturalReliefMaterial(
+    portalDoorsAtlasUrl,
+    [0.252, 0.042, 0.208, 0.922],
+    { width: 512, height: 1024, normalStrength: 3.1 },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  portalDoorExtRightMat.roughness = 0.62;
+  portalDoorExtRightMat.metalness = 0.26;
+  portalDoorExtRightMat.normalScale.set(1.85, 1.85);
+
+  const portalDoorIntLeftMat = createExteriorArchitecturalReliefMaterial(
+    portalDoorsAtlasUrl,
+    [0.536, 0.042, 0.208, 0.92],
+    { width: 512, height: 1024, normalStrength: 3.0 },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  portalDoorIntLeftMat.roughness = 0.56;
+  portalDoorIntLeftMat.metalness = 0.14;
+  portalDoorIntLeftMat.normalScale.set(1.8, 1.8);
+
+  const portalDoorIntRightMat = createExteriorArchitecturalReliefMaterial(
+    portalDoorsAtlasUrl,
+    [0.748, 0.042, 0.208, 0.92],
+    { width: 512, height: 1024, normalStrength: 3.0 },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  portalDoorIntRightMat.roughness = 0.56;
+  portalDoorIntRightMat.metalness = 0.14;
+  portalDoorIntRightMat.normalScale.set(1.8, 1.8);
+
+  const portalDoorDoubleExtMat = createExteriorArchitecturalReliefMaterial(
+    portalDoorsAtlasUrl,
+    [0.043, 0.042, 0.417, 0.922],
+    { width: 768, height: 1024, normalStrength: 3.1 },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  portalDoorDoubleExtMat.roughness = 0.62;
+  portalDoorDoubleExtMat.metalness = 0.26;
+  portalDoorDoubleExtMat.normalScale.set(1.85, 1.85);
+
+  const portalDoorDoubleIntMat = createExteriorArchitecturalReliefMaterial(
+    portalDoorsAtlasUrl,
+    [0.536, 0.042, 0.42, 0.92],
+    { width: 768, height: 1024, normalStrength: 3.0 },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  portalDoorDoubleIntMat.roughness = 0.56;
+  portalDoorDoubleIntMat.metalness = 0.14;
+  portalDoorDoubleIntMat.normalScale.set(1.8, 1.8);
+
+  const porteRougeIntMat = createExteriorArchitecturalReliefMaterial(
+    portalDoorsAtlasUrl,
+    [0.536, 0.042, 0.42, 0.92],
+    { width: 512, height: 768, normalStrength: 2.9 },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  porteRougeIntMat.color.set('#b83e32');
+  porteRougeIntMat.roughness = 0.52;
+  porteRougeIntMat.metalness = 0.18;
+  porteRougeIntMat.normalScale.set(1.75, 1.75);
+
+  const navePewBackMat = createExteriorArchitecturalReliefMaterial(
+    navePewsAtlasUrl,
+    [0.038, 0.075, 0.61, 0.855],
+    { width: 1024, height: 512, normalStrength: 2.85 },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  navePewBackMat.roughness = 0.52;
+  navePewBackMat.metalness = 0.06;
+  navePewBackMat.normalScale.set(1.7, 1.7);
+
+  const navePewEndMat = createExteriorArchitecturalReliefMaterial(
+    navePewsAtlasUrl,
+    [0.793, 0.088, 0.115, 0.332],
+    { width: 384, height: 512, normalStrength: 2.85 },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  navePewEndMat.roughness = 0.54;
+  navePewEndMat.metalness = 0.04;
+  navePewEndMat.normalScale.set(1.7, 1.7);
+
+  const naveOakWoodMat = createExteriorArchitecturalReliefMaterial(
+    navePewsAtlasUrl,
+    [0.696, 0.506, 0.3, 0.49],
+    {
+      width: 512,
+      height: 512,
+      tileable: true,
+      repeatX: 2,
+      repeatY: 1,
+      normalStrength: 1.85,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  naveOakWoodMat.roughness = 0.48;
+  naveOakWoodMat.metalness = 0.04;
+  naveOakWoodMat.normalScale.set(1.25, 1.25);
+
   return {
     stoneMat,
     stoneDetailMat,
@@ -4414,6 +4563,16 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
     clotureChoeurMat,
     statueMats,
     portalDoorMat,
+    portalDoorExtLeftMat,
+    portalDoorExtRightMat,
+    portalDoorIntLeftMat,
+    portalDoorIntRightMat,
+    portalDoorDoubleExtMat,
+    portalDoorDoubleIntMat,
+    porteRougeIntMat,
+    navePewBackMat,
+    navePewEndMat,
+    naveOakWoodMat,
     leadMat,
     spireLeadMat,
     roofCrestingMat,

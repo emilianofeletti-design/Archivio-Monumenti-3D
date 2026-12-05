@@ -913,6 +913,85 @@ function createColumn(
   return g;
 }
 
+/**
+ * Museum-Grade Double-Sided Medieval Cathedral Portal Door Leaf:
+ * - Exterior face (+Z): Photographic 13th-century Biscornette forged wrought-iron scrollwork over oak planks
+ * - Interior face (-Z): Photographic seasoned French oak Gothic linenfold & pointed-trefoil coffered panels
+ *   framed by real 3D oak perimeter stiles, forged black-iron reinforcement strap bars, and iron pull ring
+ */
+function createCathedralPortalDoorLeaf(
+  width: number,
+  height: number,
+  thickness: number,
+  exteriorMat: THREE.Material,
+  interiorMat: THREE.Material,
+  frameMat: THREE.Material,
+  ironMat: THREE.Material,
+  handleSide: -1 | 0 | 1 = 0
+): THREE.Group {
+  const g = new THREE.Group();
+
+  // Solid seasoned oak door core
+  const core = new THREE.Mesh(new THREE.BoxGeometry(width, height, thickness), frameMat);
+  core.castShadow = true;
+  core.receiveShadow = true;
+  g.add(core);
+
+  // Exterior face (+Z): High-fidelity Biscornette wrought-iron scrollwork & weathered oak relief
+  const extPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(Math.max(0.2, width - 0.04), Math.max(0.2, height - 0.04)),
+    exteriorMat
+  );
+  extPlane.position.z = thickness / 2 + 0.008;
+  extPlane.receiveShadow = true;
+  g.add(extPlane);
+
+  // Interior face (-Z): High-fidelity carved Gothic coffered French oak paneling & wrought-iron lockwork
+  const intPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(Math.max(0.2, width - 0.04), Math.max(0.2, height - 0.04)),
+    interiorMat
+  );
+  intPlane.rotation.y = Math.PI;
+  intPlane.position.z = -thickness / 2 - 0.008;
+  intPlane.receiveShadow = true;
+  g.add(intPlane);
+
+  // 3D Molded oak perimeter frame stiles & rails on interior face for real architectural shadow depth
+  const stileW = Math.min(0.14, width * 0.065);
+  const railH = Math.min(0.18, height * 0.04);
+  const trimZ = -thickness / 2 - 0.024;
+  [-1, 1].forEach((sx) => {
+    const stile = new THREE.Mesh(new THREE.BoxGeometry(stileW, height, 0.036), frameMat);
+    stile.position.set(sx * (width / 2 - stileW / 2), 0, trimZ);
+    g.add(stile);
+  });
+  [-1, 1].forEach((sy) => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(width, railH, 0.036), frameMat);
+    rail.position.set(0, sy * (height / 2 - railH / 2), trimZ);
+    g.add(rail);
+  });
+
+  // 3D Forged black-iron horizontal reinforcement strap bars & iron pull ring on interior face
+  const barZ = -thickness / 2 - 0.034;
+  [-height * 0.3, height * 0.28].forEach((by) => {
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(width * 0.92, 0.1, 0.028), ironMat);
+    strap.position.set(0, by, barZ);
+    g.add(strap);
+  });
+
+  // Heavy wrought-iron lockplate & hanging ring handle on interior face
+  const handleX = handleSide === 0 ? 0 : handleSide * (width * 0.34);
+  const lockBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.055), ironMat);
+  lockBox.position.set(handleX, -height * 0.04, -thickness / 2 - 0.042);
+  g.add(lockBox);
+
+  const ringHandle = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.018, 7, 16), ironMat);
+  ringHandle.position.set(handleX, -height * 0.1, -thickness / 2 - 0.068);
+  g.add(ringHandle);
+
+  return g;
+}
+
 function buildFlyingButtressLocal(
   span: number,
   isApse: boolean,
@@ -1554,11 +1633,52 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
   beauDieu.position.set(0, 1.35, 63.92);
   wf.add(beauDieu);
 
-  // Open central oak doors with Biscornette ironwork texture
-  const openDoorL = addBox(wf, 0.22, 5.0, 2.4, -2.7, 2.5, 61.5, mats.portalDoorMat);
-  openDoorL.rotation.y = 0.26;
-  const openDoorR = addBox(wf, 0.22, 5.0, 2.4, 2.7, 2.5, 61.5, mats.portalDoorMat);
-  openDoorR.rotation.y = -0.26;
+  // Open central oak doors: Exterior Biscornette wrought-iron scrollwork (+Z) & Interior carved Gothic oak paneling (-Z)
+  const openDoorL = createCathedralPortalDoorLeaf(
+    2.45,
+    5.0,
+    0.22,
+    mats.portalDoorExtLeftMat,
+    mats.portalDoorIntLeftMat,
+    mats.darkWoodMat,
+    mats.bronzeMat,
+    1
+  );
+  openDoorL.position.set(-2.68, 2.5, 61.48);
+  openDoorL.rotation.y = Math.PI / 2 - 0.26;
+  wf.add(openDoorL);
+
+  const openDoorR = createCathedralPortalDoorLeaf(
+    2.45,
+    5.0,
+    0.22,
+    mats.portalDoorExtRightMat,
+    mats.portalDoorIntRightMat,
+    mats.darkWoodMat,
+    mats.bronzeMat,
+    -1
+  );
+  openDoorR.position.set(2.68, 2.5, 61.48);
+  openDoorR.rotation.y = -(Math.PI / 2 - 0.26);
+  wf.add(openDoorR);
+
+  // Interior West Facade (Controfacciata) Gothic Rear Portal Surround (Arrière-voussure), Lintel & Blind Dado Arcading
+  const centerIntArch = createGothicArchPortalFrame(5.8, 9.5, 5.2, 0.65, 2, mats.interiorStoneMat);
+  centerIntArch.rotation.y = Math.PI;
+  centerIntArch.position.set(0, 0, 61.92);
+  wf.add(centerIntArch);
+  const centerIntTymp = createPointedTympanum(5.76, 9.42, 5.2, mats.interiorStoneMat);
+  centerIntTymp.rotation.y = Math.PI;
+  centerIntTymp.position.set(0, 0, 62.08);
+  wf.add(centerIntTymp);
+  addBox(wf, 5.9, 0.48, 0.72, 0, 5.22, 62.08, mats.stoneDetailMat);
+
+  [-1, 1].forEach((side) => {
+    const cfDado = new THREE.Mesh(new THREE.PlaneGeometry(3.85, 5.2), mats.interiorBlindArcadeMat);
+    cfDado.rotation.y = Math.PI;
+    cfDado.position.set(side * 5.05, 2.8, 61.86);
+    wf.add(cfDado);
+  });
 
   // All 12 Apostles on the Splayed Central Portal Jambs (6 per side) with high-relief sculpted figures
   const leftApostleRoles: StatueRole[] = [
@@ -1634,9 +1754,57 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     wf.add(sideTympanum);
     addBox(wf, 4.9, 0.48, 1.1, tx, 4.8, 63.35, mats.stoneDetailMat);
 
-    // Closed Oak Double Doors featuring Biscornette Forged Wrought-Iron Hinges
-    addBox(wf, 2.26, 4.75, 0.42, tx - 1.16, 2.38, 62.9, mats.portalDoorMat);
-    addBox(wf, 2.26, 4.75, 0.42, tx + 1.16, 2.38, 62.9, mats.portalDoorMat);
+    // High-Fidelity Double-Sided Oak Portal Doors: Exterior Biscornette (+Z) & Interior Coffered Gothic Oak (-Z)
+    const sideDoorL = createCathedralPortalDoorLeaf(
+      2.3,
+      4.76,
+      0.34,
+      mats.portalDoorExtLeftMat,
+      mats.portalDoorIntLeftMat,
+      mats.darkWoodMat,
+      mats.bronzeMat,
+      1
+    );
+    sideDoorL.position.set(tx - 1.16, 2.38, 62.62);
+    wf.add(sideDoorL);
+
+    const sideDoorR = createCathedralPortalDoorLeaf(
+      2.3,
+      4.76,
+      0.34,
+      mats.portalDoorExtRightMat,
+      mats.portalDoorIntRightMat,
+      mats.darkWoodMat,
+      mats.bronzeMat,
+      -1
+    );
+    sideDoorR.position.set(tx + 1.16, 2.38, 62.62);
+    wf.add(sideDoorR);
+
+    // Molded oak central meeting astragal (battement) on the interior side of the lateral double doors
+    addBox(wf, 0.14, 4.76, 0.1, tx, 2.38, 62.42, mats.darkWoodMat, false);
+
+    // Interior West Aisle Gothic Rear Portal Surround (Arrière-voussure), Stone Lintel & Flanking Blind Dado Arcading
+    const sideIntArch = createGothicArchPortalFrame(4.8, 8.6, 4.8, 0.65, 2, mats.interiorStoneMat);
+    sideIntArch.rotation.y = Math.PI;
+    sideIntArch.position.set(tx, 0, 61.82);
+    wf.add(sideIntArch);
+    const sideIntTymp = createPointedTympanum(4.78, 8.54, 4.8, mats.interiorStoneMat);
+    sideIntTymp.rotation.y = Math.PI;
+    sideIntTymp.position.set(tx, 0, 62.12);
+    wf.add(sideIntTymp);
+    addBox(wf, 4.9, 0.44, 0.72, tx, 4.8, 62.08, mats.stoneDetailMat);
+
+    [-4.65, 4.65].forEach((ox) => {
+      const sideDado = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 5.4), mats.interiorBlindArcadeMat);
+      sideDado.rotation.y = Math.PI;
+      sideDado.position.set(tx + ox, 2.85, 61.76);
+      wf.add(sideDado);
+    });
+    const sideIntFrieze = createRepeatedReliefPanel(14.2, 0.54, mats.interiorFriezeMat, 3, 1);
+    sideIntFrieze.rotation.y = Math.PI;
+    sideIntFrieze.position.set(tx, 10.62, 61.76);
+    wf.add(sideIntFrieze);
 
     // Grounded Side Trumeau Pillar (y=0..4.8) & Trumeau Statue:
     // - North (Portail de la Vierge): Virgin & Child crushing the Serpent of Eden
@@ -2173,7 +2341,13 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
 
   // Grounded Gothic Stone & Oak Tribune Arcade underneath the organ (3 arches spanning the west narthex)
   [-5.8, -2.15, 2.15, 5.8].forEach((px) => {
-    const tribPier = createColumn(0.46, 11.4, mats.interiorStoneMat, mats.stoneDetailMat);
+    const tribPier = createColumn(
+      0.46,
+      11.4,
+      mats.interiorStoneMat,
+      mats.stoneDetailMat,
+      mats.interiorCapitalMat
+    );
     tribPier.position.set(px, -11.8, -1.75);
     organGroup.add(tribPier);
     addBox(organGroup, 0.92, 1.05, 4.4, px, -0.75, 0.35, mats.stoneDetailMat);
@@ -2720,6 +2894,25 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     porteRougeGroup.add(prSoub);
   });
 
+  // High-Fidelity Interior Face of La Porte Rouge inside the North Choir Ambulatory (carmine oak + iron hardware)
+  const prInteriorDoor = createCathedralPortalDoorLeaf(
+    2.55,
+    4.1,
+    0.26,
+    mats.porteRougeIntMat,
+    mats.porteRougeIntMat,
+    mats.darkWoodMat,
+    mats.goldMat,
+    0
+  );
+  prInteriorDoor.position.set(-21.24, 2.12, -19.0);
+  prInteriorDoor.rotation.y = -Math.PI / 2;
+  cathedral.add(prInteriorDoor);
+  const prIntSurround = createGothicArchPortalFrame(2.75, 5.2, 3.8, 0.48, 2, mats.interiorStoneMat);
+  prIntSurround.position.set(-21.22, 0.08, -19.0);
+  prIntSurround.rotation.y = Math.PI / 2;
+  cathedral.add(prIntSurround);
+
   // Longitudinal central vault ridge rib flush against the vault crown (32.92m)
   addBox(cathedral, 0.26, 0.26, 91, 0, 32.92, 6, mats.stoneDetailMat, false);
 
@@ -2966,14 +3159,78 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     trIntFrieze.position.set(fx - side * 0.84, 11.95, 0);
     tr.add(trIntFrieze);
 
+    // Interior Gothic Rear Portal Surround (Arrière-voussure) & Stone Lintel on both Transept Portals
+    const trIntArch = createGothicArchPortalFrame(5.2, 8.8, 5.0, 0.65, 2, mats.interiorStoneMat);
+    trIntArch.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    trIntArch.position.set(fx - side * 0.82, 0, 0);
+    tr.add(trIntArch);
+    const trIntTymp = createPointedTympanum(5.16, 8.74, 5.0, mats.interiorStoneMat);
+    trIntTymp.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    trIntTymp.position.set(fx - side * 0.62, 0, 0);
+    tr.add(trIntTymp);
+    addBox(tr, 0.72, 0.46, 5.28, fx - side * 0.62, 5.04, 0, mats.stoneDetailMat);
+
     if (side > 0) {
-      // South Transept Portal (Portail Saint-Étienne) open inward for seamless exit onto the Seine quay
-      const trDoorL = addBox(tr, 2.2, 5.0, 0.22, fx - 1.25, 2.5, -2.4, mats.portalDoorMat);
+      // South Transept Portal (Portail Saint-Étienne) open inward with high-fidelity double-sided oak & Biscornette doors
+      const trDoorL = createCathedralPortalDoorLeaf(
+        2.25,
+        5.0,
+        0.22,
+        mats.portalDoorExtLeftMat,
+        mats.portalDoorIntLeftMat,
+        mats.darkWoodMat,
+        mats.bronzeMat,
+        -1
+      );
+      trDoorL.position.set(fx - 1.25, 2.5, -2.38);
       trDoorL.rotation.y = 0.24;
-      const trDoorR = addBox(tr, 2.2, 5.0, 0.22, fx - 1.25, 2.5, 2.4, mats.portalDoorMat);
-      trDoorR.rotation.y = -0.24;
+      tr.add(trDoorL);
+
+      const trDoorR = createCathedralPortalDoorLeaf(
+        2.25,
+        5.0,
+        0.22,
+        mats.portalDoorExtRightMat,
+        mats.portalDoorIntRightMat,
+        mats.darkWoodMat,
+        mats.bronzeMat,
+        1
+      );
+      trDoorR.position.set(fx - 1.25, 2.5, 2.38);
+      trDoorR.rotation.y = Math.PI - 0.24;
+      tr.add(trDoorR);
     } else {
-      addBox(tr, 0.45, 5.0, 5.0, fx - side * 0.15, 2.5, 0, mats.portalDoorMat);
+      // North Transept Portal (Portail du Cloître) closed double doors: Exterior Biscornette (-X) & Interior Coffered Gothic Oak (+X)
+      const northDoorL = createCathedralPortalDoorLeaf(
+        2.48,
+        5.0,
+        0.34,
+        mats.portalDoorExtLeftMat,
+        mats.portalDoorIntLeftMat,
+        mats.darkWoodMat,
+        mats.bronzeMat,
+        -1
+      );
+      northDoorL.position.set(fx + 0.16, 2.5, 1.25);
+      northDoorL.rotation.y = -Math.PI / 2;
+      tr.add(northDoorL);
+
+      const northDoorR = createCathedralPortalDoorLeaf(
+        2.48,
+        5.0,
+        0.34,
+        mats.portalDoorExtRightMat,
+        mats.portalDoorIntRightMat,
+        mats.darkWoodMat,
+        mats.bronzeMat,
+        1
+      );
+      northDoorR.position.set(fx + 0.16, 2.5, -1.25);
+      northDoorR.rotation.y = -Math.PI / 2;
+      tr.add(northDoorR);
+
+      // Molded oak central meeting astragal facing inside the North Transept
+      addBox(tr, 0.1, 5.0, 0.14, fx + 0.36, 2.5, 0, mats.darkWoodMat, false);
     }
 
     // Transept portal gable deeply embedded into the portal archivolts with Rayonnant crocketed blind tracery
@@ -4165,14 +4422,133 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     furn.add(passionAngel);
   });
 
-  // Nave wooden pews grounded cleanly to the marble floor (y = 0.08) with proper end legs
+  // High-Fidelity Solid French Oak Nave Pews (Chêne de France) grounded cleanly to the marble floor (y = 0.08):
+  // Photographic Gothic linenfold & pointed-trefoil carved backrest panels (both front & rear faces),
+  // sculpted trefoil bench end-standards (jouées de banc), contoured oak seats with bullnose edge,
+  // rear hymnal book ledges, dark-bronze accent rails, and solid oak liturgical kneeler rails (agenouilloirs)
+  const pewW = 3.84;
+  const pewSeatGeo = new THREE.BoxGeometry(pewW - 0.12, 0.055, 0.44);
+  const pewBullnoseGeo = new THREE.CylinderGeometry(0.028, 0.028, pewW - 0.12, 8);
+  const pewBackCoreGeo = new THREE.BoxGeometry(pewW - 0.14, 0.56, 0.055);
+  const pewBackPanelGeo = new THREE.PlaneGeometry(pewW - 0.18, 0.52);
+  const pewTopRailGeo = new THREE.BoxGeometry(pewW - 0.06, 0.068, 0.095);
+  const pewBronzeBarGeo = new THREE.BoxGeometry(pewW - 0.22, 0.02, 0.022);
+  const pewBookLedgeGeo = new THREE.BoxGeometry(pewW - 0.2, 0.032, 0.125);
+  const pewBookLipGeo = new THREE.BoxGeometry(pewW - 0.2, 0.042, 0.018);
+  const pewEndCoreGeo = new THREE.BoxGeometry(0.092, 0.88, 0.56);
+  const pewEndPlinthGeo = new THREE.BoxGeometry(0.145, 0.085, 0.62);
+  const pewEndCapGeo = new THREE.BoxGeometry(0.135, 0.064, 0.61);
+  const pewEndReliefGeo = new THREE.PlaneGeometry(0.49, 0.78);
+  const pewMidLegGeo = new THREE.BoxGeometry(0.068, 0.42, 0.36);
+  const pewKneelerGeo = new THREE.BoxGeometry(pewW - 0.24, 0.044, 0.145);
+  const pewKneelerFootGeo = new THREE.BoxGeometry(0.048, 0.135, 0.12);
+
   for (let z = 44; z >= 8; z -= 2.4) {
     [-1, 1].forEach((side) => {
-      const px = side * 3.8;
-      addBox(furn, 3.8, 0.1, 0.48, px, 0.5, z, mats.darkWoodMat, false);
-      addBox(furn, 3.8, 0.5, 0.09, px, 0.8, z + 0.22, mats.darkWoodMat, false);
-      addBox(furn, 0.1, 0.92, 0.54, px - 1.82, 0.54, z + 0.02, mats.darkWoodMat, false);
-      addBox(furn, 0.1, 0.92, 0.54, px + 1.82, 0.54, z + 0.02, mats.darkWoodMat, false);
+      const pew = new THREE.Group();
+      pew.position.set(side * 3.8, 0.08, z);
+
+      // Contoured solid French oak seat plank & rounded front bullnose
+      const seat = new THREE.Mesh(pewSeatGeo, mats.naveOakWoodMat);
+      seat.position.set(0, 0.43, -0.02);
+      seat.rotation.x = 0.04;
+      seat.receiveShadow = true;
+      pew.add(seat);
+
+      const bullnose = new THREE.Mesh(pewBullnoseGeo, mats.naveOakWoodMat);
+      bullnose.rotation.z = Math.PI / 2;
+      bullnose.position.set(0, 0.438, -0.24);
+      pew.add(bullnose);
+
+      // Recessed intermediate solid oak under-seat support legs
+      [-0.66, 0.66].forEach((lx) => {
+        const midLeg = new THREE.Mesh(pewMidLegGeo, mats.naveOakWoodMat);
+        midLeg.position.set(lx, 0.21, 0.0);
+        pew.add(midLeg);
+      });
+
+      // Gently reclined sculpted oak backrest with photographic Gothic trefoil & linenfold panels on BOTH sides
+      const backGroup = new THREE.Group();
+      backGroup.position.set(0, 0.72, 0.21);
+      backGroup.rotation.x = -0.085;
+      pew.add(backGroup);
+
+      const backCore = new THREE.Mesh(pewBackCoreGeo, mats.naveOakWoodMat);
+      backCore.castShadow = true;
+      backCore.receiveShadow = true;
+      backGroup.add(backCore);
+
+      // Front backrest relief (facing altar -Z)
+      const backFront = new THREE.Mesh(pewBackPanelGeo, mats.navePewBackMat);
+      backFront.rotation.y = Math.PI;
+      backFront.position.z = -0.032;
+      backGroup.add(backFront);
+
+      // Rear backrest relief (facing nave entrance +Z)
+      const backRear = new THREE.Mesh(pewBackPanelGeo, mats.navePewBackMat);
+      backRear.position.z = 0.032;
+      backGroup.add(backRear);
+
+      // Molded oak top coping rail & dark patinated bronze liturgical accent bar
+      const topRail = new THREE.Mesh(pewTopRailGeo, mats.naveOakWoodMat);
+      topRail.position.set(0, 0.305, 0);
+      backGroup.add(topRail);
+
+      [-0.038, 0.038].forEach((bz) => {
+        const bronzeBar = new THREE.Mesh(pewBronzeBarGeo, mats.bronzeMat);
+        bronzeBar.position.set(0, 0.235, bz);
+        backGroup.add(bronzeBar);
+      });
+
+      // Rear solid oak hymnal / missal prayer book shelf (porte-livres)
+      const bookLedge = new THREE.Mesh(pewBookLedgeGeo, mats.naveOakWoodMat);
+      bookLedge.position.set(0, 0.04, 0.09);
+      backGroup.add(bookLedge);
+      const bookLip = new THREE.Mesh(pewBookLipGeo, mats.naveOakWoodMat);
+      bookLip.position.set(0, 0.068, 0.145);
+      backGroup.add(bookLip);
+
+      // Sculpted Gothic Bench End-Standards (Jouées de Banc) at left & right ends
+      [-1, 1].forEach((endSide) => {
+        const ex = endSide * (pewW / 2 - 0.055);
+        const endPlinth = new THREE.Mesh(pewEndPlinthGeo, mats.naveOakWoodMat);
+        endPlinth.position.set(ex, 0.042, 0.02);
+        pew.add(endPlinth);
+
+        const endCore = new THREE.Mesh(pewEndCoreGeo, mats.naveOakWoodMat);
+        endCore.position.set(ex, 0.49, 0.02);
+        endCore.castShadow = true;
+        endCore.receiveShadow = true;
+        pew.add(endCore);
+
+        const endCap = new THREE.Mesh(pewEndCapGeo, mats.naveOakWoodMat);
+        endCap.position.set(ex, 0.96, 0.02);
+        pew.add(endCap);
+
+        // Photographic carved Gothic pointed-trefoil tracery panels on outer & inner cheek faces
+        const outerRelief = new THREE.Mesh(pewEndReliefGeo, mats.navePewEndMat);
+        outerRelief.rotation.y = endSide > 0 ? Math.PI / 2 : -Math.PI / 2;
+        outerRelief.position.set(ex + endSide * 0.051, 0.49, 0.02);
+        pew.add(outerRelief);
+
+        const innerRelief = new THREE.Mesh(pewEndReliefGeo, mats.navePewEndMat);
+        innerRelief.rotation.y = endSide > 0 ? -Math.PI / 2 : Math.PI / 2;
+        innerRelief.position.set(ex - endSide * 0.051, 0.49, 0.02);
+        pew.add(innerRelief);
+      });
+
+      // Solid French oak liturgical kneeler rail (agenouilloir) on grounded bronze/oak feet
+      const kneeler = new THREE.Mesh(pewKneelerGeo, mats.naveOakWoodMat);
+      kneeler.position.set(0, 0.145, 0.42);
+      kneeler.receiveShadow = true;
+      pew.add(kneeler);
+      [-1.58, -0.52, 0.52, 1.58].forEach((kx) => {
+        const kFoot = new THREE.Mesh(pewKneelerFootGeo, mats.bronzeMat);
+        kFoot.position.set(kx, 0.068, 0.42);
+        pew.add(kFoot);
+      });
+
+      furn.add(pew);
     });
   }
 
