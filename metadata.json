@@ -1,0 +1,6 @@
+{
+  "name": "Archivio Monumenti 3D",
+  "description": "Archivio interattivo 3D in scala reale 1:1 dei grandi monumenti europei, inaugurato con la Cattedrale di Notre-Dame de Paris: esplorazione libera, tour guidato con voce italiana, schede fotografiche e piantina interattiva.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

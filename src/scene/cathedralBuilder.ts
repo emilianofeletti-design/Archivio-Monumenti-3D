@@ -1,0 +1,3755 @@
+import * as THREE from 'three';
+import type { MaterialLibrary } from './textures';
+
+function addBox(
+  parent: THREE.Object3D,
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  mat: THREE.Material,
+  castShadow = true
+): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.castShadow = castShadow;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+/**
+ * ExtrudeGeometry assigns UVs in raw world-unit meters, causing textures with repeat > 1
+ * to tile dozens of times per wall and shimmer with sub-pixel moiré. Scaling UVs down
+ * brings extruded masonry & lead surfaces into consistent architectural texel density.
+ */
+function scaleExtrudeUVs(geo: THREE.BufferGeometry, scaleU = 0.075, scaleV = scaleU): void {
+  const uv = geo.attributes.uv;
+  if (!uv) return;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getX(i) * scaleU, uv.getY(i) * scaleV);
+  }
+  uv.needsUpdate = true;
+}
+
+function createWallWithPointedArch(
+  width: number,
+  height: number,
+  depth: number,
+  openW: number,
+  openH: number,
+  springY: number,
+  mat: THREE.Material
+): THREE.Mesh {
+  const shape = new THREE.Shape();
+  shape.moveTo(-width / 2, 0);
+  shape.lineTo(width / 2, 0);
+  shape.lineTo(width / 2, height);
+  shape.lineTo(-width / 2, height);
+  shape.closePath();
+
+  const hole = new THREE.Path();
+  hole.moveTo(-openW / 2, 0);
+  hole.lineTo(openW / 2, 0);
+  hole.lineTo(openW / 2, springY);
+  hole.quadraticCurveTo(openW / 2, openH - (openH - springY) * 0.2, 0, openH);
+  hole.quadraticCurveTo(-openW / 2, openH - (openH - springY) * 0.2, -openW / 2, springY);
+  hole.closePath();
+  shape.holes.push(hole);
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: false,
+    curveSegments: 14,
+  });
+  geo.translate(0, 0, -depth / 2);
+  scaleExtrudeUVs(geo, 0.075);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function createPointedTympanum(
+  openW: number,
+  openH: number,
+  springY: number,
+  mat: THREE.Material
+): THREE.Mesh {
+  const shape = new THREE.Shape();
+  shape.moveTo(-openW / 2, springY);
+  shape.lineTo(openW / 2, springY);
+  shape.quadraticCurveTo(openW / 2, openH - (openH - springY) * 0.2, 0, openH);
+  shape.quadraticCurveTo(-openW / 2, openH - (openH - springY) * 0.2, -openW / 2, springY);
+  shape.closePath();
+
+  const geo = new THREE.ShapeGeometry(shape, 14);
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  const spanH = Math.max(0.01, openH - springY);
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i);
+    const py = pos.getY(i);
+    uv.setXY(i, (px + openW / 2) / openW, (py - springY) / spanH);
+  }
+  uv.needsUpdate = true;
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/**
+ * Creates a dual-sided (front + back) pointed Gothic arch stained-glass pane
+ * that fits the exact pointed-arch opening of createWallWithPointedArch
+ * and maps the full [0..1]x[0..1] orthographic stained-glass texture without clipping or left-right mirroring.
+ */
+function createPointedArchGlassPair(
+  openW: number,
+  openH: number,
+  springY: number,
+  glassMat: THREE.Material,
+  traceryMat?: THREE.Material,
+  lancetCount = 2
+): THREE.Group {
+  const shape = new THREE.Shape();
+  shape.moveTo(-openW / 2, 0);
+  shape.lineTo(openW / 2, 0);
+  shape.lineTo(openW / 2, springY);
+  shape.quadraticCurveTo(openW / 2, openH - (openH - springY) * 0.2, 0, openH);
+  shape.quadraticCurveTo(-openW / 2, openH - (openH - springY) * 0.2, -openW / 2, springY);
+  shape.closePath();
+
+  const geo = new THREE.ShapeGeometry(shape, 16);
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i);
+    const py = pos.getY(i);
+    uv.setXY(i, (px + openW / 2) / openW, py / openH);
+  }
+  uv.needsUpdate = true;
+
+  const g = new THREE.Group();
+  const front = new THREE.Mesh(geo, glassMat);
+  front.position.z = 0.04;
+  g.add(front);
+
+  const back = new THREE.Mesh(geo, glassMat);
+  back.rotation.y = Math.PI;
+  back.position.z = -0.04;
+  g.add(back);
+
+  // Authentic 3D Rayonnant Stone Mullions (Meneaux) & Upper Six-Lobed Oculus Ring
+  if (traceryMat) {
+    const mullionH = springY + (openH - springY) * 0.12;
+    for (let m = 1; m < lancetCount; m++) {
+      const mx = -openW / 2 + (m / lancetCount) * openW;
+      const mullion = new THREE.Mesh(
+        new THREE.BoxGeometry(0.11, mullionH, 0.18),
+        traceryMat
+      );
+      mullion.position.set(mx, mullionH / 2, 0);
+      g.add(mullion);
+    }
+
+    // Horizontal iron/stone saddlebars (barlotières) across the lancets
+    const bars = 3;
+    for (let b = 1; b <= bars; b++) {
+      const by = (springY / (bars + 1)) * b;
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(openW - 0.12, 0.045, 0.12),
+        traceryMat
+      );
+      bar.position.set(0, by, 0);
+      g.add(bar);
+    }
+
+    // Upper six-lobed rose oculus stone ring in the pointed arch head
+    const oculusR = openW * 0.21;
+    const oculusY = springY + (openH - springY) * 0.44;
+    const oculusRing = new THREE.Mesh(
+      new THREE.TorusGeometry(oculusR, 0.055, 8, 24),
+      traceryMat
+    );
+    oculusRing.position.set(0, oculusY, 0);
+    g.add(oculusRing);
+  }
+
+  return g;
+}
+
+function createWallWithCircleHole(
+  width: number,
+  height: number,
+  depth: number,
+  radius: number,
+  centerY: number,
+  mat: THREE.Material
+): THREE.Mesh {
+  const shape = new THREE.Shape();
+  shape.moveTo(-width / 2, 0);
+  shape.lineTo(width / 2, 0);
+  shape.lineTo(width / 2, height);
+  shape.lineTo(-width / 2, height);
+  shape.closePath();
+
+  const hole = new THREE.Path();
+  hole.absarc(0, centerY, radius, 0, Math.PI * 2, false);
+  shape.holes.push(hole);
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: false,
+    curveSegments: 32,
+  });
+  geo.translate(0, 0, -depth / 2);
+  scaleExtrudeUVs(geo, 0.075);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function createGothicArchPortalFrame(
+  openW: number,
+  openH: number,
+  springY: number,
+  depth: number,
+  layers: number,
+  mat: THREE.Material
+): THREE.Group {
+  const group = new THREE.Group();
+  for (let i = 0; i < layers; i++) {
+    const t = i * 0.36;
+    const wOut = openW + 0.85 + t * 2.0;
+    const hOut = openH + 0.65 + t * 1.1;
+    const wIn = openW + t * 1.38;
+    const hIn = openH + t * 0.82;
+
+    const s = new THREE.Shape();
+    s.moveTo(-wOut / 2, 0);
+    s.lineTo(-wOut / 2, springY);
+    s.quadraticCurveTo(-wOut / 2, hOut - 0.6, 0, hOut);
+    s.quadraticCurveTo(wOut / 2, hOut - 0.6, wOut / 2, springY);
+    s.lineTo(wOut / 2, 0);
+    s.lineTo(wIn / 2, 0);
+    s.lineTo(wIn / 2, springY);
+    s.quadraticCurveTo(wIn / 2, hIn - 0.5, 0, hIn);
+    s.quadraticCurveTo(-wIn / 2, hIn - 0.5, -wIn / 2, springY);
+    s.lineTo(-wIn / 2, 0);
+    s.closePath();
+
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth: depth / layers,
+      bevelEnabled: false,
+      curveSegments: 14,
+    });
+    scaleExtrudeUVs(geo, 0.085);
+    const m = new THREE.Mesh(geo, mat);
+    m.position.z = i * (depth / layers) * 0.85;
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  return group;
+}
+
+function createRepeatedReliefPanel(
+  width: number,
+  height: number,
+  mat: THREE.Material,
+  repeatX = 1,
+  repeatY = 1
+): THREE.Mesh {
+  const geo = new THREE.PlaneGeometry(width, height, 1, 1);
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getX(i) * repeatX, uv.getY(i) * repeatY);
+  }
+  uv.needsUpdate = true;
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function createOpenworkBalustrade(
+  length: number,
+  height: number,
+  depth: number,
+  quatrefoilMat: THREE.Material,
+  stoneMat: THREE.Material
+): THREE.Group {
+  const group = new THREE.Group();
+  const plinthH = height * 0.18;
+  const railH = height * 0.18;
+  const panelH = height - plinthH - railH;
+  const repeats = Math.max(1, Math.round(length / 3.0));
+
+  // Molded lower stone plinth & upper coping handrail
+  addBox(group, length, plinthH, depth, 0, plinthH / 2, 0, stoneMat);
+  addBox(group, length + 0.08, railH, depth + 0.08, 0, height - railH / 2, 0, stoneMat);
+
+  // Periodic vertical stone piers dividing the quatrefoil balustrade bays
+  const pierCount = Math.max(2, Math.round(length / 3.6));
+  for (let i = 0; i <= pierCount; i++) {
+    const px = -length / 2 + (i / pierCount) * length;
+    addBox(group, 0.24, height, depth + 0.04, px, height / 2, 0, stoneMat);
+  }
+
+  // Front & back pierced quatrefoil stonework relief planes
+  const frontPanel = createRepeatedReliefPanel(length, panelH, quatrefoilMat, repeats, 1);
+  frontPanel.position.set(0, plinthH + panelH / 2, depth / 2 + 0.015);
+  group.add(frontPanel);
+
+  const backPanel = createRepeatedReliefPanel(length, panelH, quatrefoilMat, repeats, 1);
+  backPanel.rotation.y = Math.PI;
+  backPanel.position.set(0, plinthH + panelH / 2, -depth / 2 - 0.015);
+  group.add(backPanel);
+
+  return group;
+}
+
+/**
+ * Authentic Gothic Belfry Lancet Bay (Beffroi) with:
+ * - Strictly arch-shaped recessed backing (eliminates dark protruding rectangular corners)
+ * - Sloped 3D acoustic abat-son louver slats catching daylight
+ * - Slender central stone mullion & carved stone oculus tracery in the pointed apex
+ * - Stepped stone archivolts framing the opening
+ */
+function createBelfryLancetBay(
+  width: number,
+  height: number,
+  springY: number,
+  recessMat: THREE.Material,
+  slatMat: THREE.Material,
+  stoneDetailMat: THREE.Material,
+  traceryMat: THREE.Material
+): THREE.Group {
+  const group = new THREE.Group();
+  const hw = width / 2;
+  const archH = height - springY;
+
+  // Pointed Gothic arch dark backing fitted strictly inside the pointed opening
+  const backShape = new THREE.Shape();
+  backShape.moveTo(-hw, 0);
+  backShape.lineTo(hw, 0);
+  backShape.lineTo(hw, springY);
+  backShape.quadraticCurveTo(hw, springY + archH * 0.62, 0, height);
+  backShape.quadraticCurveTo(-hw, springY + archH * 0.62, -hw, springY);
+  backShape.closePath();
+
+  const backMesh = new THREE.Mesh(new THREE.ShapeGeometry(backShape, 18), recessMat);
+  backMesh.position.z = 0.04;
+  backMesh.receiveShadow = true;
+  group.add(backMesh);
+
+  // Sloped 3D abat-son acoustic louver blades (oak/lead-clad) catching sunlight
+  const slatCount = 22;
+  const slatPitch = (height - 1.15) / slatCount;
+  for (let i = 0; i < slatCount; i++) {
+    const sy = 0.55 + i * slatPitch;
+    let spanW = width - 0.16;
+    if (sy > springY) {
+      const t = THREE.MathUtils.clamp((sy - springY) / Math.max(0.01, archH), 0, 1);
+      // Match quadratic curve width inside the pointed arch head
+      spanW = Math.max(0.24, (width - 0.24) * Math.pow(1 - t, 0.72));
+    }
+    if (spanW < 0.35) continue;
+
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(spanW, 0.42, 0.28), slatMat);
+    slat.position.set(0, sy, 0.18);
+    slat.rotation.x = 0.54;
+    slat.castShadow = false;
+    slat.receiveShadow = true;
+    group.add(slat);
+  }
+
+  // Slender central Gothic stone mullion dividing the tall belfry bay
+  const mullion = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.11, springY + 0.1, 8),
+    traceryMat
+  );
+  mullion.position.set(0, (springY + 0.1) / 2, 0.34);
+  group.add(mullion);
+
+  // Mid-height stone transom bar bracing the louvers & mullion
+  addBox(group, width - 0.12, 0.22, 0.26, 0, springY * 0.52, 0.32, traceryMat, false);
+
+  // Twin pointed sub-arch ribs springing from central mullion to side jambs
+  [-1, 1].forEach((s) => {
+    const subArch = new THREE.Mesh(
+      new THREE.TorusGeometry(width * 0.24, 0.085, 6, 12, Math.PI),
+      traceryMat
+    );
+    subArch.position.set(s * width * 0.24, springY - 0.05, 0.34);
+    group.add(subArch);
+  });
+
+  // Carved stone oculus medallion inside the pointed arch apex
+  const oculusR = Math.min(width * 0.22, archH * 0.24);
+  const oculus = new THREE.Mesh(
+    new THREE.TorusGeometry(oculusR, 0.095, 7, 16),
+    traceryMat
+  );
+  oculus.position.set(0, springY + archH * 0.44, 0.35);
+  group.add(oculus);
+
+  // Molded stone sill ledge at base of the belfry bay
+  addBox(group, width + 0.46, 0.32, 0.72, 0, -0.12, 0.26, stoneDetailMat, false);
+
+  // Deep stepped Gothic stone archivolts framing the pointed opening
+  const frame = createGothicArchPortalFrame(width, height, springY, 0.68, 2, stoneDetailMat);
+  frame.position.z = 0.02;
+  group.add(frame);
+
+  return group;
+}
+
+function createPointedGable(
+  width: number,
+  height: number,
+  depth: number,
+  mat: THREE.Material,
+  reliefMat?: THREE.Material
+): THREE.Group {
+  const group = new THREE.Group();
+  const s = new THREE.Shape();
+  s.moveTo(-width / 2, 0);
+  s.lineTo(width / 2, 0);
+  s.lineTo(0, height);
+  s.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false });
+  geo.translate(0, 0, -depth / 2);
+  scaleExtrudeUVs(geo, 0.075);
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  group.add(m);
+
+  // Molded raking cornice ribs & sculpted Gothic leaf crockets (crochets) along both slopes
+  const slopeLen = Math.hypot(width / 2, height);
+  const slopeAngle = Math.atan2(height, width / 2);
+  [-1, 1].forEach((side) => {
+    const rakingBar = new THREE.Mesh(
+      new THREE.BoxGeometry(slopeLen + 0.2, 0.24, depth + 0.16),
+      mat
+    );
+    rakingBar.position.set((side * width) / 4, height / 2, 0);
+    rakingBar.rotation.z = -side * slopeAngle;
+    rakingBar.castShadow = true;
+    group.add(rakingBar);
+
+    const crocketCount = Math.max(4, Math.min(9, Math.round(slopeLen / 1.25)));
+    const crocketGeo = new THREE.SphereGeometry(Math.min(0.24, width * 0.025), 6, 6);
+    for (let c = 1; c < crocketCount; c++) {
+      const t = c / crocketCount;
+      const cx = side * (width / 2) * (1 - t);
+      const cy = height * t + 0.14;
+      const crocket = new THREE.Mesh(crocketGeo, mat);
+      crocket.scale.set(0.85, 1.45, 0.85);
+      crocket.position.set(cx, cy, 0);
+      group.add(crocket);
+    }
+  });
+
+  // Sculpted Gothic fleuron finial crowning the gable apex
+  const finialH = Math.min(1.65, height * 0.24);
+  const finial = new THREE.Mesh(
+    new THREE.ConeGeometry(Math.min(0.32, width * 0.032), finialH, 4),
+    mat
+  );
+  finial.position.set(0, height + finialH / 2 - 0.05, 0);
+  finial.rotation.y = Math.PI / 4;
+  group.add(finial);
+
+  // High-relief Rayonnant Gothic tracery triangle (blind rose medallion & trefoil lancets)
+  if (reliefMat) {
+    const triGeo = new THREE.BufferGeometry();
+    const hw = width * 0.46;
+    const hh = height * 0.94;
+    const vertices = new Float32Array([-hw, 0.06, 0, hw, 0.06, 0, 0, hh, 0]);
+    const normals = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+    const uvs = new Float32Array([0.04, 0.02, 0.96, 0.02, 0.5, 0.96]);
+    triGeo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+    triGeo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    triGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+
+    const frontRelief = new THREE.Mesh(triGeo, reliefMat);
+    frontRelief.position.z = depth / 2 + 0.025;
+    group.add(frontRelief);
+
+    const backRelief = new THREE.Mesh(triGeo, reliefMat);
+    backRelief.rotation.y = Math.PI;
+    backRelief.position.z = -depth / 2 - 0.025;
+    group.add(backRelief);
+  }
+
+  return group;
+}
+
+function createPinnacle(height: number, radius: number, mat: THREE.Material): THREE.Group {
+  const g = new THREE.Group();
+  const baseH = height * 0.34;
+  const spireH = height * 0.66;
+  const base = new THREE.Mesh(new THREE.BoxGeometry(radius * 1.85, baseH, radius * 1.85), mat);
+  base.position.y = baseH / 2;
+  base.castShadow = true;
+  base.receiveShadow = true;
+  g.add(base);
+
+  const collar = new THREE.Mesh(new THREE.BoxGeometry(radius * 2.08, radius * 0.32, radius * 2.08), mat);
+  collar.position.y = baseH;
+  g.add(collar);
+
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(radius * 1.15, spireH, 4), mat);
+  cone.position.y = baseH + spireH / 2;
+  cone.rotation.y = Math.PI / 4;
+  cone.castShadow = true;
+  g.add(cone);
+
+  // Crockets rising along the pinnacle spire edges
+  const crocketGeo = new THREE.SphereGeometry(radius * 0.16, 5, 5);
+  for (let step = 1; step <= 3; step++) {
+    const frac = step / 4;
+    const y = baseH + spireH * frac;
+    const r = radius * 1.05 * (1 - frac);
+    for (let c = 0; c < 4; c++) {
+      const a = c * (Math.PI / 2);
+      const cr = new THREE.Mesh(crocketGeo, mat);
+      cr.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      g.add(cr);
+    }
+  }
+
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.24, 6, 6), mat);
+  finial.position.y = baseH + spireH + radius * 0.12;
+  g.add(finial);
+  return g;
+}
+
+/**
+ * Multi-part sculpted Gothic statue (for Jambs, Trumeau Beau Dieu, Kings, & Apostles).
+ * When `withCanopy` is true, a solid architectural back-pier/bracket anchors the canopy
+ * continuously from corbel to spirelet so nothing ever floats in mid-air.
+ */
+type StatueRole =
+  | 'beau-dieu'
+  | 'vierge-enfant'
+  | 'vierge-de-paris'
+  | 'saint-denis-cephalophore'
+  | 'saint-marcel-dragon'
+  | 'king-of-judah'
+  | 'apostle-keys'
+  | 'apostle-sword'
+  | 'apostle-cross'
+  | 'apostle-chalice'
+  | 'apostle-staff'
+  | 'apostle-scroll'
+  | 'ecclesia'
+  | 'synagoga'
+  | 'angel-taper'
+  | 'angel-passion'
+  | 'saint-genevieve'
+  | 'bishop'
+  | 'thomas-spire'
+  | 'kneeling-king'
+  | 'jeanne-d-arc'
+  | 'adam-eve'
+  | 'generic';
+
+/**
+ * Multi-part sculpted Gothic statue with authentic historical iconography and 3D attributes:
+ * - Le Beau Dieu (blessing right hand + Book of Life + cruciform halo + lion/dragon pedestal)
+ * - La Vierge de Paris & Vierge à l'Enfant (S-curve contrapposto, crown, Christ Child with golden orb, lily scepter, serpent under foot)
+ * - Saint Denis Cephalophore (headless neck + holding his own mitred severed head in both hands)
+ * - Saint Marcel (bishop mitre + plunging his long crosier into the dragon coiled at his feet)
+ * - 28 Kings of Judah (beards, openwork golden fleur-de-lis crowns, royal scepters & orbs)
+ * - Ecclesia (crown, cross-staff & chalice) & Synagoga (bowed head with blindfold, broken staff & inverted tablets)
+ * - 12 Apostles (keys of St. Peter, sword of St. Paul, cross of St. Andrew, chalice of St. John, pilgrim staff of St. James, architect's rule of St. Thomas / Viollet-le-Duc)
+ * - Kneeling Kings Louis XIII & Louis XIV (offering the golden royal crown on a cushion)
+ */
+/**
+ * Creates a subdivided 3D cylindrical high-relief geometry whose normals radiate outward
+ * so hardware displacementMap + normalMap extrude facial features, hands, and drapery folds in 3D.
+ */
+function createCurvedSculptureReliefGeo(
+  width: number,
+  height: number,
+  curveDepth: number,
+  segW = 28,
+  segH = 56
+): THREE.PlaneGeometry {
+  const geo = new THREE.PlaneGeometry(width, height, segW, segH);
+  const pos = geo.attributes.position;
+  const norm = geo.attributes.normal;
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const u = width > 0 ? (x / (width * 0.5)) : 0; // [-1, 1]
+    const angle = u * Math.PI * 0.42;
+    const zCurve = Math.cos(angle) * curveDepth;
+    pos.setXYZ(i, x, y, zCurve);
+
+    const nx = Math.sin(angle) * 0.46;
+    const nz = Math.cos(angle);
+    const inv = 1 / Math.hypot(nx, nz);
+    norm.setXYZ(i, nx * inv, 0, nz * inv);
+  }
+
+  pos.needsUpdate = true;
+  norm.needsUpdate = true;
+  return geo;
+}
+
+/**
+ * Multi-part sculpted Gothic statue with authentic historical iconography, 3D curved high-relief
+ * displaced sculptural shell (`reliefMat`), grounded architectural socle, and canopy:
+ * - Le Beau Dieu (blessing right hand + Book of Life + cruciform halo + lion/dragon pedestal)
+ * - La Vierge de Paris & Vierge du Trumeau (S-curve contrapposto, crown, Christ Child with golden orb, lily scepter, serpent under foot)
+ * - Saint Denis Cephalophore (headless neck + holding his own mitred severed head in both hands)
+ * - Saint Marcel (bishop mitre + plunging his long crosier into the dragon coiled at his feet)
+ * - 28 Kings of Judah (David, Solomon, Hezekiah, Jehoshaphat with harps, scrolls, scepters & orbs)
+ * - Ecclesia (crown, cross-staff & chalice) & Synagoga (bowed head with blindfold, broken staff & inverted tablets)
+ * - 12 Apostles & Spire Statues (St. Peter with keys, St. Thomas / Viollet-le-Duc with hand to brow & EVLD rule)
+ * - Kneeling Kings Louis XIII & Louis XIV (offering the golden royal crown on a cushion)
+ */
+function createGothicStatue(
+  height: number,
+  mat: THREE.Material,
+  accentMat?: THREE.Material,
+  withCanopy = false,
+  socleHeight = 0,
+  role: StatueRole = 'generic',
+  glowMat?: THREE.Material,
+  reliefMat?: THREE.Material
+): THREE.Group {
+  const g = new THREE.Group();
+  const gold = accentMat || mat;
+
+  // Optional grounded stone socle column beneath jamb & trumeau statues
+  if (socleHeight > 0) {
+    const socle = new THREE.Mesh(
+      new THREE.BoxGeometry(height * 0.27, socleHeight, height * 0.29),
+      mat
+    );
+    socle.position.y = -socleHeight / 2;
+    socle.castShadow = true;
+    socle.receiveShadow = true;
+    g.add(socle);
+
+    // Molded capital & base rings on socle
+    const socleCap = new THREE.Mesh(
+      new THREE.BoxGeometry(height * 0.32, height * 0.05, height * 0.34),
+      mat
+    );
+    socleCap.position.y = -height * 0.025;
+    g.add(socleCap);
+  }
+
+  // Corbel pedestal
+  const pedH = height * 0.14;
+  const ped = new THREE.Mesh(
+    new THREE.CylinderGeometry(height * 0.155, height * 0.108, pedH, 10),
+    mat
+  );
+  ped.position.y = pedH / 2;
+  ped.castShadow = true;
+  ped.receiveShadow = true;
+  g.add(ped);
+
+  const bodyH = role === 'kneeling-king' ? height * 0.56 : height * 0.66;
+  const headR = height * 0.095;
+
+  if (reliefMat) {
+    // Solid 3D stone/marble/copper anatomical core backing the high-relief sculpted shell
+    // so the statue has full 360-degree 3D volume and casts accurate directional shadows
+    const coreH = height * 0.78;
+    const core = new THREE.Mesh(
+      new THREE.CylinderGeometry(height * 0.105, height * 0.135, coreH, 10),
+      mat
+    );
+    core.position.set(0, pedH + coreH * 0.5, -height * 0.035);
+    core.castShadow = true;
+    core.receiveShadow = true;
+    g.add(core);
+
+    // Subdivided 3D curved high-relief displaced sculpture mesh (map + normalMap + displacementMap)
+    const reliefW =
+      role === 'kneeling-king'
+        ? height * 0.58
+        : role === 'angel-taper' || role === 'angel-passion'
+          ? height * 0.54
+          : height * 0.46;
+    const reliefH = height * 0.88;
+    const reliefGeo = createCurvedSculptureReliefGeo(reliefW, reliefH, height * 0.105);
+    const reliefMesh = new THREE.Mesh(reliefGeo, reliefMat);
+    reliefMesh.position.set(0, pedH + reliefH * 0.48, height * 0.015);
+    reliefMesh.castShadow = true;
+    reliefMesh.receiveShadow = true;
+    g.add(reliefMesh);
+
+    // Glowing 3D candle flame on Sainte Geneviève and Anges Céroféraires
+    if ((role === 'angel-taper' || role === 'saint-genevieve') && glowMat) {
+      const flame = new THREE.Mesh(
+        new THREE.SphereGeometry(height * 0.024, 6, 6),
+        glowMat
+      );
+      flame.scale.set(0.8, 1.6, 0.8);
+      flame.position.set(0, pedH + height * 0.62, height * 0.18);
+      g.add(flame);
+    }
+  } else {
+    // Procedural fallback when no reliefMat is provided (e.g. small organ finial angels)
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(height * 0.112, height * 0.155, bodyH, 10),
+      mat
+    );
+    body.position.y = pedH + bodyH / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    g.add(body);
+
+    const headY = pedH + bodyH + headR * 0.88;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(headR, 10, 8), mat);
+    head.position.y = headY;
+    g.add(head);
+  }
+
+  // Optional pointed Gothic canopy anchored by a continuous rear architectural niche column
+  if (withCanopy) {
+    const canopyBaseY = pedH + bodyH + headR * 2.35;
+    const canopyH = height * 0.3;
+
+    // Solid rear niche back-column tying pedestal and canopy together into the facade masonry
+    const backPier = new THREE.Mesh(
+      new THREE.BoxGeometry(height * 0.16, canopyBaseY + height * 0.08, height * 0.14),
+      mat
+    );
+    backPier.position.set(0, (canopyBaseY + height * 0.08) / 2, -height * 0.14);
+    backPier.castShadow = true;
+    backPier.receiveShadow = true;
+    g.add(backPier);
+
+    // Bracket corbel under the canopy turret
+    const canopyBracket = new THREE.Mesh(
+      new THREE.BoxGeometry(height * 0.28, height * 0.08, height * 0.32),
+      mat
+    );
+    canopyBracket.position.set(0, canopyBaseY, -height * 0.06);
+    g.add(canopyBracket);
+
+    const canopy = new THREE.Mesh(
+      new THREE.ConeGeometry(height * 0.2, canopyH, 4),
+      mat
+    );
+    canopy.rotation.y = Math.PI / 4;
+    canopy.position.set(0, canopyBaseY + canopyH / 2, -height * 0.01);
+    canopy.castShadow = true;
+    g.add(canopy);
+  }
+
+  return g;
+}
+
+/**
+ * Sculpted Gothic Chimera (Le Stryge / Tower Balustrade Guardians)
+ */
+function createChimeraSculpture(
+  mat: THREE.Material,
+  scale = 1.0,
+  reliefMat?: THREE.Material
+): THREE.Group {
+  const g = new THREE.Group();
+
+  // Stone plinth seated solidly onto the balustrade coping
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.38, 1.08), mat);
+  base.position.y = 0.17;
+  base.castShadow = true;
+  base.receiveShadow = true;
+  g.add(base);
+
+  // Crouching hunched torso leaning forward
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 0.95, 8), mat);
+  torso.position.set(0, 0.72, 0.12);
+  torso.rotation.x = 0.42;
+  torso.castShadow = true;
+  g.add(torso);
+
+  [-1, 1].forEach((s) => {
+    // Sweeping carved gothic stone wings anchored into torso
+    const wingShape = new THREE.Shape();
+    wingShape.moveTo(0, 0);
+    wingShape.quadraticCurveTo(0.22, 0.95, -0.35, 1.28);
+    wingShape.quadraticCurveTo(-0.55, 0.65, -0.24, 0);
+    wingShape.closePath();
+    const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.09, bevelEnabled: false });
+    const wing = new THREE.Mesh(wingGeo, mat);
+    wing.position.set(s * 0.2, 0.62, -0.06);
+    wing.rotation.y = Math.PI / 2 - s * 0.36;
+    wing.castShadow = true;
+    g.add(wing);
+  });
+
+  if (reliefMat) {
+    // High-relief 3D displaced Le Stryge sculpture (horned demon resting chin in hands with tongue out)
+    const strygeGeo = createCurvedSculptureReliefGeo(1.05, 1.52, 0.22, 24, 44);
+    const strygeMesh = new THREE.Mesh(strygeGeo, reliefMat);
+    strygeMesh.position.set(0, 0.96, 0.36);
+    strygeMesh.castShadow = true;
+    strygeMesh.receiveShadow = true;
+    g.add(strygeMesh);
+  } else {
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 7), mat);
+    head.position.set(0, 1.24, 0.42);
+    g.add(head);
+  }
+
+  g.scale.setScalar(scale);
+  return g;
+}
+
+/**
+ * Projecting Gothic Gargoyle Waterspout embedded deeply into wall masonry
+ */
+function createGargoyleSpout(mat: THREE.Material, length = 1.9): THREE.Group {
+  const g = new THREE.Group();
+
+  // Rear masonry anchor corbel embedded back into wall
+  const anchor = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.48, 0.65), mat);
+  anchor.position.set(0, -0.04, -0.15);
+  g.add(anchor);
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.32, length + 0.25), mat);
+  body.position.set(0, 0, length / 2 - 0.1);
+  body.castShadow = true;
+  g.add(body);
+
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.38, 0.45), mat);
+  head.position.set(0, -0.04, length + 0.12);
+  g.add(head);
+
+  const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 0.34), mat);
+  jaw.position.set(0, -0.2, length + 0.26);
+  g.add(jaw);
+
+  [-1, 1].forEach((s) => {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.65), mat);
+    fin.position.set(s * 0.2, 0.15, length * 0.6);
+    fin.rotation.z = -s * 0.32;
+    g.add(fin);
+  });
+
+  return g;
+}
+
+function createColumn(
+  radius: number,
+  height: number,
+  mat: THREE.Material,
+  detailMat: THREE.Material
+): THREE.Group {
+  const g = new THREE.Group();
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(radius * 2.55, 0.72, radius * 2.55), detailMat);
+  plinth.position.y = 0.36;
+  plinth.receiveShadow = true;
+  g.add(plinth);
+
+  const torusBase = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.08, radius * 0.18, 7, 14), detailMat);
+  torusBase.rotation.x = Math.PI / 2;
+  torusBase.position.y = 0.78;
+  g.add(torusBase);
+
+  const shaft = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius * 1.05, height - 1.5, 16),
+    mat
+  );
+  shaft.position.y = 0.72 + (height - 1.5) / 2;
+  shaft.castShadow = true;
+  shaft.receiveShadow = true;
+  g.add(shaft);
+
+  const cap = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 1.52, radius * 1.02, 0.78, 8),
+    detailMat
+  );
+  cap.position.y = height - 0.44;
+  g.add(cap);
+
+  const abacus = new THREE.Mesh(
+    new THREE.BoxGeometry(radius * 2.75, 0.24, radius * 2.75),
+    detailMat
+  );
+  abacus.position.y = height - 0.12;
+  g.add(abacus);
+  return g;
+}
+
+function buildFlyingButtressLocal(
+  span: number,
+  isApse: boolean,
+  stoneMat: THREE.Material,
+  stoneDetailMat: THREE.Material
+): THREE.Group {
+  const g = new THREE.Group();
+  const pierH = isApse ? 25.8 : 26.8;
+
+  const outerPier = new THREE.Mesh(new THREE.BoxGeometry(2.3, pierH, 1.55), stoneMat);
+  outerPier.position.set(0, pierH / 2, 0);
+  outerPier.castShadow = true;
+  outerPier.receiveShadow = true;
+  g.add(outerPier);
+
+  const stepBase = new THREE.Mesh(new THREE.BoxGeometry(3.15, 10.5, 2.05), stoneDetailMat);
+  stepBase.position.set(0.2, 5.25, 0);
+  stepBase.castShadow = true;
+  stepBase.receiveShadow = true;
+  g.add(stepBase);
+
+  const outerPin = createPinnacle(7.4, 0.88, stoneDetailMat);
+  outerPin.position.set(0, pierH - 0.1, 0);
+  g.add(outerPin);
+
+  // Projecting gargoyle waterspout embedded into the buttress pier top
+  const garg = createGargoyleSpout(stoneDetailMat, 1.85);
+  garg.position.set(1.05, pierH - 1.2, 0);
+  garg.rotation.y = Math.PI / 2;
+  g.add(garg);
+
+  if (!isApse) {
+    const midPier = new THREE.Mesh(new THREE.BoxGeometry(1.5, 20.6, 1.2), stoneDetailMat);
+    midPier.position.set(-span * 0.45, 10.3, 0);
+    midPier.castShadow = true;
+    g.add(midPier);
+
+    const midPin = createPinnacle(5.0, 0.58, stoneDetailMat);
+    midPin.position.set(-span * 0.45, 20.5, 0);
+    g.add(midPin);
+  }
+
+  const addCurvedFlyer = (
+    yStart: number,
+    yMid: number,
+    yEnd: number,
+    thickness: number,
+    withSpandrelColonnettes: boolean
+  ) => {
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(0.15, yStart, 0),
+      new THREE.Vector3(-span * 0.48, yMid, 0),
+      new THREE.Vector3(-span - 0.15, yEnd, 0)
+    );
+    const segs = 12;
+    const pts = curve.getPoints(segs);
+    for (let i = 0; i < segs; i++) {
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const len = p1.distanceTo(p2);
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(len + 0.18, thickness, 0.88), stoneMat);
+      seg.position.copy(p1).add(p2).multiplyScalar(0.5);
+      seg.rotation.z = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+      seg.castShadow = true;
+      seg.receiveShadow = true;
+      g.add(seg);
+    }
+
+    // Sloped stone rainwater coping channel sitting continuously above the flyer arch
+    const topStartY = yStart + 2.35;
+    const topEndY = yEnd + 1.35;
+    const topSlope = new THREE.Mesh(
+      new THREE.BoxGeometry(Math.hypot(span + 0.3, topEndY - topStartY), 0.52, 0.98),
+      stoneDetailMat
+    );
+    topSlope.position.set(-span / 2, (topStartY + topEndY) / 2, 0);
+    topSlope.rotation.z = Math.atan2(topEndY - topStartY, -(span + 0.3));
+    topSlope.castShadow = true;
+    g.add(topSlope);
+
+    // Openwork vertical spandrel colonnettes embedded cleanly into both flyer arch and coping
+    if (withSpandrelColonnettes) {
+      for (let c = 1; c < segs; c += 2) {
+        const pt = pts[c];
+        const tFrac = THREE.MathUtils.clamp(-pt.x / span, 0, 1);
+        const slopeY = THREE.MathUtils.lerp(topStartY, topEndY, tFrac);
+        const gapH = slopeY - pt.y;
+        if (gapH > 0.35) {
+          const colH = gapH + 0.25;
+          const col = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.11, 0.12, colH, 6),
+            stoneDetailMat
+          );
+          col.position.set(pt.x, pt.y + gapH / 2, 0);
+          g.add(col);
+        }
+      }
+    }
+  };
+
+  addCurvedFlyer(21.4, 27.6, 30.6, 0.95, true);
+  if (!isApse) {
+    addCurvedFlyer(14.5, 19.6, 21.8, 0.75, false);
+  }
+
+  return g;
+}
+
+/**
+ * Rayonnant Gothic Rose Window Assembly with Moulded 3D Stone Archivolt Rim
+ * Dual front/back circular glass planes (+0.03m / -0.03m) display the full-resolution
+ * orthographic Rayonnant stained-glass texture (16/32 spokes on North, 12/24 spokes on West & South)
+ * 100% unobstructed by crude boxes, with left-to-right readable Latin inscriptions from both inside and outside.
+ */
+function createRoseAssembly(
+  radius: number,
+  glassMat: THREE.Material,
+  stoneDetailMat: THREE.Material,
+  traceryMat?: THREE.Material,
+  variant: 'west' | 'north' | 'south' | 'spandrel' = 'west'
+): THREE.Group {
+  const g = new THREE.Group();
+  const circleGeo = new THREE.CircleGeometry(radius - 0.06, 64);
+
+  const glassFront = new THREE.Mesh(circleGeo, glassMat);
+  glassFront.position.z = 0.03;
+  g.add(glassFront);
+
+  const glassBack = new THREE.Mesh(circleGeo, glassMat);
+  glassBack.rotation.y = Math.PI;
+  glassBack.position.z = -0.03;
+  g.add(glassBack);
+
+  const outerMold = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.44, 14, 64), stoneDetailMat);
+  g.add(outerMold);
+
+  const innerBevel = new THREE.Mesh(
+    new THREE.TorusGeometry(radius - 0.16, 0.2, 10, 64),
+    stoneDetailMat
+  );
+  g.add(innerBevel);
+
+  // Authentic 3D Rayonnant Stone Tracery (strictly outside the open central sovereign oculus!)
+  if (traceryMat) {
+    if (variant === 'spandrel') {
+      // Quatrefoil 4-lobed spandrel tracery ring
+      for (let q = 0; q < 4; q++) {
+        const qa = (q / 4) * Math.PI * 2 + Math.PI / 4;
+        const lobe = new THREE.Mesh(
+          new THREE.TorusGeometry(radius * 0.34, 0.045, 6, 16),
+          traceryMat
+        );
+        lobe.position.set(Math.cos(qa) * radius * 0.38, Math.sin(qa) * radius * 0.38, 0);
+        g.add(lobe);
+      }
+    } else {
+      const rInner = radius * 0.185;
+      const rMid = radius * 0.54;
+      const rOuter = radius * 0.91;
+
+      // Concentric moulded 3D stone tracery rings
+      [
+        [rInner, 0.062],
+        [rMid, 0.072],
+        [rOuter, 0.085],
+      ].forEach(([rRing, tubeR]) => {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(rRing, tubeR, 8, 48), traceryMat);
+        g.add(ring);
+      });
+
+      const innerSpokes = variant === 'north' ? 16 : 12;
+      const outerSpokes = innerSpokes * 2;
+      const innerLen = rMid - rInner;
+      const outerLen = rOuter - rMid;
+
+      const innerSpokeGeo = new THREE.CylinderGeometry(0.036, 0.042, innerLen, 6);
+      for (let i = 0; i < innerSpokes; i++) {
+        const a = (i / innerSpokes) * Math.PI * 2;
+        const midR = (rInner + rMid) * 0.5;
+        const spoke = new THREE.Mesh(innerSpokeGeo, traceryMat);
+        spoke.position.set(Math.cos(a) * midR, Math.sin(a) * midR, 0);
+        spoke.rotation.z = a - Math.PI / 2;
+        g.add(spoke);
+      }
+
+      const outerSpokeGeo = new THREE.CylinderGeometry(0.034, 0.04, outerLen, 6);
+      const lobeGeo = new THREE.TorusGeometry((Math.PI * rOuter) / outerSpokes, 0.042, 6, 14, Math.PI);
+      for (let i = 0; i < outerSpokes; i++) {
+        const a = (i / outerSpokes) * Math.PI * 2;
+        const midR = (rMid + rOuter) * 0.5;
+        const spoke = new THREE.Mesh(outerSpokeGeo, traceryMat);
+        spoke.position.set(Math.cos(a) * midR, Math.sin(a) * midR, 0);
+        spoke.rotation.z = a - Math.PI / 2;
+        g.add(spoke);
+
+        // Outer pointed trefoil arch cusp at the perimeter of each petal
+        const aMid = ((i + 0.5) / outerSpokes) * Math.PI * 2;
+        const lobe = new THREE.Mesh(lobeGeo, traceryMat);
+        lobe.position.set(Math.cos(aMid) * (rOuter - 0.14), Math.sin(aMid) * (rOuter - 0.14), 0);
+        lobe.rotation.z = aMid - Math.PI / 2;
+        g.add(lobe);
+      }
+    }
+  }
+
+  return g;
+}
+
+function scaleRadialUVs(geo: THREE.BufferGeometry, scaleU: number, scaleV: number): void {
+  const uv = geo.attributes.uv;
+  if (!uv) return;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getX(i) * scaleU, uv.getY(i) * scaleV);
+  }
+  uv.needsUpdate = true;
+}
+
+/**
+ * Ornate Viollet-le-Duc Repoussé Lead & Gilded Iron Roof Ridge Cresting (Crête Faîtière)
+ */
+function createRoofCresting(
+  length: number,
+  mat: THREE.Material,
+  reliefMat?: THREE.Material
+): THREE.Group {
+  const g = new THREE.Group();
+
+  // Cylindrical cast-lead ridge roll (boudin de faîtage) seated continuously along the roof apex
+  const ridgeRoll = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.18, length, 8),
+    mat
+  );
+  ridgeRoll.rotation.x = Math.PI / 2;
+  ridgeRoll.position.y = 0.08;
+  g.add(ridgeRoll);
+
+  if (reliefMat) {
+    const repeats = Math.max(1, length / 5.2);
+    const panel = createRepeatedReliefPanel(length, 1.32, reliefMat, repeats, 1);
+    panel.castShadow = false;
+    panel.rotation.y = Math.PI / 2;
+    panel.position.set(0, 0.68, 0);
+    g.add(panel);
+
+    // Subtle vertical wrought-iron tie rods (tiges de fer) anchoring the cresting every ~2.6m
+    const rodGeo = new THREE.CylinderGeometry(0.032, 0.038, 1.24, 5);
+    const rodCount = Math.max(2, Math.floor(length / 2.6));
+    for (let i = 0; i <= rodCount; i++) {
+      const z = -length / 2 + (i / rodCount) * length;
+      const rod = new THREE.Mesh(rodGeo, mat);
+      rod.position.set(0, 0.64, z);
+      g.add(rod);
+    }
+  } else {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.48, length), mat);
+    rail.position.y = 0.2;
+    g.add(rail);
+
+    const spikeGeo = new THREE.ConeGeometry(0.14, 0.72, 4);
+    const count = Math.floor(length / 1.4);
+    for (let i = 0; i < count; i++) {
+      const z = -length / 2 + 0.7 + i * 1.4;
+      const spike = new THREE.Mesh(spikeGeo, mat);
+      spike.position.set(0, 0.72, z);
+      g.add(spike);
+    }
+  }
+  return g;
+}
+
+/**
+ * Lead-clad Gothic Roof Dormer (Lucarne de Comble en Plomb) with crocketed gable & épi de faîtage
+ */
+function createLeadDormer(
+  leadMat: THREE.Material,
+  lucarneMat: THREE.Material
+): THREE.Group {
+  const g = new THREE.Group();
+
+  // Rear lead-clad housing tucked strictly behind the pointed dormer gable (zero corner protrusion)
+  addBox(g, 1.48, 1.82, 2.15, 0, 0.92, -1.08, leadMat);
+
+  // Steep pitched lead dormer roof aligned seamlessly with the gabled elevation
+  const dormerCap = createPointedGable(1.62, 1.48, 2.2, leadMat);
+  dormerCap.position.set(0, 1.82, -1.1);
+  g.add(dormerCap);
+
+  // Front orthographic high-relief Gothic dormer elevation (louvered trefoil lancet + crockets + finial needle)
+  const frontRelief = createRepeatedReliefPanel(2.35, 4.45, lucarneMat, 1, 1);
+  frontRelief.castShadow = false;
+  frontRelief.position.set(0, 2.18, 0.06);
+  g.add(frontRelief);
+
+  return g;
+}
+
+/**
+ * Full 3D Sculpted Repoussé Verdigris-Copper Apostle for the Viollet-le-Duc Spire Arêtiers
+ * (Replaces flat rectangular green relief slabs with genuine 360-degree sculpted statuary)
+ */
+function createCopperSpireApostle(
+  height: number,
+  role: StatueRole,
+  copperMat: THREE.Material,
+  bronzeAccentMat: THREE.Material
+): THREE.Group {
+  const g = new THREE.Group();
+
+  // Molded octagonal copper plinth base
+  const plinth = new THREE.Mesh(
+    new THREE.CylinderGeometry(height * 0.14, height * 0.16, height * 0.07, 8),
+    copperMat
+  );
+  plinth.position.y = height * 0.035;
+  plinth.castShadow = true;
+  g.add(plinth);
+
+  // Draped Gothic tunic & pleated robe silhouette via LatheGeometry
+  const robePts = [
+    new THREE.Vector2(height * 0.135, height * 0.07),
+    new THREE.Vector2(height * 0.145, height * 0.22),
+    new THREE.Vector2(height * 0.118, height * 0.44),
+    new THREE.Vector2(height * 0.105, height * 0.62),
+    new THREE.Vector2(height * 0.138, height * 0.74),
+    new THREE.Vector2(height * 0.062, height * 0.8),
+  ];
+  const robe = new THREE.Mesh(new THREE.LatheGeometry(robePts, 12), copperMat);
+  robe.castShadow = true;
+  robe.receiveShadow = true;
+  g.add(robe);
+
+  // Flowing diagonal outer mantle drape wrapping shoulders & torso
+  const mantle = new THREE.Mesh(
+    new THREE.CylinderGeometry(height * 0.148, height * 0.125, height * 0.42, 10, 1, false, -0.5, Math.PI * 1.45),
+    copperMat
+  );
+  mantle.position.set(0, height * 0.56, -height * 0.01);
+  mantle.rotation.z = 0.08;
+  g.add(mantle);
+
+  // Sculpted neck, head, beard & hair crown
+  const headR = height * 0.078;
+  const headY = height * 0.865;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(headR, 10, 8), copperMat);
+  head.scale.set(0.92, 1.12, 0.96);
+  head.position.set(0, headY, height * 0.012);
+  head.castShadow = true;
+  g.add(head);
+
+  const beard = new THREE.Mesh(new THREE.ConeGeometry(headR * 0.68, headR * 1.15, 7), copperMat);
+  beard.rotation.x = Math.PI;
+  beard.position.set(0, headY - headR * 0.85, height * 0.055);
+  g.add(beard);
+
+  // Sculpted arms & iconic Viollet-le-Duc / Apostle attributes
+  const armGeo = new THREE.CylinderGeometry(height * 0.032, height * 0.028, height * 0.26, 7);
+
+  if (role === 'thomas-spire') {
+    // Saint Thomas (self-portrait of Viollet-le-Duc): right hand raised to brow gazing UP at the spire!
+    head.rotation.x = -0.35;
+    const rightArm = new THREE.Mesh(armGeo, copperMat);
+    rightArm.position.set(-height * 0.12, height * 0.79, height * 0.06);
+    rightArm.rotation.z = 0.62;
+    rightArm.rotation.x = -0.65;
+    g.add(rightArm);
+
+    const leftArm = new THREE.Mesh(armGeo, copperMat);
+    leftArm.position.set(height * 0.12, height * 0.63, height * 0.06);
+    leftArm.rotation.z = -0.4;
+    leftArm.rotation.x = -0.55;
+    g.add(leftArm);
+
+    // Architect's inscribed measuring ruler ("EVLD") held diagonally across the chest
+    const ruler = new THREE.Mesh(
+      new THREE.BoxGeometry(height * 0.042, height * 0.42, height * 0.016),
+      bronzeAccentMat
+    );
+    ruler.position.set(height * 0.06, height * 0.56, height * 0.13);
+    ruler.rotation.z = 0.42;
+    g.add(ruler);
+  } else {
+    const leftArm = new THREE.Mesh(armGeo, copperMat);
+    leftArm.position.set(height * 0.13, height * 0.64, height * 0.05);
+    leftArm.rotation.z = -0.32;
+    leftArm.rotation.x = -0.45;
+    g.add(leftArm);
+
+    const rightArm = new THREE.Mesh(armGeo, copperMat);
+    rightArm.position.set(-height * 0.13, height * 0.66, height * 0.06);
+    rightArm.rotation.z = 0.28;
+    rightArm.rotation.x = -0.52;
+    g.add(rightArm);
+
+    if (role === 'apostle-staff' || role === 'apostle-cross') {
+      const staff = new THREE.Mesh(
+        new THREE.CylinderGeometry(height * 0.014, height * 0.014, height * 0.88, 6),
+        bronzeAccentMat
+      );
+      staff.position.set(height * 0.16, height * 0.48, height * 0.09);
+      g.add(staff);
+      if (role === 'apostle-cross') {
+        const bar = new THREE.Mesh(
+          new THREE.BoxGeometry(height * 0.2, height * 0.028, height * 0.024),
+          bronzeAccentMat
+        );
+        bar.position.set(height * 0.16, height * 0.84, height * 0.09);
+        g.add(bar);
+      }
+    } else if (role === 'apostle-sword') {
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(height * 0.028, height * 0.66, height * 0.012),
+        bronzeAccentMat
+      );
+      blade.position.set(-height * 0.15, height * 0.4, height * 0.11);
+      g.add(blade);
+      const guard = new THREE.Mesh(
+        new THREE.BoxGeometry(height * 0.16, height * 0.025, height * 0.028),
+        bronzeAccentMat
+      );
+      guard.position.set(-height * 0.15, height * 0.68, height * 0.11);
+      g.add(guard);
+    } else if (role === 'apostle-keys') {
+      const keyShaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(height * 0.012, height * 0.012, height * 0.28, 6),
+        bronzeAccentMat
+      );
+      keyShaft.position.set(-height * 0.11, height * 0.68, height * 0.14);
+      keyShaft.rotation.z = 0.25;
+      g.add(keyShaft);
+      const keyBow = new THREE.Mesh(
+        new THREE.TorusGeometry(height * 0.042, height * 0.01, 6, 10),
+        bronzeAccentMat
+      );
+      keyBow.position.set(-height * 0.08, height * 0.54, height * 0.14);
+      g.add(keyBow);
+    } else {
+      // Gospel book or scroll held against the torso
+      const book = new THREE.Mesh(
+        new THREE.BoxGeometry(height * 0.14, height * 0.19, height * 0.045),
+        bronzeAccentMat
+      );
+      book.position.set(height * 0.04, height * 0.58, height * 0.14);
+      book.rotation.y = -0.25;
+      g.add(book);
+    }
+  }
+
+  return g;
+}
+
+/**
+ * Full 3D Sculpted Repoussé Copper Evangelist Tetramorph Symbol at the foot of each Spire Arêtier:
+ * 0 = Winged Angel (Matthew), 1 = Winged Lion (Mark), 2 = Winged Ox (Luke), 3 = Eagle (John)
+ */
+function createCopperTetramorph(
+  kind: number,
+  copperMat: THREE.Material,
+  bronzeAccentMat: THREE.Material
+): THREE.Group {
+  const g = new THREE.Group();
+
+  const makeWingPair = (y: number, z: number, span: number, sweepBack: number) => {
+    const wingShape = new THREE.Shape();
+    wingShape.moveTo(0, 0);
+    wingShape.quadraticCurveTo(span * 0.35, span * 0.85, span, span * 1.05);
+    wingShape.quadraticCurveTo(span * 0.82, span * 0.32, span * 0.52, -span * 0.12);
+    wingShape.lineTo(0, -span * 0.15);
+    wingShape.closePath();
+    const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.06, bevelEnabled: false });
+
+    [-1, 1].forEach((side) => {
+      const wing = new THREE.Mesh(wingGeo, copperMat);
+      wing.position.set(side * 0.18, y, z);
+      wing.scale.x = side;
+      wing.rotation.y = side * sweepBack;
+      wing.rotation.z = side * 0.12;
+      wing.castShadow = true;
+      g.add(wing);
+    });
+  };
+
+  if (kind === 0) {
+    // Winged Angel of St. Matthew
+    const angel = createCopperSpireApostle(2.25, 'apostle-scroll', copperMat, bronzeAccentMat);
+    g.add(angel);
+    makeWingPair(1.38, -0.14, 0.95, -0.42);
+    return g;
+  }
+
+  if (kind === 3) {
+    // Perched Royal Eagle of St. John
+    const perch = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.22, 8), copperMat);
+    perch.position.y = 0.11;
+    g.add(perch);
+
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), copperMat);
+    torso.scale.set(0.85, 1.38, 0.95);
+    torso.position.set(0, 0.82, 0);
+    torso.rotation.x = 0.22;
+    torso.castShadow = true;
+    g.add(torso);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), copperMat);
+    head.position.set(0, 1.44, 0.18);
+    g.add(head);
+
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 6), bronzeAccentMat);
+    beak.rotation.x = Math.PI * 0.62;
+    beak.position.set(0, 1.4, 0.42);
+    g.add(beak);
+
+    makeWingPair(1.05, -0.1, 1.15, -0.45);
+    return g;
+  }
+
+  // Winged Lion (kind === 1) or Winged Ox (kind === 2) in crouching heraldic posture
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.34, 0.38, 1.25, 10),
+    copperMat
+  );
+  body.rotation.x = Math.PI / 2;
+  body.position.set(0, 0.62, 0);
+  body.castShadow = true;
+  g.add(body);
+
+  // 4 crouched sculpted legs
+  [
+    [-0.22, 0.32, 0.44],
+    [0.22, 0.32, 0.44],
+    [-0.22, 0.28, -0.42],
+    [0.22, 0.28, -0.42],
+  ].forEach(([lx, ly, lz]) => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.62, 7), copperMat);
+    leg.position.set(lx, ly, lz);
+    g.add(leg);
+  });
+
+  // Sculpted chest / mane or bull shoulders + head
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(kind === 1 ? 0.44 : 0.4, 10, 8), copperMat);
+  chest.position.set(0, 0.84, 0.48);
+  g.add(chest);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 9, 8), copperMat);
+  head.position.set(0, 1.06, 0.78);
+  g.add(head);
+
+  if (kind === 2) {
+    // Curved bull horns for St. Luke's Winged Ox
+    [-1, 1].forEach((side) => {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.36, 6), bronzeAccentMat);
+      horn.position.set(side * 0.24, 1.28, 0.82);
+      horn.rotation.z = -side * 0.65;
+      horn.rotation.x = 0.25;
+      g.add(horn);
+    });
+  }
+
+  // Curved heraldic tail
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.03, 0.72, 6), copperMat);
+  tail.position.set(0, 0.78, -0.68);
+  tail.rotation.x = -0.55;
+  g.add(tail);
+
+  makeWingPair(0.95, 0.05, 1.08, -0.52);
+  return g;
+}
+
+export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
+  const cathedral = new THREE.Group();
+  cathedral.name = 'NotreDameCathedral';
+
+  // 1. Polished Marble Floor & Base (4 strictly non-overlapping zones at y = 0.08 to prevent Z-fighting)
+  const naveFloor = new THREE.Mesh(new THREE.PlaneGeometry(43.5, 58), mats.floorMat);
+  naveFloor.rotation.x = -Math.PI / 2;
+  naveFloor.position.set(0, 0.08, 33);
+  naveFloor.receiveShadow = true;
+  cathedral.add(naveFloor);
+
+  const transeptFloor = new THREE.Mesh(new THREE.PlaneGeometry(48, 14), mats.floorMat);
+  transeptFloor.rotation.x = -Math.PI / 2;
+  transeptFloor.position.set(0, 0.08, -3);
+  transeptFloor.receiveShadow = true;
+  cathedral.add(transeptFloor);
+
+  const choirFloor = new THREE.Mesh(new THREE.PlaneGeometry(43.5, 30), mats.floorMat);
+  choirFloor.rotation.x = -Math.PI / 2;
+  choirFloor.position.set(0, 0.08, -25);
+  choirFloor.receiveShadow = true;
+  cathedral.add(choirFloor);
+
+  const apseFloor = new THREE.Mesh(new THREE.CircleGeometry(22.2, 32, 0, Math.PI), mats.floorMat);
+  apseFloor.rotation.x = -Math.PI / 2;
+  apseFloor.position.set(0, 0.08, -40);
+  apseFloor.receiveShadow = true;
+  cathedral.add(apseFloor);
+
+  // Subtle Stained-Glass Colored Light Pools projected onto the Transept/Crossing Floor
+  const northLightPool = new THREE.Mesh(new THREE.PlaneGeometry(18, 16), mats.roseLightPoolNorthMat);
+  northLightPool.rotation.x = -Math.PI / 2;
+  northLightPool.position.set(-9, 0.14, -3);
+  cathedral.add(northLightPool);
+
+  const southLightPool = new THREE.Mesh(new THREE.PlaneGeometry(18, 16), mats.roseLightPoolSouthMat);
+  southLightPool.rotation.x = -Math.PI / 2;
+  southLightPool.position.set(9, 0.14, -3);
+  cathedral.add(southLightPool);
+
+  // 2. West Facade, Sculpted Portals, Biscornette Ironwork, Kings, Chimeras & 69m Towers
+  const wf = new THREE.Group();
+  cathedral.add(wf);
+
+  // Central Portal (Portale del Giudizio Universale — non-overlapping width 14.4)
+  const centerLower = createWallWithPointedArch(14.4, 14.5, 2.2, 5.8, 9.5, 5.2, mats.stoneMat);
+  centerLower.position.set(0, 0, 63.0);
+  wf.add(centerLower);
+
+  const centerPortal = createGothicArchPortalFrame(5.8, 9.5, 5.2, 3.0, 6, mats.stoneDetailMat);
+  centerPortal.position.set(0, 0, 63.05);
+  wf.add(centerPortal);
+
+  // Sculpted Last Judgment Tympanum & Carved Lintel
+  const centerTympanum = createPointedTympanum(5.85, 9.48, 5.2, mats.tympanumMat);
+  centerTympanum.position.set(0, 0, 63.35);
+  wf.add(centerTympanum);
+  addBox(wf, 5.9, 0.55, 1.25, 0, 5.22, 63.45, mats.stoneDetailMat);
+
+  // Central Trumeau Pillar (grounded y=0..5.2) with Le Beau Dieu (Christ Teaching, blessing right hand & Book of Life)
+  addBox(wf, 0.72, 5.2, 0.85, 0, 2.6, 63.45, mats.stoneDetailMat);
+  const beauDieu = createGothicStatue(
+    2.9,
+    mats.stoneDetailMat,
+    mats.goldMat,
+    true,
+    1.35,
+    'beau-dieu',
+    undefined,
+    mats.statueMats.beauDieu
+  );
+  beauDieu.position.set(0, 1.35, 63.92);
+  wf.add(beauDieu);
+
+  // Open central oak doors with Biscornette ironwork texture
+  const openDoorL = addBox(wf, 0.22, 5.0, 2.4, -2.7, 2.5, 61.5, mats.portalDoorMat);
+  openDoorL.rotation.y = 0.26;
+  const openDoorR = addBox(wf, 0.22, 5.0, 2.4, 2.7, 2.5, 61.5, mats.portalDoorMat);
+  openDoorR.rotation.y = -0.26;
+
+  // All 12 Apostles on the Splayed Central Portal Jambs (6 per side) with high-relief sculpted figures
+  const leftApostleRoles: StatueRole[] = [
+    'apostle-keys',
+    'apostle-cross',
+    'apostle-staff',
+    'apostle-chalice',
+    'apostle-scroll',
+    'apostle-sword',
+  ];
+  const rightApostleRoles: StatueRole[] = [
+    'apostle-sword',
+    'apostle-scroll',
+    'apostle-cross',
+    'apostle-staff',
+    'apostle-chalice',
+    'apostle-scroll',
+  ];
+  const apostleReliefCycle = [
+    mats.statueMats.saintPierre,
+    mats.statueMats.kingSalomon,
+    mats.statueMats.beauDieu,
+    mats.statueMats.kingJosaphat,
+    mats.statueMats.saintPierre,
+    mats.statueMats.kingDavid,
+  ];
+  [-1, 1].forEach((side) => {
+    const roles = side < 0 ? leftApostleRoles : rightApostleRoles;
+    for (let j = 0; j < 6; j++) {
+      const statue = createGothicStatue(
+        2.58,
+        mats.stoneDetailMat,
+        mats.goldMat,
+        true,
+        1.08,
+        roles[j],
+        undefined,
+        apostleReliefCycle[(j + (side > 0 ? 2 : 0)) % apostleReliefCycle.length]
+      );
+      statue.position.set(side * (3.08 + j * 0.38), 1.05, 63.48 + j * 0.36);
+      statue.rotation.y = -side * 0.45;
+      wf.add(statue);
+    }
+
+    // Carved Central Portal Soubassement Dado Reliefs (Virtues & Vices in Quatrefoil Medallions)
+    const centralSoubassement = createRepeatedReliefPanel(
+      2.65,
+      0.95,
+      mats.portalSoubassementMat,
+      1,
+      1
+    );
+    centralSoubassement.position.set(side * 4.02, 0.52, 64.42);
+    centralSoubassement.rotation.y = -side * 0.45;
+    wf.add(centralSoubassement);
+  });
+
+  // Lateral Portals (Portail de la Vierge on North side=-1 / Portail Sainte-Anne on South side=1)
+  [-1, 1].forEach((side) => {
+    const tx = side * 14.5;
+    const towerLower = createWallWithPointedArch(14.4, 14.5, 2.42, 4.8, 8.6, 4.8, mats.stoneMat);
+    towerLower.position.set(tx, 0, 63.0);
+    wf.add(towerLower);
+
+    const sidePortal = createGothicArchPortalFrame(4.8, 8.6, 4.8, 2.5, 5, mats.stoneDetailMat);
+    sidePortal.position.set(tx, 0, 63.08);
+    wf.add(sidePortal);
+
+    // Dedicated orthographic sculpted tympanum for Virgin Portal (North) & St. Anne Portal (South)
+    const sideTympMat = side < 0 ? mats.tympanumVirginMat : mats.tympanumStAnneMat;
+    const sideTympanum = createPointedTympanum(4.85, 8.58, 4.8, sideTympMat);
+    sideTympanum.position.set(tx, 0, 63.28);
+    wf.add(sideTympanum);
+    addBox(wf, 4.9, 0.48, 1.1, tx, 4.8, 63.35, mats.stoneDetailMat);
+
+    // Closed Oak Double Doors featuring Biscornette Forged Wrought-Iron Hinges
+    addBox(wf, 2.26, 4.75, 0.42, tx - 1.16, 2.38, 62.9, mats.portalDoorMat);
+    addBox(wf, 2.26, 4.75, 0.42, tx + 1.16, 2.38, 62.9, mats.portalDoorMat);
+
+    // Grounded Side Trumeau Pillar (y=0..4.8) & Trumeau Statue:
+    // - North (Portail de la Vierge): Virgin & Child crushing the Serpent of Eden
+    // - South (Portail Sainte-Anne): Bishop Saint Marcel plunging his crosier into the dragon
+    addBox(wf, 0.62, 4.8, 0.72, tx, 2.4, 63.22, mats.stoneDetailMat);
+    const trumeauRole: StatueRole = side < 0 ? 'vierge-enfant' : 'saint-marcel-dragon';
+    const trumeauRelief =
+      side < 0 ? mats.statueMats.viergeTrumeau : mats.statueMats.saintMarcel;
+    const sideTrumeau = createGothicStatue(
+      2.58,
+      mats.stoneDetailMat,
+      mats.goldMat,
+      true,
+      1.25,
+      trumeauRole,
+      undefined,
+      trumeauRelief
+    );
+    sideTrumeau.position.set(tx, 1.25, 63.52);
+    wf.add(sideTrumeau);
+
+    // 8 Specific Jamb Statues per Lateral Portal (4 on left jamb, 4 on right jamb):
+    // - Virgin Portal left jamb: Emperor Constantine, Angel, Saint Denis Cephalophore (holding his severed head!), Angel
+    // - Virgin Portal right jamb: St. John the Baptist, St. Stephen, Saint Genevieve (with candle), Pope St. Sylvester
+    // - St. Anne Portal jambs: King David, King Solomon, St. Peter, St. Paul, St. Germanus, etc.
+    const virginLeftRoles: StatueRole[] = [
+      'king-of-judah',
+      'angel-taper',
+      'saint-denis-cephalophore',
+      'angel-taper',
+    ];
+    const virginLeftMats = [
+      mats.statueMats.kingDavid,
+      mats.statueMats.angeCeroferaire,
+      mats.statueMats.saintDenis,
+      mats.statueMats.angeCeroferaire,
+    ];
+    const virginRightRoles: StatueRole[] = [
+      'apostle-cross',
+      'apostle-scroll',
+      'saint-genevieve',
+      'bishop',
+    ];
+    const virginRightMats = [
+      mats.statueMats.saintPierre,
+      mats.statueMats.beauDieu,
+      mats.statueMats.sainteGenevieve,
+      mats.statueMats.saintMarcel,
+    ];
+    const stAnneLeftRoles: StatueRole[] = [
+      'king-of-judah',
+      'king-of-judah',
+      'apostle-keys',
+      'apostle-sword',
+    ];
+    const stAnneLeftMats = [
+      mats.statueMats.kingDavid,
+      mats.statueMats.kingSalomon,
+      mats.statueMats.saintPierre,
+      mats.statueMats.kingEzechias,
+    ];
+    const stAnneRightRoles: StatueRole[] = [
+      'bishop',
+      'ecclesia',
+      'king-of-judah',
+      'apostle-scroll',
+    ];
+    const stAnneRightMats = [
+      mats.statueMats.saintMarcel,
+      mats.statueMats.ecclesia,
+      mats.statueMats.kingJosaphat,
+      mats.statueMats.saintPierre,
+    ];
+
+    [-1, 1].forEach((js) => {
+      const jambRoles =
+        side < 0
+          ? js < 0
+            ? virginLeftRoles
+            : virginRightRoles
+          : js < 0
+            ? stAnneLeftRoles
+            : stAnneRightRoles;
+      const jambMats =
+        side < 0
+          ? js < 0
+            ? virginLeftMats
+            : virginRightMats
+          : js < 0
+            ? stAnneLeftMats
+            : stAnneRightMats;
+      for (let k = 0; k < 4; k++) {
+        const st = createGothicStatue(
+          2.38,
+          mats.stoneDetailMat,
+          mats.goldMat,
+          true,
+          1.05,
+          jambRoles[k],
+          mats.candleGlowMat,
+          jambMats[k]
+        );
+        st.position.set(tx + js * (2.56 + k * 0.36), 1.02, 63.44 + k * 0.35);
+        st.rotation.y = -js * 0.42;
+        wf.add(st);
+      }
+
+      // Carved Lateral Portal Soubassement Dado Reliefs (Labors of the Months & Zodiac Medallions)
+      const sideSoubassement = createRepeatedReliefPanel(
+        1.85,
+        0.92,
+        mats.portalSoubassementMat,
+        1,
+        1
+      );
+      sideSoubassement.position.set(tx + js * 3.12, 0.5, 64.02);
+      sideSoubassement.rotation.y = -js * 0.42;
+      wf.add(sideSoubassement);
+    });
+
+    // Portal Gable embedded deeply into the portal archivolts & facade with Rayonnant blind tracery
+    const portalGable = createPointedGable(
+      7.2,
+      4.9,
+      2.2,
+      mats.stoneDetailMat,
+      mats.gothicGableMat
+    );
+    portalGable.position.set(tx, 9.2, 64.25);
+    wf.add(portalGable);
+  });
+
+  // Central Portal Gable deeply embedded back into the central facade masonry with Rayonnant blind tracery
+  const centerGable = createPointedGable(
+    8.6,
+    4.8,
+    2.6,
+    mats.stoneDetailMat,
+    mats.gothicGableMat
+  );
+  centerGable.position.set(0, 9.75, 64.45);
+  wf.add(centerGable);
+
+  // Gallery of Kings (28 Kings of Judah firmly seated on the 14.8m cornice with full-height colonnettes, crowns, scepters & orbs)
+  addBox(wf, 44.2, 0.85, 3.6, 0, 14.4, 63.25, mats.stoneDetailMat);
+  const kingsLowerFrieze = createRepeatedReliefPanel(44.2, 0.78, mats.foliateFriezeMat, 9, 1);
+  kingsLowerFrieze.position.set(0, 14.4, 65.07);
+  wf.add(kingsLowerFrieze);
+  addBox(wf, 43.5, 4.4, 2.5, 0, 16.7, 62.95, mats.stoneMat);
+
+  const kingMatsCycle = [
+    mats.statueMats.kingDavid,
+    mats.statueMats.kingSalomon,
+    mats.statueMats.kingEzechias,
+    mats.statueMats.kingJosaphat,
+  ];
+  const nicheColGeo = new THREE.CylinderGeometry(0.085, 0.085, 4.05, 6);
+  for (let i = 0; i < 28; i++) {
+    const kx = -20.2 + i * (40.4 / 27);
+    const king = createGothicStatue(
+      2.95,
+      mats.stoneDetailMat,
+      mats.goldMat,
+      true,
+      0,
+      'king-of-judah',
+      undefined,
+      kingMatsCycle[i % 4]
+    );
+    // Seated flush onto lower cornice top (14.4 + 0.425 = 14.825)
+    king.position.set(kx, 14.8, 64.32);
+    wf.add(king);
+
+    const nicheCol = new THREE.Mesh(nicheColGeo, mats.stoneDetailMat);
+    nicheCol.position.set(kx + 0.74, 16.78, 64.5);
+    wf.add(nicheCol);
+  }
+  // Leftmost closing colonnette for symmetric framing
+  const firstNicheCol = new THREE.Mesh(nicheColGeo, mats.stoneDetailMat);
+  firstNicheCol.position.set(-20.2 - 0.74, 16.78, 64.5);
+  wf.add(firstNicheCol);
+
+  addBox(wf, 44.4, 1.0, 3.8, 0, 19.1, 63.4, mats.stoneDetailMat);
+  const kingsUpperFrieze = createRepeatedReliefPanel(44.4, 0.88, mats.foliateFriezeMat, 9, 1);
+  kingsUpperFrieze.position.set(0, 19.1, 65.32);
+  wf.add(kingsUpperFrieze);
+
+  // Openwork Pierced Gothic Quatrefoil Balustrade at the 19.6m Virgin & Rose Gallery level
+  const roseBalustrade = createOpenworkBalustrade(
+    43.8,
+    1.15,
+    0.48,
+    mats.balustradeQuatrefoilMat,
+    mats.stoneDetailMat
+  );
+  roseBalustrade.position.set(0, 19.6, 65.12);
+  wf.add(roseBalustrade);
+
+  // West Rose Window level (with 3D Rayonnant stone tracery spokes & concentric rings)
+  const roseWall = createWallWithCircleHole(14.4, 15.5, 2.2, 4.85, 7.5, mats.stoneMat);
+  roseWall.position.set(0, 19.2, 63.0);
+  wf.add(roseWall);
+
+  const westRose = createRoseAssembly(
+    4.85,
+    mats.westRoseMat,
+    mats.stoneDetailMat,
+    mats.traceryStoneMat,
+    'west'
+  );
+  westRose.position.set(0, 26.7, 63.15);
+  wf.add(westRose);
+
+  // Virgin & Child (Vierge à l'Enfant) flanked by two Candlestick-Bearing Angels (Anges Céroféraires)
+  // plus Adam & Eve on the lateral buttress projections at the 19.6m balustrade level
+  const virginStatue = createGothicStatue(
+    3.6,
+    mats.stoneDetailMat,
+    mats.goldMat,
+    false,
+    0,
+    'vierge-enfant',
+    undefined,
+    mats.statueMats.viergeTrumeau
+  );
+  virginStatue.position.set(0, 19.58, 64.55);
+  wf.add(virginStatue);
+  [-1.9, 1.9].forEach((ax) => {
+    const angel = createGothicStatue(
+      2.9,
+      mats.stoneDetailMat,
+      mats.goldMat,
+      false,
+      0,
+      'angel-taper',
+      mats.candleGlowMat,
+      mats.statueMats.angeCeroferaire
+    );
+    angel.position.set(ax, 19.58, 64.5);
+    wf.add(angel);
+  });
+  [-7.25, 7.25].forEach((bx, idx) => {
+    const adamEve = createGothicStatue(
+      2.75,
+      mats.stoneDetailMat,
+      undefined,
+      true,
+      0,
+      'adam-eve',
+      undefined,
+      idx === 0 ? mats.statueMats.saintPierre : mats.statueMats.sainteGenevieve
+    );
+    adamEve.position.set(bx, 19.58, 65.45);
+    wf.add(adamEve);
+  });
+
+  [-1, 1].forEach((side) => {
+    const tx = side * 14.5;
+    addBox(wf, 14.4, 15.5, 2.42, tx, 27.0, 62.95, mats.stoneMat);
+    [-2.3, 2.3].forEach((dx) => {
+      const wfGlass = createPointedArchGlassPair(
+        2.6,
+        10.6,
+        7.5,
+        mats.lancetMat,
+        mats.traceryStoneMat,
+        2
+      );
+      wfGlass.position.set(tx + dx, 21.2, 64.18);
+      wf.add(wfGlass);
+      const frame = createGothicArchPortalFrame(2.6, 10.6, 7.5, 0.75, 2, mats.stoneDetailMat);
+      frame.position.set(tx + dx, 21.2, 63.92);
+      wf.add(frame);
+    });
+  });
+
+  // Grand Gallery (Colonnade of Chimeras — 46m level)
+  addBox(wf, 44.2, 0.9, 3.4, 0, 34.8, 63.3, mats.stoneDetailMat);
+  const grandLowerFrieze = createRepeatedReliefPanel(44.2, 0.82, mats.foliateFriezeMat, 9, 1);
+  grandLowerFrieze.position.set(0, 34.8, 65.02);
+  wf.add(grandLowerFrieze);
+  addBox(wf, 43.5, 9.4, 1.8, 0, 39.8, 62.3, mats.stoneMat);
+  const grandColGeo = new THREE.CylinderGeometry(0.16, 0.16, 8.6, 7);
+  const grandCapGeo = new THREE.BoxGeometry(0.46, 0.34, 0.46);
+  const grandColStep = 41.0 / 23;
+  for (let i = 0; i < 24; i++) {
+    const gx = -20.5 + i * grandColStep;
+    const col = new THREE.Mesh(grandColGeo, mats.stoneDetailMat);
+    col.position.set(gx, 39.5, 64.25);
+    col.castShadow = true;
+    wf.add(col);
+    const cap = new THREE.Mesh(grandCapGeo, mats.stoneDetailMat);
+    cap.position.set(gx, 43.82, 64.25);
+    wf.add(cap);
+    // Pointed Gothic arcade header linking each pair of slender Grand Gallery columns
+    if (i < 23) {
+      const archMidX = gx + grandColStep / 2;
+      const archRing = new THREE.Mesh(
+        new THREE.TorusGeometry(grandColStep * 0.48, 0.11, 6, 12, Math.PI),
+        mats.stoneDetailMat
+      );
+      archRing.position.set(archMidX, 43.1, 64.25);
+      wf.add(archRing);
+    }
+  }
+  addBox(wf, 44.6, 1.2, 3.8, 0, 44.6, 63.3, mats.stoneDetailMat);
+  const grandUpperFrieze = createRepeatedReliefPanel(44.6, 1.05, mats.foliateFriezeMat, 9, 1);
+  grandUpperFrieze.position.set(0, 44.6, 65.22);
+  wf.add(grandUpperFrieze);
+
+  // Gallery of Chimeras Openwork Quatrefoil Front Balustrade & Sculpted Chimeras (including Le Stryge!)
+  const chimeraBalustrade = createOpenworkBalustrade(
+    44.6,
+    1.35,
+    0.58,
+    mats.balustradeQuatrefoilMat,
+    mats.stoneDetailMat
+  );
+  chimeraBalustrade.position.set(0, 45.18, 64.92);
+  wf.add(chimeraBalustrade);
+  const chimeraXs = [-21.4, -17.5, -13.5, -9.2, -5.0, 0, 5.0, 9.2, 13.5, 17.5, 21.4];
+  chimeraXs.forEach((cx, idx) => {
+    const isStryge = idx === 0;
+    const ch = createChimeraSculpture(
+      mats.stoneDetailMat,
+      isStryge ? 1.55 : 1.15,
+      mats.statueMats.leStryge
+    );
+    // Seated flush on balustrade top (45.85 + 0.675 = 46.525)
+    ch.position.set(cx, 46.48, 64.92);
+    ch.rotation.y = isStryge ? -0.35 : (idx - 5) * 0.04;
+    wf.add(ch);
+  });
+
+  // 4 Main West Facade Buttresses with Corner Gargoyle Waterspouts at 45m AND
+  // the 4 Monumental Gothic Buttress Niche Statues at Portal Level:
+  // St. Stephen (x=-21.2), Ecclesia (x=-7.25), Synagoga (x=7.25), and St. Denis (x=21.2)!
+  const buttressNicheRoles: StatueRole[] = [
+    'apostle-scroll',
+    'ecclesia',
+    'synagoga',
+    'saint-denis-cephalophore',
+  ];
+  const buttressNicheMats = [
+    mats.statueMats.saintPierre,
+    mats.statueMats.ecclesia,
+    mats.statueMats.synagoga,
+    mats.statueMats.saintDenis,
+  ];
+  [-21.2, -7.25, 7.25, 21.2].forEach((bx, bIdx) => {
+    addBox(wf, 2.25, 45.2, 3.85, bx, 22.6, 63.65, mats.stoneDetailMat);
+    const spout = createGargoyleSpout(mats.stoneDetailMat, 2.2);
+    spout.position.set(bx, 44.5, 65.4);
+    wf.add(spout);
+
+    // Rayonnant Blind Arcade Wall Panels recessed into the monumental West Facade buttress faces
+    const lowerButtressTracery = createRepeatedReliefPanel(1.92, 5.4, mats.blindArcadeMat, 1, 1);
+    lowerButtressTracery.position.set(bx, 10.6, 65.6);
+    wf.add(lowerButtressTracery);
+
+    const upperButtressTracery = createRepeatedReliefPanel(1.92, 11.2, mats.blindArcadeMat, 1, 2);
+    upperButtressTracery.position.set(bx, 27.2, 65.6);
+    wf.add(upperButtressTracery);
+
+    // Sculpted Buttress Tabernacle Niche & Monumental Statue (Ecclesia / Synagoga / St. Stephen / St. Denis)
+    const nicheStatue = createGothicStatue(
+      2.85,
+      mats.stoneDetailMat,
+      mats.goldMat,
+      true,
+      1.6,
+      buttressNicheRoles[bIdx],
+      undefined,
+      buttressNicheMats[bIdx]
+    );
+    nicheStatue.position.set(bx, 1.6, 65.62);
+    wf.add(nicheStatue);
+  });
+
+  // North & South Bell Towers (69m) — rear body butts cleanly behind facade wall (z=50.6..61.75) to eliminate Z-fighting
+  [-1, 1].forEach((side) => {
+    const tx = side * 14.75;
+    addBox(wf, 13.9, 44.6, 11.1, tx, 22.3, 56.2, mats.stoneMat);
+
+    const towerUpper = new THREE.Group();
+    towerUpper.position.set(tx, 45.0, 58.0);
+    wf.add(towerUpper);
+
+    // Projecting wrap-around stone gallery cornice & walkway floor at base of upper tower (45m level)
+    addBox(towerUpper, 15.8, 1.15, 13.6, 0, -0.42, 0, mats.stoneDetailMat);
+    // Continuous wrap-around openwork quatrefoil stone balustrade parapet supporting side & rear chimeras
+    const sideBalOuter = createOpenworkBalustrade(
+      13.4,
+      1.32,
+      0.56,
+      mats.balustradeQuatrefoilMat,
+      mats.stoneDetailMat
+    );
+    sideBalOuter.rotation.y = Math.PI / 2;
+    sideBalOuter.position.set(side * 7.55, 0.12, 0);
+    towerUpper.add(sideBalOuter);
+
+    const sideBalInner = createOpenworkBalustrade(
+      13.4,
+      1.32,
+      0.56,
+      mats.balustradeQuatrefoilMat,
+      mats.stoneDetailMat
+    );
+    sideBalInner.rotation.y = Math.PI / 2;
+    sideBalInner.position.set(-side * 7.55, 0.12, 0);
+    towerUpper.add(sideBalInner);
+
+    const rearBal = createOpenworkBalustrade(
+      15.6,
+      1.32,
+      0.56,
+      mats.balustradeQuatrefoilMat,
+      mats.stoneDetailMat
+    );
+    rearBal.position.set(0, 0.12, -6.45);
+    towerUpper.add(rearBal);
+
+    addBox(towerUpper, 13.4, 23.6, 11.4, 0, 11.8, 0, mats.stoneMat);
+
+    [-6.25, 6.25].forEach((cx) => {
+      [-5.25, 5.25].forEach((cz) => {
+        addBox(towerUpper, 1.9, 23.2, 1.9, cx, 11.6, cz, mats.stoneDetailMat);
+        const pin = createPinnacle(4.4, 0.58, mats.stoneDetailMat);
+        pin.position.set(cx, 24.35, cz);
+        towerUpper.add(pin);
+      });
+    });
+
+    // Side balustrade chimeras seated firmly on top of the projecting stone parapet (y = 1.4)
+    [-4.4, 0, 4.4].forEach((cz) => {
+      const sideChimera = createChimeraSculpture(
+        mats.stoneDetailMat,
+        1.25,
+        mats.statueMats.leStryge
+      );
+      sideChimera.position.set(side * 7.55, 1.4, cz);
+      sideChimera.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      towerUpper.add(sideChimera);
+    });
+
+    // Front (West) and Rear (East) Twin Pointed Belfry Lancets with 3D Sloped Abat-Son Louvers & Stone Tracery
+    [-2.85, 2.85].forEach((dx) => {
+      const frontBelfry = createBelfryLancetBay(
+        2.8,
+        15.6,
+        11.8,
+        mats.louverMat,
+        mats.leadMat,
+        mats.stoneDetailMat,
+        mats.traceryStoneMat
+      );
+      frontBelfry.position.set(dx, 4.2, 5.7);
+      towerUpper.add(frontBelfry);
+
+      const rearBelfry = createBelfryLancetBay(
+        2.8,
+        15.6,
+        11.8,
+        mats.louverMat,
+        mats.leadMat,
+        mats.stoneDetailMat,
+        mats.traceryStoneMat
+      );
+      rearBelfry.rotation.y = Math.PI;
+      rearBelfry.position.set(dx, 4.2, -5.7);
+      towerUpper.add(rearBelfry);
+    });
+
+    // Outer & Inner Lateral Twin Pointed Belfry Lancets with matching stone archivolts & louvers
+    [-2.35, 2.35].forEach((dz) => {
+      const rightBelfry = createBelfryLancetBay(
+        2.4,
+        15.6,
+        11.8,
+        mats.louverMat,
+        mats.leadMat,
+        mats.stoneDetailMat,
+        mats.traceryStoneMat
+      );
+      rightBelfry.rotation.y = Math.PI / 2;
+      rightBelfry.position.set(6.7, 4.2, dz);
+      towerUpper.add(rightBelfry);
+
+      const leftBelfry = createBelfryLancetBay(
+        2.4,
+        15.6,
+        11.8,
+        mats.louverMat,
+        mats.leadMat,
+        mats.stoneDetailMat,
+        mats.traceryStoneMat
+      );
+      leftBelfry.rotation.y = -Math.PI / 2;
+      leftBelfry.position.set(-6.7, 4.2, dz);
+      towerUpper.add(leftBelfry);
+    });
+
+    addBox(towerUpper, 14.5, 1.3, 12.5, 0, 23.85, 0, mats.stoneDetailMat);
+    [-5.9, 5.9].forEach((bz) => {
+      const topBalFB = createOpenworkBalustrade(
+        13.8,
+        1.15,
+        0.42,
+        mats.balustradeQuatrefoilMat,
+        mats.stoneDetailMat
+      );
+      topBalFB.position.set(0, 24.45, bz);
+      towerUpper.add(topBalFB);
+    });
+    [-6.7, 6.7].forEach((bx) => {
+      const topBalLR = createOpenworkBalustrade(
+        11.8,
+        1.15,
+        0.42,
+        mats.balustradeQuatrefoilMat,
+        mats.stoneDetailMat
+      );
+      topBalLR.rotation.y = Math.PI / 2;
+      topBalLR.position.set(bx, 24.45, 0);
+      towerUpper.add(topBalLR);
+    });
+  });
+
+  // Monumental Interior Grand Orgue (François Thierry 1733 / Clicquot 1788 / Cavaillé-Coll 1868 — ~8,000 pipes)
+  const organGroup = new THREE.Group();
+  organGroup.position.set(0, 11.8, 59.9);
+  wf.add(organGroup);
+
+  // Grounded Gothic Stone & Oak Tribune Arcade underneath the organ (3 arches spanning the west narthex)
+  [-5.8, -2.15, 2.15, 5.8].forEach((px) => {
+    const tribPier = createColumn(0.46, 11.4, mats.interiorStoneMat, mats.stoneDetailMat);
+    tribPier.position.set(px, -11.8, -1.75);
+    organGroup.add(tribPier);
+    addBox(organGroup, 0.92, 1.05, 4.4, px, -0.75, 0.35, mats.stoneDetailMat);
+  });
+
+  // Molded stone tribune platform & carved Louis XV oak gallery parapet with turned balusters
+  addBox(organGroup, 13.4, 1.2, 4.8, 0, 0, 0.1, mats.stoneDetailMat);
+  addBox(organGroup, 13.4, 0.22, 0.5, 0, 0.72, -2.15, mats.darkWoodMat);
+  addBox(organGroup, 13.4, 0.2, 0.46, 0, 1.88, -2.15, mats.darkWoodMat);
+  addBox(organGroup, 13.45, 0.12, 0.52, 0, 2.02, -2.15, mats.goldMat);
+
+  const balusterGeo = new THREE.CylinderGeometry(0.055, 0.075, 1.08, 6);
+  for (let bx = -6.1; bx <= 6.1; bx += 0.48) {
+    if (Math.abs(bx) < 1.95) continue; // Center occupied by Positif de dos
+    const bal = new THREE.Mesh(balusterGeo, mats.darkWoodMat);
+    bal.position.set(bx, 1.32, -2.15);
+    organGroup.add(bal);
+  }
+
+  // Helper to add a gleaming tin organ pipe with conical foot & dark mouth/labium detail
+  const addOrganPipe = (
+    parent: THREE.Object3D,
+    px: number,
+    baseY: number,
+    pz: number,
+    radius: number,
+    totalH: number
+  ) => {
+    const footH = Math.min(0.68, totalH * 0.18);
+    const bodyH = Math.max(0.35, totalH - footH);
+    const foot = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius, radius * 0.28, footH, 8),
+      mats.organPipeMat
+    );
+    foot.position.set(px, baseY + footH / 2, pz);
+    parent.add(foot);
+
+    // Subtle dark horizontal mouth (labium) band
+    const mouth = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 1.03, radius * 1.03, 0.08, 8),
+      mats.bronzeMat
+    );
+    mouth.position.set(px, baseY + footH + 0.04, pz);
+    parent.add(mouth);
+
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius, radius, bodyH, 10),
+      mats.organPipeMat
+    );
+    body.position.set(px, baseY + footH + bodyH / 2, pz);
+    parent.add(body);
+  };
+
+  // Positif de dos (sculpted forward miniature organ case centered on the tribune railing)
+  const positif = new THREE.Group();
+  positif.position.set(0, 0.65, -2.45);
+  organGroup.add(positif);
+  addBox(positif, 3.85, 2.75, 1.05, 0, 1.38, 0.2, mats.darkWoodMat);
+  addBox(positif, 4.05, 0.24, 1.22, 0, 2.82, 0.18, mats.goldMat);
+  [-1.45, 0, 1.45].forEach((tx, idx) => {
+    const th = idx === 1 ? 2.55 : 2.15;
+    addBox(positif, 0.85, 0.42, 0.85, tx, 0.22, -0.35, mats.darkWoodMat);
+    addBox(positif, 0.92, 0.26, 0.92, tx, 0.55 + th, -0.35, mats.goldMat);
+    const pTurret = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.72, 6), mats.darkWoodMat);
+    pTurret.position.set(tx, 1.02 + th, -0.35);
+    positif.add(pTurret);
+    for (let p = -2; p <= 2; p++) {
+      const a = (p / 2) * 0.85;
+      addOrganPipe(
+        positif,
+        tx + Math.sin(a) * 0.34,
+        0.44,
+        -0.46 - Math.cos(a) * 0.22,
+        0.055,
+        th * (0.9 + Math.cos(a) * 0.1)
+      );
+    }
+  });
+
+  // 5-Manual Organist Console visible behind the Positif de dos on the stone tribune
+  addBox(organGroup, 1.85, 1.35, 0.95, 0, 1.25, -0.95, mats.darkWoodMat);
+  for (let m = 0; m < 5; m++) {
+    addBox(organGroup, 1.45, 0.05, 0.14, 0, 1.38 + m * 0.08, -1.42 + m * 0.07, mats.altarMarbleMat, false);
+  }
+
+  // Main Louis XV Dark Oak Buffet Casing with carved panels & gilded cornice
+  addBox(organGroup, 12.6, 2.35, 2.05, 0, 1.78, 0.92, mats.darkWoodMat);
+  addBox(organGroup, 12.8, 0.26, 2.25, 0, 3.05, 0.88, mats.goldMat);
+  addBox(organGroup, 12.4, 8.6, 1.75, 0, 7.35, 1.08, mats.darkWoodMat);
+  addBox(organGroup, 12.85, 0.42, 2.1, 0, 11.75, 0.96, mats.goldMat);
+
+  // Horizontal Brass "En Chamade" Trumpet Pipes projecting dramatically into the nave
+  for (let c = -9; c <= 9; c++) {
+    if (Math.abs(c) === 0) continue;
+    const cx = c * 0.56;
+    const len = 1.35 - Math.abs(c) * 0.055;
+    const chamade = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.068, 0.025, len, 7),
+      mats.goldMat
+    );
+    chamade.rotation.x = Math.PI / 2;
+    chamade.position.set(cx, 3.22, -0.18 - len / 2);
+    organGroup.add(chamade);
+  }
+
+  // 18th-century gilded clock dial centered beneath the grand central tower
+  const clockFrame = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.1, 8, 20), mats.goldMat);
+  clockFrame.position.set(0, 2.05, -0.15);
+  organGroup.add(clockFrame);
+  const clockFace = new THREE.Mesh(new THREE.CircleGeometry(0.55, 20), mats.altarMarbleMat);
+  clockFace.position.set(0, 2.05, -0.17);
+  clockFace.rotation.y = Math.PI;
+  organGroup.add(clockFace);
+
+  // 5 Sculpted Semicircular Projecting Pipe Towers (Outer 32ft Bass, Intermediate, & Soaring Central Tower)
+  const organTowers: Array<[number, number, number, number, number]> = [
+    [-5.25, 1.72, 9.6, 5, 0.145],
+    [-2.62, 1.28, 7.4, 5, 0.11],
+    [0.0, 1.85, 10.6, 7, 0.135],
+    [2.62, 1.28, 7.4, 5, 0.11],
+    [5.25, 1.72, 9.6, 5, 0.145],
+  ];
+
+  organTowers.forEach(([ox, ow, oh, pipeCount, pipeR]) => {
+    // Sculpted corbelled oak tower base with gilded foliage molding
+    const corbel = new THREE.Mesh(
+      new THREE.CylinderGeometry(ow * 0.58, ow * 0.28, 1.1, 8),
+      mats.darkWoodMat
+    );
+    corbel.position.set(ox, 2.55, -0.12);
+    organGroup.add(corbel);
+    const baseRing = new THREE.Mesh(
+      new THREE.CylinderGeometry(ow * 0.62, ow * 0.6, 0.24, 8),
+      mats.goldMat
+    );
+    baseRing.position.set(ox, 3.15, -0.12);
+    organGroup.add(baseRing);
+
+    // Semicircular array of gleaming silver-tin Montre pipes
+    for (let p = 0; p < pipeCount; p++) {
+      const frac = pipeCount === 1 ? 0 : p / (pipeCount - 1) - 0.5;
+      const angle = frac * Math.PI * 0.85;
+      const px = ox + Math.sin(angle) * (ow * 0.46);
+      const pz = -0.14 - Math.cos(angle) * (ow * 0.42);
+      const ph = oh * (0.88 + Math.cos(angle) * 0.12);
+      addOrganPipe(organGroup, px, 3.24, pz, pipeR, ph);
+    }
+
+    // Ornate carved gilded pipe shade (claire-voie) & projecting tower crown entablature
+    const crownCap = new THREE.Mesh(
+      new THREE.CylinderGeometry(ow * 0.68, ow * 0.6, 0.58, 8),
+      mats.darkWoodMat
+    );
+    crownCap.position.set(ox, 3.45 + oh, -0.12);
+    organGroup.add(crownCap);
+    const goldCrest = new THREE.Mesh(
+      new THREE.CylinderGeometry(ow * 0.72, ow * 0.68, 0.22, 8),
+      mats.goldMat
+    );
+    goldCrest.position.set(ox, 3.84 + oh, -0.12);
+    organGroup.add(goldCrest);
+
+    // Sculpted gilded baroque finial / angel statue atop each pipe tower
+    const turret = new THREE.Mesh(new THREE.ConeGeometry(ow * 0.36, 1.15, 6), mats.darkWoodMat);
+    turret.position.set(ox, 4.5 + oh, -0.12);
+    organGroup.add(turret);
+    const finialStatue = createGothicStatue(1.25, mats.goldMat, undefined, false, 0);
+    finialStatue.position.set(ox, 5.0 + oh, -0.12);
+    organGroup.add(finialStatue);
+  });
+
+  // 4 Two-Tier Intermediate Pipe Flats (Plates-faces) filling the bays between the 5 grand towers
+  const pipeFlats: Array<[number, number, number]> = [
+    [-3.95, 1.05, 7.6],
+    [-1.32, 1.15, 8.2],
+    [1.32, 1.15, 8.2],
+    [3.95, 1.05, 7.6],
+  ];
+
+  pipeFlats.forEach(([fx, fw, fh]) => {
+    const tierH = fh * 0.46;
+    // Lower tier pipes
+    for (let p = 0; p < 7; p++) {
+      const frac = p / 6 - 0.5;
+      const ph = tierH * (0.78 + (1 - Math.abs(frac) * 1.4) * 0.22);
+      addOrganPipe(organGroup, fx + frac * fw, 3.24, 0.16, 0.062, ph);
+    }
+    // Carved gilded oak transom dividing lower & upper pipe flats
+    addBox(organGroup, fw + 0.22, 0.28, 0.55, fx, 3.24 + tierH + 0.18, 0.16, mats.darkWoodMat);
+    addBox(organGroup, fw + 0.26, 0.12, 0.62, fx, 3.24 + tierH + 0.34, 0.16, mats.goldMat);
+
+    // Upper tier pipes
+    for (let p = 0; p < 7; p++) {
+      const frac = p / 6 - 0.5;
+      const ph = tierH * (0.8 + (1 - Math.abs(frac) * 1.3) * 0.2);
+      addOrganPipe(organGroup, fx + frac * fw, 3.24 + tierH + 0.4, 0.16, 0.056, ph);
+    }
+    // Gilded upper pipe shade (claire-voie)
+    addBox(organGroup, fw + 0.24, 0.42, 0.52, fx, 3.24 + fh + 0.35, 0.16, mats.goldMat);
+  });
+
+  // 3. Nave (8 bays) & Choir (5 bays) with Sexpartite Vaults & Gilded Keystones (flush with 33.0m vault shell)
+  const keystoneGeo = new THREE.CylinderGeometry(0.58, 0.46, 0.32, 10);
+
+  const buildBaySection = (zCenter: number) => {
+    const bayLen = 6.0;
+    [-1, 1].forEach((side) => {
+      const colInner = createColumn(0.58, 10.5, mats.interiorStoneMat, mats.stoneDetailMat);
+      colInner.position.set(side * 6.5, 0, zCenter - bayLen / 2);
+      cathedral.add(colInner);
+
+      const shaftUpper = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.26, 0.28, 15.8, 8),
+        mats.interiorStoneMat
+      );
+      shaftUpper.position.set(side * 6.5, 18.4, zCenter - bayLen / 2);
+      cathedral.add(shaftUpper);
+
+      const colOuter = createColumn(0.46, 10.3, mats.interiorStoneMat, mats.stoneDetailMat);
+      colOuter.position.set(side * 12.4, 0, zCenter - bayLen / 2);
+      cathedral.add(colOuter);
+
+      const arcadeWall = createWallWithPointedArch(
+        bayLen,
+        10.6,
+        0.9,
+        4.6,
+        9.4,
+        5.2,
+        mats.interiorStoneMat
+      );
+      arcadeWall.rotation.y = Math.PI / 2;
+      arcadeWall.position.set(side * 6.5, 0, zCenter);
+      cathedral.add(arcadeWall);
+
+      const tribuneWall = createWallWithPointedArch(
+        bayLen,
+        8.4,
+        0.85,
+        4.2,
+        6.8,
+        3.6,
+        mats.interiorStoneMat
+      );
+      tribuneWall.rotation.y = Math.PI / 2;
+      tribuneWall.position.set(side * 6.5, 10.6, zCenter);
+      cathedral.add(tribuneWall);
+
+      const clerestoryWall = createWallWithPointedArch(
+        bayLen,
+        14.0,
+        1.0,
+        3.8,
+        11.4,
+        7.6,
+        mats.stoneMat
+      );
+      clerestoryWall.rotation.y = Math.PI / 2;
+      clerestoryWall.position.set(side * 6.5, 19.0, zCenter);
+      cathedral.add(clerestoryWall);
+
+      // Nave bays (zCenter > 0) use 1965 Jacques Le Chevallier non-figurative stained glass (2-lancet bifora);
+      // Choir bays (zCenter < 0) use 19th-century Viollet-le-Duc / Steinheil figurative saint windows (3-lancet trifora).
+      const isNaveBay = zCenter > 0;
+      const bayGlassMat = isNaveBay ? mats.lancetMat : mats.choirLancetMat;
+      const bayLancetCount = isNaveBay ? 2 : 3;
+
+      const clGlassPair = createPointedArchGlassPair(
+        3.8,
+        11.4,
+        7.6,
+        bayGlassMat,
+        mats.traceryStoneMat,
+        bayLancetCount
+      );
+      clGlassPair.rotation.y = Math.PI / 2;
+      clGlassPair.position.set(side * 6.5, 19.0, zCenter);
+      cathedral.add(clGlassPair);
+
+      const chapelWall = createWallWithPointedArch(
+        bayLen,
+        11.4,
+        0.95,
+        3.4,
+        8.8,
+        5.2,
+        mats.stoneMat
+      );
+      chapelWall.rotation.y = Math.PI / 2;
+      chapelWall.position.set(side * 21.75, 0, zCenter);
+      cathedral.add(chapelWall);
+
+      const chapGlassPair = createPointedArchGlassPair(
+        3.4,
+        8.8,
+        5.2,
+        bayGlassMat,
+        mats.traceryStoneMat,
+        bayLancetCount
+      );
+      chapGlassPair.rotation.y = Math.PI / 2;
+      chapGlassPair.position.set(side * 21.75, 0, zCenter);
+      cathedral.add(chapGlassPair);
+
+      const chapGable = createPointedGable(
+        5.6,
+        4.2,
+        0.65,
+        mats.stoneDetailMat,
+        mats.gothicGableMat
+      );
+      chapGable.rotation.y = Math.PI / 2;
+      chapGable.position.set(side * 21.75, 11.2, zCenter);
+      cathedral.add(chapGable);
+
+      // 14th-Century Bas-Reliefs of the North Choir Exterior Wall (c. 1320 by Jean Ravy):
+      // Dormition, Funeral, Assumption in Mandorla, Coronation of the Virgin, & Miracle of Theophilus
+      if (side < 0 && zCenter < 0 && zCenter !== -19) {
+        addBox(cathedral, 0.22, 1.95, 4.4, -22.28, 1.35, zCenter, mats.stoneDetailMat);
+        const northRelief = createRepeatedReliefPanel(
+          4.15,
+          1.68,
+          mats.northChoirReliefsMat,
+          1,
+          1
+        );
+        northRelief.rotation.y = -Math.PI / 2;
+        northRelief.position.set(-22.41, 1.35, zCenter);
+        cathedral.add(northRelief);
+      }
+
+      addBox(
+        cathedral,
+        3.6,
+        10.2,
+        0.65,
+        side * 19.95,
+        5.1,
+        zCenter - bayLen / 2,
+        mats.interiorStoneMat
+      );
+
+      const buttress = buildFlyingButtressLocal(14.7, false, mats.stoneMat, mats.stoneDetailMat);
+      buttress.position.set(side * 21.2, 0, zCenter - bayLen / 2);
+      buttress.rotation.y = side > 0 ? 0 : Math.PI;
+      cathedral.add(buttress);
+    });
+
+    // Transverse & Diagonal Rib Vaults reaching peak y = 32.9m (flush against 33.0m vaultShell!)
+    const vaultCurve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(-6.45, 25.5, zCenter),
+      new THREE.Vector3(0, 40.3, zCenter),
+      new THREE.Vector3(6.45, 25.5, zCenter)
+    );
+    cathedral.add(
+      new THREE.Mesh(new THREE.TubeGeometry(vaultCurve, 16, 0.26, 6, false), mats.stoneDetailMat)
+    );
+
+    const diag1 = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(-6.45, 25.5, zCenter - bayLen / 2),
+      new THREE.Vector3(0, 40.3, zCenter),
+      new THREE.Vector3(6.45, 25.5, zCenter + bayLen / 2)
+    );
+    const diag2 = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(6.45, 25.5, zCenter - bayLen / 2),
+      new THREE.Vector3(0, 40.3, zCenter),
+      new THREE.Vector3(-6.45, 25.5, zCenter + bayLen / 2)
+    );
+    cathedral.add(
+      new THREE.Mesh(new THREE.TubeGeometry(diag1, 14, 0.19, 6, false), mats.stoneDetailMat)
+    );
+    cathedral.add(
+      new THREE.Mesh(new THREE.TubeGeometry(diag2, 14, 0.19, 6, false), mats.stoneDetailMat)
+    );
+
+    // Gilded Gothic Keystone (Chiave di Volta Dorata) seated directly into the 32.9m vault crown
+    const keystone = new THREE.Mesh(keystoneGeo, mats.goldMat);
+    keystone.position.set(0, 32.85, zCenter);
+    cathedral.add(keystone);
+  };
+
+  [49, 43, 37, 31, 25, 19, 13, 7].forEach(buildBaySection);
+  [-13, -19, -25, -31, -37].forEach(buildBaySection);
+
+  // Continuous single-span aisle ceiling slabs, tribune roofs, & aisle roofs (eliminates all bay-seam Z-fighting!)
+  const wingSpans: Array<[number, number]> = [
+    [28, 48],   // Nave: z = 4..52
+    [-25, 30],  // Choir: z = -40..-10
+  ];
+  wingSpans.forEach(([zMid, len]) => {
+    [-1, 1].forEach((side) => {
+      addBox(cathedral, 5.9, 0.5, len, side * 9.45, 10.5, zMid, mats.interiorStoneMat, false);
+      addBox(cathedral, 5.9, 0.5, len, side * 15.35, 10.2, zMid, mats.interiorStoneMat, false);
+      addBox(cathedral, 3.6, 0.5, len, side * 20.0, 10.0, zMid, mats.interiorStoneMat, false);
+
+      const tribuneRoof = new THREE.Mesh(
+        new THREE.BoxGeometry(6.4, 0.42, len),
+        mats.leadMat
+      );
+      tribuneRoof.position.set(side * 9.6, 16.4, zMid);
+      tribuneRoof.rotation.z = side * -0.44;
+      tribuneRoof.castShadow = true;
+      tribuneRoof.receiveShadow = true;
+      cathedral.add(tribuneRoof);
+
+      const aisleRoof = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.42, len), mats.leadMat);
+      aisleRoof.position.set(side * 17.0, 11.6, zMid);
+      aisleRoof.rotation.z = side * -0.22;
+      aisleRoof.castShadow = true;
+      aisleRoof.receiveShadow = true;
+      cathedral.add(aisleRoof);
+
+      // Continuous Exterior Foliate Cornice Friezes & Openwork Quatrefoil Roof Balustrades along Nave & Choir
+      const chapFrieze = createRepeatedReliefPanel(
+        len,
+        0.68,
+        mats.foliateFriezeMat,
+        Math.round(len / 4.5),
+        1
+      );
+      chapFrieze.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      chapFrieze.position.set(side * 22.25, 11.05, zMid);
+      cathedral.add(chapFrieze);
+
+      const clerestoryFrieze = createRepeatedReliefPanel(
+        len,
+        0.72,
+        mats.foliateFriezeMat,
+        Math.round(len / 4.5),
+        1
+      );
+      clerestoryFrieze.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      clerestoryFrieze.position.set(side * 7.02, 32.65, zMid);
+      cathedral.add(clerestoryFrieze);
+
+      const clerestoryBalustrade = createOpenworkBalustrade(
+        len,
+        1.05,
+        0.38,
+        mats.balustradeQuatrefoilMat,
+        mats.stoneDetailMat
+      );
+      clerestoryBalustrade.rotation.y = Math.PI / 2;
+      clerestoryBalustrade.position.set(side * 6.85, 33.0, zMid);
+      cathedral.add(clerestoryBalustrade);
+    });
+  });
+
+  // La Porte Rouge (c. 1270 by Pierre de Montreuil) on the North Choir Exterior Wall (x = -22.25, z = -19.0):
+  // Reserved for the Cathedral Chapter canons; features vine-leaf archivolts, Coronation of the Virgin tympanum
+  // flanked by kneeling King Saint Louis IX & Queen Marguerite of Provence, and crimson-red wrought-iron doors
+  const porteRougeGroup = new THREE.Group();
+  porteRougeGroup.position.set(-22.25, 0, -19.0);
+  porteRougeGroup.rotation.y = -Math.PI / 2;
+  cathedral.add(porteRougeGroup);
+
+  addBox(porteRougeGroup, 4.6, 7.4, 1.15, 0, 3.7, 0.45, mats.stoneMat);
+  const prFrame = createGothicArchPortalFrame(3.2, 6.2, 3.4, 1.35, 3, mats.stoneDetailMat);
+  prFrame.position.set(0, 0, 0.42);
+  porteRougeGroup.add(prFrame);
+
+  const prRelief = createRepeatedReliefPanel(3.15, 6.05, mats.porteRougeMat, 1, 1);
+  prRelief.position.set(0, 3.05, 1.05);
+  porteRougeGroup.add(prRelief);
+
+  const prGable = createPointedGable(4.8, 3.8, 1.35, mats.stoneDetailMat, mats.gothicGableMat);
+  prGable.position.set(0, 6.4, 0.52);
+  porteRougeGroup.add(prGable);
+
+  [-1.95, 1.95].forEach((px) => {
+    const prPin = createPinnacle(3.4, 0.34, mats.stoneDetailMat);
+    prPin.position.set(px, 6.2, 0.55);
+    porteRougeGroup.add(prPin);
+
+    const prSoub = createRepeatedReliefPanel(0.95, 0.85, mats.studentSoubassementMat, 1, 1);
+    prSoub.position.set(px, 0.48, 1.06);
+    porteRougeGroup.add(prSoub);
+  });
+
+  // Longitudinal central vault ridge rib flush against the vault crown (32.92m)
+  addBox(cathedral, 0.26, 0.26, 91, 0, 32.92, 6, mats.stoneDetailMat, false);
+
+  const vaultShell = new THREE.Mesh(
+    new THREE.CylinderGeometry(6.6, 6.6, 92, 18, 1, true, -Math.PI / 2, Math.PI),
+    mats.vaultMat
+  );
+  vaultShell.rotation.x = Math.PI / 2;
+  vaultShell.scale.set(1.0, 1.0, 1.12);
+  vaultShell.position.set(0, 25.6, 6);
+  cathedral.add(vaultShell);
+
+  const roofShape = new THREE.Shape();
+  roofShape.moveTo(-6.85, 33.0);
+  roofShape.lineTo(6.85, 33.0);
+  roofShape.lineTo(0, 43.2);
+  roofShape.closePath();
+  const mainRoofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 92, bevelEnabled: false });
+  scaleExtrudeUVs(mainRoofGeo, 0.045);
+  const mainRoof = new THREE.Mesh(mainRoofGeo, mats.leadMat);
+  mainRoof.position.set(0, 0, -40);
+  mainRoof.castShadow = true;
+  mainRoof.receiveShadow = true;
+  cathedral.add(mainRoof);
+
+  // Ornate Gothic Repoussé Lead Roof Ridge Cresting split cleanly around the Spire crossing (zero overlap)
+  const naveCrest = createRoofCresting(47, mats.spireLeadMat, mats.roofCrestingMat);
+  naveCrest.position.set(0, 43.1, 28.5);
+  cathedral.add(naveCrest);
+  const choirCrest = createRoofCresting(29, mats.spireLeadMat, mats.roofCrestingMat);
+  choirCrest.position.set(0, 43.1, -25.5);
+  cathedral.add(choirCrest);
+
+  // Lead Rainwater Gutters (Chéneaux en plomb) along the Nave & Choir eaves
+  [-1, 1].forEach((side) => {
+    addBox(cathedral, 0.56, 0.42, 92, side * 6.45, 33.18, 6, mats.leadMat);
+  });
+
+  // Lead-Clad Gothic Roof Dormers (Lucarnes de comble en plomb) along the Nave & Choir roof pitches
+  [46, 34, 22, 10, -16, -28].forEach((lz) => {
+    [-1, 1].forEach((side) => {
+      const dormer = createLeadDormer(mats.leadMat, mats.roofLucarneMat);
+      dormer.position.set(side * 4.55, 35.1, lz);
+      dormer.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      cathedral.add(dormer);
+    });
+  });
+
+  // 4. Transept, Giant North/South Rose Windows & 96m Viollet-le-Duc Spire
+  const tr = new THREE.Group();
+  tr.position.set(0, 0, -3);
+  cathedral.add(tr);
+
+  [-6.5, 6.5].forEach((px) => {
+    [-7.0, 7.0].forEach((pz) => {
+      const pier = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.18, 1.28, 33.0, 14),
+        mats.stoneDetailMat
+      );
+      pier.position.set(px, 16.5, pz);
+      pier.castShadow = true;
+      pier.receiveShadow = true;
+      tr.add(pier);
+    });
+  });
+
+  // Crossing diagonal stone ribs uniting all 4 piers at the 32.9m golden crossing keystone
+  const crossDiag1 = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(-6.5, 25.5, -7.0),
+    new THREE.Vector3(0, 40.3, 0),
+    new THREE.Vector3(6.5, 25.5, 7.0)
+  );
+  const crossDiag2 = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(6.5, 25.5, -7.0),
+    new THREE.Vector3(0, 40.3, 0),
+    new THREE.Vector3(-6.5, 25.5, 7.0)
+  );
+  tr.add(new THREE.Mesh(new THREE.TubeGeometry(crossDiag1, 16, 0.28, 6, false), mats.stoneDetailMat));
+  tr.add(new THREE.Mesh(new THREE.TubeGeometry(crossDiag2, 16, 0.28, 6, false), mats.stoneDetailMat));
+
+  // Crossing golden vault keystone embedded flush at the vault intersection (32.88m)
+  const crossingKeystone = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.92, 0.74, 0.38, 12),
+    mats.goldMat
+  );
+  crossingKeystone.position.set(0, 32.88, 0);
+  tr.add(crossingKeystone);
+
+  [-1, 1].forEach((side) => {
+    const fx = side * 24.0;
+    const lowerWall = createWallWithPointedArch(14.6, 12.0, 1.6, 5.2, 8.8, 5.0, mats.stoneMat);
+    lowerWall.rotation.y = Math.PI / 2;
+    lowerWall.position.set(fx, 0, 0);
+    tr.add(lowerWall);
+
+    const portal = createGothicArchPortalFrame(5.2, 8.8, 5.0, 2.1, 4, mats.stoneDetailMat);
+    portal.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+    portal.position.set(fx, 0, 0);
+    tr.add(portal);
+
+    // Dedicated Orthographic Tympanums for North Transept (Portail du Cloître, 1250: Nativity & Miracle of Theophilus)
+    // and South Transept (Portail Saint-Étienne, 1260: Preaching, Stoning & Entombment of Saint Stephen)
+    const trTympMat = side < 0 ? mats.tympanumCloitreMat : mats.tympanumStEtienneMat;
+    const trTymp = createPointedTympanum(5.25, 8.78, 5.0, trTympMat);
+    trTymp.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+    trTymp.position.set(fx + side * 0.85, 0, 0);
+    tr.add(trTymp);
+
+    // Transept Portal Trumeau Pillar & Historical Trumeau Statues:
+    // - North Transept (Portail du Cloître): Famous c. 1250 Virgin of the Trumeau (survived the Revolution!)
+    // - South Transept (Portail Saint-Étienne): Saint Stephen Martyr holding the Gospel book
+    addBox(tr, 0.72, 5.0, 0.65, fx + side * 0.72, 2.5, 0, mats.stoneDetailMat);
+    const trTrumeau = createGothicStatue(
+      2.65,
+      mats.stoneDetailMat,
+      mats.goldMat,
+      true,
+      1.25,
+      side < 0 ? 'vierge-enfant' : 'apostle-scroll',
+      undefined,
+      side < 0 ? mats.statueMats.viergeTrumeau : mats.statueMats.saintPierre
+    );
+    trTrumeau.position.set(fx + side * 1.12, 1.25, 0);
+    trTrumeau.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+    tr.add(trTrumeau);
+
+    // Transept Portal Jamb Statues (3 per side) & University of Paris Student-Life Soubassement Reliefs
+    const trJambMats =
+      side < 0
+        ? [mats.statueMats.kingDavid, mats.statueMats.kingSalomon, mats.statueMats.kingEzechias]
+        : [mats.statueMats.saintMarcel, mats.statueMats.saintPierre, mats.statueMats.saintDenis];
+    [-1, 1].forEach((zs) => {
+      for (let j = 0; j < 3; j++) {
+        const trJamb = createGothicStatue(
+          2.35,
+          mats.stoneDetailMat,
+          mats.goldMat,
+          true,
+          1.05,
+          side < 0 ? 'king-of-judah' : 'bishop',
+          undefined,
+          trJambMats[j]
+        );
+        trJamb.position.set(fx + side * (0.95 + j * 0.35), 1.05, zs * (2.75 + j * 0.38));
+        trJamb.rotation.y = (side > 0 ? Math.PI / 2 : -Math.PI / 2) - zs * side * 0.38;
+        tr.add(trJamb);
+      }
+
+      // Carved Soubassement Reliefs: La Vie des Étudiants de l'Université de Paris (Jean de Chelles, 1258)
+      const trSoub = createRepeatedReliefPanel(1.65, 0.9, mats.studentSoubassementMat, 1, 1);
+      trSoub.position.set(fx + side * 1.32, 0.5, zs * 3.15);
+      trSoub.rotation.y = (side > 0 ? Math.PI / 2 : -Math.PI / 2) - zs * side * 0.38;
+      tr.add(trSoub);
+
+      // Rayonnant Blind Arcade Wall Panels flanking the Transept Portals
+      const trBlindArcade = createRepeatedReliefPanel(2.35, 6.8, mats.blindArcadeMat, 1, 1);
+      trBlindArcade.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      trBlindArcade.position.set(fx + side * 0.83, 6.2, zs * 5.05);
+      tr.add(trBlindArcade);
+    });
+
+    if (side > 0) {
+      // South Transept Portal (Portail Saint-Étienne) open inward for seamless exit onto the Seine quay
+      const trDoorL = addBox(tr, 2.2, 5.0, 0.22, fx - 1.25, 2.5, -2.4, mats.portalDoorMat);
+      trDoorL.rotation.y = 0.24;
+      const trDoorR = addBox(tr, 2.2, 5.0, 0.22, fx - 1.25, 2.5, 2.4, mats.portalDoorMat);
+      trDoorR.rotation.y = -0.24;
+    } else {
+      addBox(tr, 0.45, 5.0, 5.0, fx - side * 0.15, 2.5, 0, mats.portalDoorMat);
+    }
+
+    // Transept portal gable deeply embedded into the portal archivolts with Rayonnant crocketed blind tracery
+    const trGablePortal = createPointedGable(
+      7.0,
+      5.3,
+      2.1,
+      mats.stoneDetailMat,
+      mats.gothicGableMat
+    );
+    trGablePortal.rotation.y = Math.PI / 2;
+    trGablePortal.position.set(fx + side * 0.88, 8.1, 0);
+    tr.add(trGablePortal);
+
+    // Glazed Claire-voie Lancet Gallery (y = 12.0..16.2m) directly beneath the Transept Rose Window:
+    // - North: Crowned Kings of Judah + Royal Shields of France (Fleurs-de-lis) & Castile (Castles)
+    // - South: 4 Major Prophets carrying the 4 Evangelists on their shoulders + Apostles
+    const claireVoieMat = side < 0 ? mats.northClaireVoieMat : mats.southClaireVoieMat;
+    addBox(tr, 1.65, 4.2, 1.1, fx, 14.1, -6.75, mats.stoneMat);
+    addBox(tr, 1.65, 4.2, 1.1, fx, 14.1, 6.75, mats.stoneMat);
+    addBox(tr, 1.75, 0.45, 14.6, fx, 12.1, 0, mats.stoneDetailMat);
+    addBox(tr, 1.75, 0.48, 14.6, fx, 16.15, 0, mats.stoneDetailMat);
+
+    // High-Relief Carved Foliate Cornice Friezes framing the Transept Claire-voie Gallery
+    [12.1, 16.15].forEach((fy) => {
+      const trFrieze = createRepeatedReliefPanel(14.6, 0.44, mats.foliateFriezeMat, 3, 1);
+      trFrieze.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      trFrieze.position.set(fx + side * 0.9, fy, 0);
+      tr.add(trFrieze);
+    });
+
+    const cvPlaneGeo = new THREE.PlaneGeometry(12.4, 3.85);
+    const cvIn = new THREE.Mesh(cvPlaneGeo, claireVoieMat);
+    cvIn.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    cvIn.position.set(fx - side * 0.05, 14.12, 0);
+    tr.add(cvIn);
+
+    const cvOut = new THREE.Mesh(cvPlaneGeo, claireVoieMat);
+    cvOut.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+    cvOut.position.set(fx + side * 0.05, 14.12, 0);
+    tr.add(cvOut);
+
+    // 9 Slender 3D Rayonnant Gothic Mullion Colonnettes & 8 Pointed Trefoil Arch Heads
+    // aligned cleanly to the 8 lancet bays of the Claire-voie texture (z = -6.2 .. +6.2)
+    const cvColGeo = new THREE.CylinderGeometry(0.055, 0.062, 3.85, 6);
+    const bayW = 12.4 / 8;
+    for (let i = 0; i <= 8; i++) {
+      const cz = -6.2 + i * bayW;
+      const cvCol = new THREE.Mesh(cvColGeo, mats.traceryStoneMat);
+      cvCol.position.set(fx, 14.12, cz);
+      tr.add(cvCol);
+
+      if (i < 8) {
+        const archZ = cz + bayW / 2;
+        const archRing = new THREE.Mesh(
+          new THREE.TorusGeometry(bayW * 0.46, 0.045, 6, 12, Math.PI),
+          mats.traceryStoneMat
+        );
+        archRing.rotation.y = Math.PI / 2;
+        archRing.position.set(fx, 15.62, archZ);
+        tr.add(archRing);
+      }
+    }
+
+    // Upper Rose Window Wall (y = 16.2..33.0m) with 12.9m diameter circular opening
+    const roseWall = createWallWithCircleHole(14.6, 16.8, 1.6, 6.25, 8.35, mats.stoneMat);
+    roseWall.rotation.y = Math.PI / 2;
+    roseWall.position.set(fx, 16.2, 0);
+    tr.add(roseWall);
+
+    const roseMat = side < 0 ? mats.northRoseMat : mats.southRoseMat;
+    const roseVariant = side < 0 ? 'north' : 'south';
+    const roseObj = createRoseAssembly(
+      6.25,
+      roseMat,
+      mats.stoneDetailMat,
+      mats.traceryStoneMat,
+      roseVariant
+    );
+    roseObj.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    roseObj.position.set(fx, 24.55, 0);
+    tr.add(roseObj);
+
+    // Dual-Sided Glazed Corner Spandrel Quatrefoil Roses (Écoinçons ajourés) visible from BOTH inside and outside
+    [-4.95, 4.95].forEach((sz) => {
+      [-0.78, 0.78].forEach((faceOffset) => {
+        const spandrelRose = createRoseAssembly(
+          1.12,
+          roseMat,
+          mats.stoneDetailMat,
+          mats.traceryStoneMat,
+          'spandrel'
+        );
+        spandrelRose.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+        spandrelRose.position.set(fx + faceOffset, 18.2, sz);
+        tr.add(spandrelRose);
+      });
+    });
+
+    // Openwork Pierced Quatrefoil Balustrade & Monumental Rayonnant Roof Gable by Pierre de Montreuil
+    const trTopBalustrade = createOpenworkBalustrade(
+      14.6,
+      1.1,
+      0.42,
+      mats.balustradeQuatrefoilMat,
+      mats.stoneDetailMat
+    );
+    trTopBalustrade.rotation.y = Math.PI / 2;
+    trTopBalustrade.position.set(fx + side * 0.82, 32.9, 0);
+    tr.add(trTopBalustrade);
+
+    const topGable = createPointedGable(
+      14.8,
+      12.8,
+      1.4,
+      mats.stoneMat,
+      mats.transeptGableMat
+    );
+    topGable.rotation.y = Math.PI / 2;
+    topGable.position.set(fx, 32.95, 0);
+    tr.add(topGable);
+
+    [-7.2, 7.2].forEach((tz) => {
+      addBox(tr, 2.4, 38.0, 2.4, fx, 19.0, tz, mats.stoneDetailMat);
+      const turretPin = createPinnacle(10.8, 1.0, mats.stoneDetailMat);
+      turretPin.position.set(fx, 37.9, tz);
+      tr.add(turretPin);
+
+      const trGarg = createGargoyleSpout(mats.stoneDetailMat, 1.9);
+      trGarg.position.set(fx + side * 1.1, 35.5, tz);
+      trGarg.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      tr.add(trGarg);
+    });
+
+    // Lateral Transept walls (wz = ±7.0): lower masonry + two pointed-arch Clerestory stained-glass bays
+    [-7.0, 7.0].forEach((wz) => {
+      addBox(tr, 17.5, 19.0, 1.1, side * 15.25, 9.5, wz, mats.stoneMat);
+      [10.9, 19.6].forEach((bx) => {
+        const trClWall = createWallWithPointedArch(
+          8.75,
+          14.0,
+          1.1,
+          3.8,
+          11.4,
+          7.6,
+          mats.stoneMat
+        );
+        trClWall.position.set(side * bx, 19.0, wz);
+        tr.add(trClWall);
+
+        const trClGlass = createPointedArchGlassPair(
+          3.8,
+          11.4,
+          7.6,
+          mats.choirLancetMat,
+          mats.traceryStoneMat,
+          3
+        );
+        trClGlass.position.set(side * bx, 19.0, wz);
+        tr.add(trClGlass);
+      });
+    });
+  });
+
+  const trRoofShape = new THREE.Shape();
+  trRoofShape.moveTo(-7.2, 33.0);
+  trRoofShape.lineTo(7.2, 33.0);
+  trRoofShape.lineTo(0, 43.2);
+  trRoofShape.closePath();
+  const trRoofGeo = new THREE.ExtrudeGeometry(trRoofShape, { depth: 48.0, bevelEnabled: false });
+  scaleExtrudeUVs(trRoofGeo, 0.045);
+  const trRoof = new THREE.Mesh(trRoofGeo, mats.leadMat);
+  trRoof.rotation.y = Math.PI / 2;
+  trRoof.position.set(-24.0, 0, 0);
+  trRoof.castShadow = true;
+  trRoof.receiveShadow = true;
+  tr.add(trRoof);
+
+  // Transept Lead Rainwater Gutters & Roof Dormers (Lucarnes)
+  [-1, 1].forEach((zs) => {
+    addBox(tr, 48.0, 0.42, 0.56, 0, 33.18, zs * 6.75, mats.leadMat);
+    [-16.5, 16.5].forEach((lx) => {
+      const trDormer = createLeadDormer(mats.leadMat, mats.roofLucarneMat);
+      trDormer.position.set(lx, 35.1, zs * 4.75);
+      trDormer.rotation.y = zs > 0 ? 0 : Math.PI;
+      tr.add(trDormer);
+    });
+  });
+
+  // Transept ridge cresting split cleanly outside the Spire base (zero overlap)
+  [-15.75, 15.75].forEach((cx) => {
+    const trCrestSeg = createRoofCresting(15.5, mats.spireLeadMat, mats.roofCrestingMat);
+    trCrestSeg.rotation.y = Math.PI / 2;
+    trCrestSeg.position.set(cx, 43.1, 0);
+    tr.add(trCrestSeg);
+  });
+
+  // Viollet-le-Duc Spire (La Flèche — 96 m) with Grounded Stepped Hip Pedestals for all 12 Apostles & 4 Evangelists
+  const spire = new THREE.Group();
+  spire.position.set(0, 41.5, 0);
+  tr.add(spire);
+
+  // Heavy lower crossing drum extending deeply into the pitched lead roofs (local y = -5.5 .. 10.5)
+  const baseOct = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 4.9, 16.0, 8), mats.spireLeadMat);
+  baseOct.position.y = 2.5;
+  baseOct.castShadow = true;
+  spire.add(baseOct);
+
+  // 4 Stepped Diagonal Hip Buttresses (Arêtiers) deeply rooted into the crossing roof valleys (y = -8.5)
+  // supporting every Apostle & Evangelist statue on solid architectural plinths
+  const apostleStepYs = [3.1, 1.55, 0.0];
+  const apostleStepRs = [4.55, 5.85, 7.15];
+  const roofRootY = -8.5;
+  const spireApostleRoles: StatueRole[][] = [
+    ['thomas-spire', 'apostle-cross', 'apostle-scroll'],
+    ['apostle-keys', 'apostle-sword', 'apostle-staff'],
+    ['apostle-chalice', 'apostle-cross', 'apostle-scroll'],
+    ['apostle-staff', 'apostle-sword', 'apostle-chalice'],
+  ];
+
+  for (let k = 0; k < 4; k++) {
+    const a = k * (Math.PI / 2) + Math.PI / 4;
+    const cosA = Math.cos(a);
+    const sinA = Math.sin(a);
+
+    // Continuous sloped lead hip spine connecting baseOct down into the crossing roof valley
+    const hipSpine = new THREE.Mesh(new THREE.BoxGeometry(5.6, 5.2, 1.25), mats.spireLeadMat);
+    hipSpine.position.set(cosA * 6.2, -3.2, sinA * 6.2);
+    hipSpine.rotation.y = -a;
+    hipSpine.rotation.z = -0.58;
+    hipSpine.castShadow = true;
+    spire.add(hipSpine);
+
+    // 3 Grounded stepped pedestals + 3 Apostles in verdigris copper per diagonal hip
+    for (let s = 0; s < 3; s++) {
+      const r = apostleStepRs[s];
+      const topY = apostleStepYs[s];
+      const pedH = topY - roofRootY;
+
+      const stepPed = new THREE.Mesh(
+        new THREE.BoxGeometry(1.38, pedH, 1.38),
+        mats.spireLeadMat
+      );
+      stepPed.position.set(cosA * r, roofRootY + pedH / 2, sinA * r);
+      stepPed.rotation.y = -a;
+      stepPed.castShadow = true;
+      spire.add(stepPed);
+
+      const stepCap = new THREE.Mesh(
+        new THREE.BoxGeometry(1.52, 0.22, 1.52),
+        mats.spireLeadMat
+      );
+      stepCap.position.set(cosA * r, topY - 0.1, sinA * r);
+      stepCap.rotation.y = -a;
+      spire.add(stepCap);
+
+      const isThomas = k === 0 && s === 0;
+      const apostle = createCopperSpireApostle(
+        2.95,
+        spireApostleRoles[k][s],
+        mats.copperPatinaMat,
+        mats.bronzeMat
+      );
+      apostle.position.set(cosA * r, topY, sinA * r);
+      // Saint Thomas (Viollet-le-Duc) faces inward toward the spire admiring his work;
+      // the other 11 Apostles face outward blessing Paris
+      if (isThomas) {
+        apostle.rotation.y = -a - Math.PI / 2;
+      } else {
+        apostle.rotation.y = -a + Math.PI / 2;
+      }
+      spire.add(apostle);
+    }
+
+    // Grounded Lower Evangelist Pedestal & Full 3D Sculpted Copper Tetramorph Symbol:
+    // k=0: Winged Angel (Matthew), k=1: Winged Lion (Mark), k=2: Winged Ox (Luke), k=3: Eagle (John)
+    const evR = 8.4;
+    const evTopY = -1.65;
+    const evPedH = evTopY - roofRootY;
+
+    const evPed = new THREE.Mesh(new THREE.BoxGeometry(1.45, evPedH, 1.55), mats.spireLeadMat);
+    evPed.position.set(cosA * evR, roofRootY + evPedH / 2, sinA * evR);
+    evPed.rotation.y = -a;
+    evPed.castShadow = true;
+    spire.add(evPed);
+
+    const evCap = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.22, 1.7), mats.spireLeadMat);
+    evCap.position.set(cosA * evR, evTopY - 0.08, sinA * evR);
+    evCap.rotation.y = -a;
+    spire.add(evCap);
+
+    const tetramorph = createCopperTetramorph(k, mats.copperPatinaMat, mats.bronzeMat);
+    tetramorph.position.set(cosA * evR, evTopY, sinA * evR);
+    tetramorph.rotation.y = -a + Math.PI / 2;
+    spire.add(tetramorph);
+  }
+
+  // Openwork Octagonal Stage 1 with Repoussé Lead Tracery & embedded pointed Gothic Gablets (Gâbles)
+  const stage1Geo = new THREE.CylinderGeometry(2.7, 3.3, 9.0, 8);
+  scaleRadialUVs(stage1Geo, 3, 1);
+  const stage1 = new THREE.Mesh(stage1Geo, mats.spireStage1Mat);
+  stage1.position.y = 14.5;
+  stage1.castShadow = true;
+  spire.add(stage1);
+
+  // Stage 1 base cornice ring supporting the 8 outer columns cleanly
+  const stage1BaseRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.65, 3.8, 0.85, 8),
+    mats.spireLeadMat
+  );
+  stage1BaseRing.position.y = 10.2;
+  spire.add(stage1BaseRing);
+
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const col = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.19, 0.23, 9.8, 6),
+      mats.spireLeadMat
+    );
+    col.position.set(Math.cos(a) * 3.15, 14.8, Math.sin(a) * 3.15);
+    spire.add(col);
+
+    const pin = createPinnacle(4.0, 0.34, mats.spireLeadMat);
+    pin.position.set(Math.cos(a) * 3.15, 19.5, Math.sin(a) * 3.15);
+    spire.add(pin);
+
+    // Pointed gothic gablet pulled inward and embedded cleanly into stage1 (zero air gap)
+    const faceA = a + Math.PI / 8;
+    const gablet = createPointedGable(2.15, 3.4, 0.65, mats.spireLeadMat);
+    gablet.position.set(Math.cos(faceA) * 2.74, 17.5, Math.sin(faceA) * 2.74);
+    gablet.rotation.y = Math.PI / 2 - faceA;
+    spire.add(gablet);
+  }
+
+  // Openwork Stage 2 with Repoussé Lead Drum Tracery & grounded corner colonnettes
+  const stage2Geo = new THREE.CylinderGeometry(1.85, 2.5, 7.5, 8);
+  scaleRadialUVs(stage2Geo, 3, 1);
+  const stage2 = new THREE.Mesh(stage2Geo, mats.spireDrumStage2Mat);
+  stage2.position.y = 22.8;
+  stage2.castShadow = true;
+  spire.add(stage2);
+
+  const stage2Cornice = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.38, 2.15, 0.65, 8),
+    mats.spireLeadMat
+  );
+  stage2Cornice.position.y = 26.2;
+  spire.add(stage2Cornice);
+
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    // Vertical colonnette rising from Stage 1 top (18.8) to Stage 2 cornice (26.2) under every pin2
+    const col2 = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.17, 7.6, 6),
+      mats.spireLeadMat
+    );
+    col2.position.set(Math.cos(a) * 2.12, 22.6, Math.sin(a) * 2.12);
+    spire.add(col2);
+
+    const pin2 = createPinnacle(3.0, 0.25, mats.spireLeadMat);
+    pin2.position.set(Math.cos(a) * 2.12, 26.25, Math.sin(a) * 2.12);
+    spire.add(pin2);
+  }
+
+  // Crocketed Spire Needle clad in Scalloped Lead Shingles (Écailles de plomb) rising to 96m
+  const needleGeo = new THREE.ConeGeometry(1.95, 24.5, 8);
+  scaleRadialUVs(needleGeo, 4, 2);
+  const needle = new THREE.Mesh(needleGeo, mats.spireShinglesMat);
+  needle.position.y = 38.6;
+  needle.castShadow = true;
+  spire.add(needle);
+
+  const crocketGeo = new THREE.SphereGeometry(0.18, 6, 6);
+  for (let h = 27.5; h <= 49.0; h += 2.2) {
+    const t = (h - 26.5) / 24.5;
+    const rad = 1.94 * (1 - t) + 0.14;
+    for (let j = 0; j < 8; j++) {
+      const a = (j / 8) * Math.PI * 2;
+      const crocket = new THREE.Mesh(crocketGeo, mats.spireLeadMat);
+      crocket.position.set(Math.cos(a) * rad, h, Math.sin(a) * rad);
+      spire.add(crocket);
+    }
+  }
+
+  // Gilded Finial Orb, Crown of Thorns, Continuous Cross & 2024 Flame-Winged Golden Reliquary Rooster (Coq doré)
+  const finialOrb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), mats.goldMat);
+  finialOrb.position.y = 50.85;
+  spire.add(finialOrb);
+
+  const crown = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.14, 8, 18), mats.goldMat);
+  crown.rotation.x = Math.PI / 2;
+  crown.position.y = 50.95;
+  spire.add(crown);
+
+  // Continuous golden cross shaft anchored deeply into the needle tip (50.3 .. 54.35)
+  addBox(spire, 0.18, 4.05, 0.18, 0, 52.32, 0, mats.goldMat);
+  addBox(spire, 1.65, 0.18, 0.18, 0, 52.85, 0, mats.goldMat);
+
+  // 2024 Golden Flame-Winged Rooster (Coq doré de Philippe Villeneuve) mounted on the cross apex spindle
+  [0, Math.PI / 2].forEach((rotY) => {
+    const coqPanel = createRepeatedReliefPanel(1.75, 2.2, mats.coqDore2024Mat, 1, 1);
+    coqPanel.castShadow = false;
+    coqPanel.position.set(0, 55.15, 0);
+    coqPanel.rotation.y = rotY;
+    spire.add(coqPanel);
+  });
+
+  // 5. Apse & Eastern Chevet with Sweeping Flying Buttresses & Radiating Vault Ribs
+  const apse = new THREE.Group();
+  apse.position.set(0, 0, -40);
+  cathedral.add(apse);
+
+  [-60, -30, 0, 30, 60].forEach((deg) => {
+    const a = (deg * Math.PI) / 180;
+    const sx = Math.sin(a);
+    const cz = -Math.cos(a);
+
+    const innerCol = createColumn(0.55, 10.5, mats.interiorStoneMat, mats.stoneDetailMat);
+    innerCol.position.set(sx * 6.5, 0, cz * 6.5);
+    apse.add(innerCol);
+
+    const upperShaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.3, 22.5, 8),
+      mats.interiorStoneMat
+    );
+    upperShaft.position.set(sx * 6.5, 21.75, cz * 6.5);
+    apse.add(upperShaft);
+
+    // Radiating Gothic apse vault rib converging to the central apse keystone at 32.85m
+    const apseRib = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(sx * 6.4, 26.2, cz * 6.4),
+      new THREE.Vector3(sx * 3.1, 32.8, cz * 3.1),
+      new THREE.Vector3(0, 32.85, 0)
+    );
+    apse.add(
+      new THREE.Mesh(new THREE.TubeGeometry(apseRib, 12, 0.2, 6, false), mats.stoneDetailMat)
+    );
+
+    const fb = buildFlyingButtressLocal(14.0, true, mats.stoneMat, mats.stoneDetailMat);
+    fb.position.set(sx * 20.5, 0, cz * 20.5);
+    fb.rotation.y = Math.PI / 2 - a;
+    apse.add(fb);
+  });
+
+  const apseKeystone = new THREE.Mesh(keystoneGeo, mats.goldMat);
+  apseKeystone.position.set(0, 32.85, 0);
+  apse.add(apseKeystone);
+
+  [-75, -45, -15, 15, 45, 75].forEach((deg) => {
+    const a = (deg * Math.PI) / 180;
+    const sx = Math.sin(a);
+    const cz = -Math.cos(a);
+
+    const ambCol = createColumn(0.45, 10.2, mats.interiorStoneMat, mats.stoneDetailMat);
+    ambCol.position.set(sx * 12.4, 0, cz * 12.4);
+    apse.add(ambCol);
+
+    const clSeg = createWallWithPointedArch(3.8, 14.0, 0.95, 2.3, 11.2, 7.2, mats.stoneMat);
+    clSeg.position.set(sx * 6.6, 19.0, cz * 6.6);
+    clSeg.rotation.y = -a;
+    apse.add(clSeg);
+
+    const clGlass = createPointedArchGlassPair(
+      2.3,
+      11.2,
+      7.2,
+      mats.choirLancetMat,
+      mats.traceryStoneMat,
+      3
+    );
+    clGlass.position.set(sx * 6.6, 19.0, cz * 6.6);
+    clGlass.rotation.y = -a;
+    apse.add(clGlass);
+
+    const tribSeg = createWallWithPointedArch(3.8, 8.5, 0.85, 2.4, 6.8, 3.6, mats.interiorStoneMat);
+    tribSeg.position.set(sx * 6.6, 10.5, cz * 6.6);
+    tribSeg.rotation.y = -a;
+    apse.add(tribSeg);
+
+    const chapSeg = createWallWithPointedArch(11.4, 11.4, 0.95, 4.6, 8.8, 5.2, mats.stoneMat);
+    chapSeg.position.set(sx * 21.6, 0, cz * 21.6);
+    chapSeg.rotation.y = -a;
+    apse.add(chapSeg);
+
+    const chapGlass = createPointedArchGlassPair(
+      4.6,
+      8.8,
+      5.2,
+      mats.choirLancetMat,
+      mats.traceryStoneMat,
+      3
+    );
+    chapGlass.position.set(sx * 21.6, 0, cz * 21.6);
+    chapGlass.rotation.y = -a;
+    apse.add(chapGlass);
+  });
+
+  const apseCone = new THREE.Mesh(
+    new THREE.ConeGeometry(6.9, 10.2, 12, 1, false, Math.PI / 2, Math.PI),
+    mats.leadMat
+  );
+  apseCone.position.y = 38.1;
+  apseCone.castShadow = true;
+  apseCone.receiveShadow = true;
+  apse.add(apseCone);
+
+  // Radial standing-seam lead ribs (ourlets de plomb) converging up the Apse half-cone roof
+  for (let deg = -80; deg <= 80; deg += 20) {
+    const a = (deg * Math.PI) / 180;
+    const ribVec = new THREE.Vector3(-Math.sin(a) * 6.85, -10.1, -Math.cos(a) * 6.85);
+    const ribLen = ribVec.length();
+    const rib = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.1, ribLen, 6),
+      mats.leadMat
+    );
+    rib.position.set(
+      Math.sin(a) * 3.45,
+      33.05 + 5.05,
+      -Math.cos(a) * 3.45
+    );
+    rib.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      ribVec.clone().normalize().negate()
+    );
+    apse.add(rib);
+  }
+
+  // Monumental 12-Meter Croix du Chevet & Poinçon en Plomb (1860 Viollet-le-Duc / 2024 Restoration)
+  const chevetPedestal = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.15, 1.45, 1.85, 8),
+    mats.spireLeadMat
+  );
+  chevetPedestal.position.y = 43.05;
+  apse.add(chevetPedestal);
+
+  [0, Math.PI / 2].forEach((rotY) => {
+    const croixPanel = createRepeatedReliefPanel(3.65, 8.85, mats.croixChevetMat, 1, 1);
+    croixPanel.castShadow = false;
+    croixPanel.position.y = 47.4;
+    croixPanel.rotation.y = rotY;
+    apse.add(croixPanel);
+  });
+
+  const tribCone = new THREE.Mesh(
+    new THREE.CylinderGeometry(6.6, 12.8, 5.8, 18, 1, true, Math.PI / 2, Math.PI),
+    mats.leadMat
+  );
+  tribCone.position.y = 16.5;
+  tribCone.castShadow = true;
+  apse.add(tribCone);
+
+  const ambCone = new THREE.Mesh(
+    new THREE.CylinderGeometry(12.6, 22.3, 2.6, 18, 1, true, Math.PI / 2, Math.PI),
+    mats.leadMat
+  );
+  ambCone.position.y = 11.4;
+  ambCone.castShadow = true;
+  apse.add(ambCone);
+
+  const apseVault = new THREE.Mesh(
+    new THREE.SphereGeometry(6.5, 16, 10, Math.PI, Math.PI, 0, Math.PI / 2),
+    mats.vaultMat
+  );
+  apseVault.position.y = 26.5;
+  apse.add(apseVault);
+
+  // 6. Interior Furnishings & Sculptural Masterpieces:
+  // - La Vierge de Paris (Vierge du Pilier, 14th c.) at the southeast crossing pillar
+  // - Polychrome & Gilded 14th-century Clôture du Chœur (Choir Screen by Pierre de Chelles & Jean Ravy)
+  // - 2024 Guillaume Bardet Bronze High Altar
+  // - Sanctuary Vœu de Louis XIII: Coustou Pietà, Couturier Golden Glory Cross with sunburst rays,
+  //   kneeling Louis XIII & Louis XIV offering the crown, and 6 Bronze Angels of the Passion
+  const furn = new THREE.Group();
+  cathedral.add(furn);
+
+  // LA VIERGE DE PARIS (Notre-Dame de Paris / Vierge du Pilier, 14th c.)
+  // Standing on her Gothic column pedestal against the southeast crossing pier (x = 5.3, z = -9.5)
+  const viergePillarGroup = new THREE.Group();
+  viergePillarGroup.position.set(5.25, 0.08, -9.5);
+  furn.add(viergePillarGroup);
+
+  const viergePedestal = createColumn(0.36, 1.85, mats.interiorStoneMat, mats.stoneDetailMat);
+  viergePillarGroup.add(viergePedestal);
+
+  const viergeDeParis = createGothicStatue(
+    2.28,
+    mats.altarMarbleMat,
+    mats.goldMat,
+    true,
+    0,
+    'vierge-de-paris',
+    undefined,
+    mats.statueMats.viergeDeParis
+  );
+  viergeDeParis.position.set(0, 1.85, 0);
+  viergeDeParis.rotation.y = -0.35;
+  viergePillarGroup.add(viergeDeParis);
+
+  // Wrought-iron votive candle stand in front of La Vierge de Paris
+  addBox(viergePillarGroup, 1.15, 0.92, 0.42, -0.35, 0.46, 0.95, mats.bronzeMat);
+  for (let vc = -2; vc <= 2; vc++) {
+    const votive = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.025, 0.025, 0.22, 6),
+      mats.candleGlowMat
+    );
+    votive.position.set(-0.35 + vc * 0.2, 1.02, 0.95);
+    viergePillarGroup.add(votive);
+  }
+
+  // Interior Devotional Statues of Sainte Jeanne d'Arc (South Transept/Ambulatory) & Saint Denis (North Transept/Ambulatory)
+  const jeanneGroup = createGothicStatue(
+    2.35,
+    mats.altarMarbleMat,
+    mats.goldMat,
+    false,
+    1.15,
+    'jeanne-d-arc',
+    undefined,
+    mats.statueMats.jeanneDArc
+  );
+  jeanneGroup.position.set(10.5, 1.23, -10.8);
+  jeanneGroup.rotation.y = -Math.PI / 2;
+  furn.add(jeanneGroup);
+
+  const stDenisInt = createGothicStatue(
+    2.35,
+    mats.altarMarbleMat,
+    mats.goldMat,
+    false,
+    1.15,
+    'saint-denis-cephalophore',
+    undefined,
+    mats.statueMats.saintDenis
+  );
+  stDenisInt.position.set(-10.5, 1.23, -10.8);
+  stDenisInt.rotation.y = Math.PI / 2;
+  furn.add(stDenisInt);
+
+  // Stepped marble sanctuary dais extending continuously from the High Altar through the Apse Pietà
+  addBox(furn, 11.4, 0.34, 30.8, 0, 0.25, -29.2, mats.stoneDetailMat);
+  addBox(furn, 10.6, 0.34, 29.5, 0, 0.59, -29.6, mats.altarMarbleMat);
+
+  // 2024 Monumental High Altar by Guillaume Bardet (cast patinated dark bronze bowl/chalice silhouette)
+  const altarGroup = new THREE.Group();
+  altarGroup.position.set(0, 0.76, -16.5);
+  furn.add(altarGroup);
+
+  // Broad stepped limestone altar predella platform
+  const predella = new THREE.Mesh(new THREE.CylinderGeometry(2.85, 3.05, 0.22, 24), mats.stoneDetailMat);
+  predella.scale.set(1.22, 1, 0.86);
+  predella.position.y = 0.11;
+  predella.receiveShadow = true;
+  altarGroup.add(predella);
+
+  // Sculpted flaring dark bronze liturgical altar body (LatheGeometry scaled elliptically)
+  const altarProfile = [
+    new THREE.Vector2(0.01, 0.22),
+    new THREE.Vector2(1.08, 0.22),
+    new THREE.Vector2(1.02, 0.42),
+    new THREE.Vector2(1.22, 0.78),
+    new THREE.Vector2(1.52, 1.18),
+    new THREE.Vector2(1.64, 1.32),
+    new THREE.Vector2(1.58, 1.36),
+    new THREE.Vector2(0.01, 1.36),
+  ];
+  const altarBowl = new THREE.Mesh(new THREE.LatheGeometry(altarProfile, 28), mats.bronzeMat);
+  altarBowl.scale.set(1.18, 1, 0.74);
+  altarBowl.castShadow = true;
+  altarBowl.receiveShadow = true;
+  altarGroup.add(altarBowl);
+
+  // Subtle inlaid gilded cross relief on the front face of the bronze altar
+  addBox(altarGroup, 0.08, 0.62, 0.05, 0, 0.88, 1.05, mats.goldMat, false);
+  addBox(altarGroup, 0.38, 0.08, 0.05, 0, 1.02, 1.05, mats.goldMat, false);
+
+  // 6 Tall slender gilded bronze altar candlesticks with glowing liturgical tapers + central Altar Cross
+  [-1.42, -1.04, -0.66, 0.66, 1.04, 1.42].forEach((cx) => {
+    const cBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 0.12, 8), mats.goldMat);
+    cBase.position.set(cx, 1.42, -0.58);
+    altarGroup.add(cBase);
+    const cStem = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.036, 0.56, 6), mats.goldMat);
+    cStem.position.set(cx, 1.72, -0.58);
+    altarGroup.add(cStem);
+    const cCandle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.032, 0.032, 0.38, 6),
+      mats.candleGlowMat
+    );
+    cCandle.position.set(cx, 2.18, -0.58);
+    altarGroup.add(cCandle);
+  });
+
+  // Sculpted Altar Crucifix
+  const altarCrossBase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.16, 8), mats.bronzeMat);
+  altarCrossBase.position.set(0, 1.44, -0.6);
+  altarGroup.add(altarCrossBase);
+  addBox(altarGroup, 0.06, 0.96, 0.05, 0, 1.98, -0.6, mats.goldMat, false);
+  addBox(altarGroup, 0.44, 0.06, 0.05, 0, 2.22, -0.6, mats.goldMat, false);
+
+  // Guillaume Bardet T-Shaped Sculpted Bronze Ambo (Lectern) on the right side of the sanctuary
+  const ambo = new THREE.Group();
+  ambo.position.set(3.4, 0.76, -15.2);
+  furn.add(ambo);
+  const amboBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.18, 12), mats.bronzeMat);
+  amboBase.position.y = 0.09;
+  ambo.add(amboBase);
+  const amboShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.32, 12), mats.bronzeMat);
+  amboShaft.position.y = 0.82;
+  amboShaft.castShadow = true;
+  ambo.add(amboShaft);
+  const amboDesk = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.12, 0.56), mats.bronzeMat);
+  amboDesk.position.set(0, 1.48, 0.05);
+  amboDesk.rotation.x = 0.28;
+  ambo.add(amboDesk);
+
+  // Bronze Cathedra (Archbishop's Throne) on the left side of the sanctuary
+  const cathedra = new THREE.Group();
+  cathedra.position.set(-3.55, 0.76, -15.4);
+  cathedra.rotation.y = 0.35;
+  furn.add(cathedra);
+  addBox(cathedra, 0.96, 0.16, 0.82, 0, 0.08, 0, mats.bronzeMat);
+  addBox(cathedra, 0.86, 0.56, 0.72, 0, 0.42, 0, mats.bronzeMat);
+  addBox(cathedra, 0.86, 1.45, 0.12, 0, 1.25, -0.3, mats.bronzeMat);
+  addBox(cathedra, 0.88, 0.1, 0.16, 0, 2.02, -0.3, mats.goldMat);
+
+  // Grounded Marc Couturier Golden Glory Cross (1993) & Nicolas Coustou Sculpted Marble Pietà (1723)
+  const gloryCross = new THREE.Group();
+  gloryCross.position.set(0, 0.76, -42.2);
+  furn.add(gloryCross);
+
+  // Grounded marble & bronze plinth supporting the Golden Glory Cross continuously from dais
+  addBox(gloryCross, 1.7, 1.65, 1.3, 0, 0.82, 0, mats.altarMarbleMat);
+  addBox(gloryCross, 1.15, 0.56, 0.94, 0, 1.88, 0, mats.bronzeMat);
+  // Radiant 8.6m Golden Glory Cross (Croix Glorieuse by Marc Couturier) with Sunburst Rays & Golden Corpus
+  addBox(gloryCross, 0.38, 8.6, 0.24, 0, 6.25, 0, mats.goldMat);
+  addBox(gloryCross, 4.4, 0.38, 0.24, 0, 7.65, 0, mats.goldMat);
+
+  // Radiant golden sunburst aureole (gloire dorée à rayons) at the cross center
+  for (let r = 0; r < 16; r++) {
+    const ra = (r / 16) * Math.PI * 2;
+    const rayLen = r % 2 === 0 ? 2.5 : 1.75;
+    const ray = new THREE.Mesh(
+      new THREE.ConeGeometry(0.065, rayLen, 4),
+      mats.goldMat
+    );
+    ray.position.set(
+      Math.cos(ra) * (rayLen * 0.5 + 0.25),
+      7.65 + Math.sin(ra) * (rayLen * 0.5 + 0.25),
+      -0.06
+    );
+    ray.rotation.z = ra - Math.PI / 2;
+    gloryCross.add(ray);
+  }
+
+  // Sculpted Golden Corpus on the Croix Glorieuse
+  const crossCorpus = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.14, 0.12, 1.85, 8),
+    mats.goldMat
+  );
+  crossCorpus.position.set(0, 7.35, 0.18);
+  gloryCross.add(crossCorpus);
+  const crossArms = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.06, 1.75, 6),
+    mats.goldMat
+  );
+  crossArms.rotation.z = Math.PI / 2;
+  crossArms.position.set(0, 7.72, 0.18);
+  gloryCross.add(crossArms);
+
+  // Baroque Veined-Marble High Altar Pedestal with Languedoc Red-Marble Inlays & Gilded Bronze Cartouche
+  addBox(gloryCross, 4.5, 1.45, 2.05, 0, 0.72, 1.05, mats.altarMarbleMat);
+  addBox(gloryCross, 3.9, 1.02, 2.09, 0, 0.72, 1.05, mats.redMarbleMat);
+  addBox(gloryCross, 4.7, 0.16, 2.25, 0, 1.5, 1.05, mats.altarMarbleMat);
+  addBox(gloryCross, 1.85, 0.78, 0.1, 0, 0.74, 2.08, mats.goldMat, false);
+
+  // Sculpted Nicolas Coustou Marble Pietà (1723 — Virgin cradling the reclining body of Christ)
+  const pietaGroup = new THREE.Group();
+  pietaGroup.position.set(0, 1.58, 1.05);
+  gloryCross.add(pietaGroup);
+
+  // 3D Carrara marble backing mass for 360-degree depth & shadow casting
+  const maryRobe = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.42, 0.82, 1.45, 10),
+    mats.altarMarbleMat
+  );
+  maryRobe.position.set(0, 0.72, -0.14);
+  maryRobe.castShadow = true;
+  pietaGroup.add(maryRobe);
+  const maryTorso = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.38, 0.95, 9),
+    mats.altarMarbleMat
+  );
+  maryTorso.position.set(0, 1.68, -0.18);
+  pietaGroup.add(maryTorso);
+
+  // High-relief 3D displaced Carrara marble Pietà sculpture (Coustou's Virgin & reclining Christ)
+  const pietaReliefGeo = createCurvedSculptureReliefGeo(2.35, 2.55, 0.26, 32, 56);
+  const pietaReliefMesh = new THREE.Mesh(pietaReliefGeo, mats.statueMats.pietaCoustou);
+  pietaReliefMesh.position.set(0, 1.24, 0.16);
+  pietaReliefMesh.castShadow = true;
+  pietaReliefMesh.receiveShadow = true;
+  pietaGroup.add(pietaReliefMesh);
+
+  // Pair of kneeling gilded angels flanking the Pietà
+  [-1.75, 1.75].forEach((ax) => {
+    const angel = createGothicStatue(
+      1.55,
+      mats.goldMat,
+      mats.goldMat,
+      false,
+      0,
+      'angel-passion',
+      undefined,
+      mats.statueMats.angeCeroferaire
+    );
+    angel.position.set(ax, 1.56, 1.1);
+    angel.rotation.y = ax > 0 ? -0.65 : 0.65;
+    gloryCross.add(angel);
+  });
+
+  // Kneeling royal marble statues of Louis XIV (left, by Coysevox) & Louis XIII (right, by Guillaume Coustou)
+  // offering the golden royal crown on a cushion (Vœu de Louis XIII, 1715)
+  [-3.35, 3.35].forEach((kx) => {
+    addBox(gloryCross, 1.24, 1.55, 1.24, kx, 0.77, 1.65, mats.altarMarbleMat);
+    addBox(gloryCross, 0.96, 1.12, 1.28, kx, 0.77, 1.65, mats.redMarbleMat);
+    const kingStatue = createGothicStatue(
+      2.15,
+      mats.altarMarbleMat,
+      mats.goldMat,
+      false,
+      0,
+      'kneeling-king',
+      undefined,
+      kx < 0 ? mats.statueMats.louisXIV : mats.statueMats.louisXIII
+    );
+    kingStatue.position.set(kx, 1.55, 1.65);
+    kingStatue.rotation.y = kx > 0 ? -0.58 : 0.58;
+    gloryCross.add(kingStatue);
+  });
+
+  // 6 Dark-Bronze Angels of the Passion (Anges de la Passion, 1715) mounted on the Sanctuary Apse columns
+  [-60, -30, -10, 10, 30, 60].forEach((deg) => {
+    const a = (deg * Math.PI) / 180;
+    const ax = Math.sin(a) * 5.65;
+    const az = -40 - Math.cos(a) * 5.65;
+    const passionAngel = createGothicStatue(
+      1.95,
+      mats.bronzeMat,
+      mats.goldMat,
+      false,
+      0.45,
+      'angel-passion',
+      undefined,
+      mats.statueMats.angeCeroferaire
+    );
+    passionAngel.position.set(ax, 3.4, az);
+    passionAngel.rotation.y = -a;
+    furn.add(passionAngel);
+  });
+
+  // Nave wooden pews grounded cleanly to the marble floor (y = 0.08) with proper end legs
+  for (let z = 44; z >= 8; z -= 2.4) {
+    [-1, 1].forEach((side) => {
+      const px = side * 3.8;
+      addBox(furn, 3.8, 0.1, 0.48, px, 0.5, z, mats.darkWoodMat, false);
+      addBox(furn, 3.8, 0.5, 0.09, px, 0.8, z + 0.22, mats.darkWoodMat, false);
+      addBox(furn, 0.1, 0.92, 0.54, px - 1.82, 0.54, z + 0.02, mats.darkWoodMat, false);
+      addBox(furn, 0.1, 0.92, 0.54, px + 1.82, 0.54, z + 0.02, mats.darkWoodMat, false);
+    });
+  }
+
+  // Carved oak choir stalls (inside) AND the 14th-Century Polychrome Sculpted Clôture du Chœur (outside, facing ambulatory!)
+  // by Pierre de Chelles, Jean Ravy & Jean Le Bouteiller (1300–1351)
+  [-1, 1].forEach((side) => {
+    addBox(furn, 1.15, 2.96, 22.0, side * 5.6, 1.56, -26.0, mats.darkWoodMat);
+    addBox(furn, 1.25, 0.16, 22.1, side * 5.6, 3.08, -26.0, mats.goldMat);
+
+    // Stone Dado Base & Polychrome High-Relief Biblical Scenes of the Clôture du Chœur
+    addBox(furn, 0.26, 1.1, 22.0, side * 6.22, 0.63, -26.0, mats.stoneDetailMat);
+    const numPanels = 5;
+    const panelLen = 21.6 / numPanels;
+    for (let p = 0; p < numPanels; p++) {
+      const pz = -15.2 - (p + 0.5) * panelLen;
+      const reliefPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(panelLen - 0.18, 1.92),
+        mats.clotureChoeurMat
+      );
+      reliefPanel.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      reliefPanel.position.set(side * 6.36, 2.12, pz);
+      furn.add(reliefPanel);
+
+      // 3D Gothic Trefoil Gable & Crocketed Pinnacle framing each polychrome relief scene
+      const gable = createPointedGable(panelLen * 0.48, 0.68, 0.18, mats.stoneDetailMat);
+      gable.rotation.y = Math.PI / 2;
+      gable.position.set(side * 6.32, 3.08, pz - panelLen * 0.24);
+      furn.add(gable);
+      const gable2 = createPointedGable(panelLen * 0.48, 0.68, 0.18, mats.stoneDetailMat);
+      gable2.rotation.y = Math.PI / 2;
+      gable2.position.set(side * 6.32, 3.08, pz + panelLen * 0.24);
+      furn.add(gable2);
+
+      const dividerPin = createPinnacle(1.45, 0.14, mats.stoneDetailMat);
+      dividerPin.position.set(side * 6.32, 2.95, pz - panelLen * 0.5);
+      furn.add(dividerPin);
+    }
+  });
+
+  // Hanging Gothic Brass Ring Chandeliers suspended all the way from the 33.0m vault crown
+  const chandelierZs = [43, 31, 19, 7, -19, -31];
+  const chainGeo = new THREE.CylinderGeometry(0.032, 0.032, 19.6, 6);
+  const spokeGeo = new THREE.CylinderGeometry(0.022, 0.022, 2.02, 5);
+  const hubGeo = new THREE.SphereGeometry(0.14, 7, 6);
+  const ringGeo = new THREE.TorusGeometry(1.5, 0.085, 6, 18);
+  const candleGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.36, 6);
+
+  chandelierZs.forEach((cz) => {
+    const ch = new THREE.Group();
+    ch.position.set(0, 12.2, cz);
+
+    // Central brass hub connecting main chain to 4 angled suspension rods
+    const hub = new THREE.Mesh(hubGeo, mats.goldMat);
+    hub.position.y = 1.35;
+    ch.add(hub);
+
+    // Main chain reaching from hub (13.55m world) all the way into vault crown (33.15m world)
+    const chain = new THREE.Mesh(chainGeo, mats.bronzeMat);
+    chain.position.y = 1.35 + 19.6 / 2;
+    ch.add(chain);
+
+    // 4 angled bronze suspension chains physically joining the hub to the outer brass candle ring
+    for (let s = 0; s < 4; s++) {
+      const a = (s / 4) * Math.PI * 2 + Math.PI / 4;
+      const spoke = new THREE.Mesh(spokeGeo, mats.bronzeMat);
+      spoke.position.set(Math.cos(a) * 0.75, 0.675, Math.sin(a) * 0.75);
+      spoke.rotation.order = 'YXZ';
+      spoke.rotation.y = -a;
+      spoke.rotation.z = Math.atan2(1.5, 1.35);
+      ch.add(spoke);
+    }
+
+    const ring = new THREE.Mesh(ringGeo, mats.goldMat);
+    ring.rotation.x = Math.PI / 2;
+    ch.add(ring);
+
+    for (let c = 0; c < 10; c++) {
+      const a = (c / 10) * Math.PI * 2;
+      const candle = new THREE.Mesh(candleGeo, mats.candleGlowMat);
+      candle.position.set(Math.cos(a) * 1.5, 0.24, Math.sin(a) * 1.5);
+      ch.add(candle);
+    }
+    furn.add(ch);
+  });
+
+  return cathedral;
+}
