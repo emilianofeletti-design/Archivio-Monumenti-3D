@@ -235,6 +235,24 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
     photoAlt: 'Rilievo ortografico della vetrata del 1965 di Jacques Le Chevallier nella Navata',
     gallery: [
       {
+        url: '/src/assets/images/atlas_interior_tribune_gallery_1796463305534.jpg',
+        title: 'Tribune Gotiche Voltate e Arcature Cieche (Restauro 2024)',
+        alt: 'Rilievo ortografico della galleria delle tribune con trifore e oculo quadrilobato e delle arcature cieche interne',
+        caption: 'Le tribune superiori a tre colonnette con oculo quadrilobato e le arcature cieche in pietra bionda.',
+      },
+      {
+        url: '/src/assets/images/atlas_interior_vaults_pier_ribs_1796463305780.jpg',
+        title: 'Pilastri a Fascio di Colonnette e Chiavi di Volta Dorate',
+        alt: 'Pilastri polistili gotici con nervature e chiave di volta scolpita con rosone floreale in foglia d’oro 24k',
+        caption: 'I faisceaux de colonnettes della crociera e i medaglioni floreali dorati a 33 metri d’altezza.',
+      },
+      {
+        url: '/src/assets/images/atlas_interior_limestone_capitals_1796463304689.jpg',
+        title: 'Pietra Luteziana 2024, Capitelli a Crochets e Fregi Fogliamentati',
+        alt: 'Calcare luteziano biondo restaurato nel 2024, capitelli gotici del XII secolo e marcapiano a foglie di vite',
+        caption: 'Apparecchio lapideo pulito a laser, capitelli a crochets d’acanto e cornici marcapiano.',
+      },
+      {
         url: '/src/assets/images/ortho_nave_le_chevallier_1796424697663.jpg',
         title: 'Vetrata della Navata di Jacques Le Chevallier (1965)',
         alt: 'Rilievo ortografico della bifora astratta di Jacques Le Chevallier con rosone a sei lobi',
@@ -245,12 +263,6 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
         title: 'Volte Esapartite e Elevazione a Tre Ordini',
         alt: 'Vista interna delle volte esapartite in pietra bionda e chiavi dorate',
         caption: 'Colonne cilindriche, tribune voltate e slancio delle volte alte 33 metri.',
-      },
-      {
-        url: '/src/assets/images/stained_glass_lancets_choir_nave_1796423430243.jpg',
-        title: 'Armonia Cromatica delle Alte Finestre',
-        alt: 'Dettaglio delle vetrate del cleristorio tra navata e coro',
-        caption: 'I dodici timbri cromatici medievali rielaborati nel vetro soffiato moderno.',
       },
     ],
     cameraPos: [0, 3.3, 45.5],
@@ -403,6 +415,18 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
     photoAlt: 'La Vierge de Paris (Vierge du Pilier), l’Angelo Ceroferario e Santa Giovanna d’Arco',
     gallery: [
       {
+        url: '/src/assets/images/atlas_altar_bardet_liturgical_1796461874402.jpg',
+        title: 'Altare Maggiore in Bronzo (2024), Ambone e Cattedra — Guillaume Bardet',
+        alt: 'Rilievo fotografico dell’altare maggiore in bronzo patinato, ambone con evangelario, cattedra, candelabri e crocifisso',
+        caption: 'Il polo liturgico fuso in bronzo scuro nel 2024: altare a calice con tovaglia ricamata, ambone, cattedra e candelabri dorati.',
+      },
+      {
+        url: '/src/assets/images/atlas_choir_stalls_sanctuary_grilles_1796461878514.jpg',
+        title: 'Stalli del Coro in Quercia (1710) e Grilles du Chœur',
+        alt: 'Boiseries intagliate degli stalli del Coro e cancellate in ferro battuto dorato con gigli',
+        caption: 'Le boiseries barocche di Dugoulon con medaglioni ovali e le cancellate in ferro battuto con gigli dorati.',
+      },
+      {
         url: '/src/assets/images/atlas_vierge_de_paris_jeanne_1796451137535.jpg',
         title: 'La Vierge de Paris, Angelo Ceroferario e Giovanna d’Arco',
         alt: 'Atlante scultoreo de La Vierge de Paris, Angelo Ceroferario e Santa Giovanna d’Arco',
@@ -419,12 +443,6 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
         title: 'Vetrate Figurative del Coro (Steinheil)',
         alt: 'Rilievo ortografico delle vetrate del Coro con San Dionigi, Maria e San Luigi IX',
         caption: 'Cristo in Gloria nell’oculo sopra San Dionigi, Maria Regina Coeli e San Luigi IX.',
-      },
-      {
-        url: '/src/assets/images/statue_vierge_de_paris_beau_dieu_1796425764122.jpg',
-        title: 'Espressione e Panneggio della Vierge du Pilier',
-        alt: 'Primo piano sulla Vierge de Paris in pietra calcarea policroma',
-        caption: 'Le delicate pieghe a V del manto e il Bambino benedicente con globo dorato.',
       },
     ],
     cameraPos: [0, 3.1, -8.5],
@@ -460,6 +478,12 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
     photoAlt: 'Il Voto di Luigi XIII: Pietà di Nicolas Coustou, Luigi XIII e Luigi XIV in marmo di Carrara',
     gallery: [
       {
+        url: '/src/assets/images/atlas_baroque_altar_glory_cross_1796461878262.jpg',
+        title: 'Altare Barocco (1723), Croce Gloriosa d’Oro e Candelabri',
+        alt: 'Altare barocco in marmo rosso di Linguadoca con cartiglio in bronzo dorato, Croce Gloriosa radiante e candelabri',
+        caption: 'Basamento in marmo di Carrara e Linguadoca con cartiglio rocaille dorato, Croce Gloriosa di Couturier e candelabri barocchi.',
+      },
+      {
         url: '/src/assets/images/atlas_pieta_coustou_kings_1796451142529.jpg',
         title: 'Pietà di Coustou, Luigi XIII e Luigi XIV',
         alt: 'Atlante scultoreo ortografico della Pietà di Nicolas Coustou e dei re inginocchiati',
@@ -467,15 +491,15 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
       },
       {
         url: '/src/assets/images/statue_pieta_coustou_louis_1796425766455.jpg',
-        title: 'Dettagli Anatomici e Panneggi Barocchi',
-        alt: 'Primo piano sulle sculture in marmo di Nicolas e Guillaume Coustou e Coysevox',
-        caption: 'La finezza dei volti, dei merletti e delle lacrime scolpite nel marmo bianco.',
+        title: 'Vista d’Insieme del Santuario e delle Cancellate dell’Abside',
+        alt: 'Prospettiva barocca della Pietà di Coustou tra Luigi XIII e Luigi XIV sotto la Croce Gloriosa',
+        caption: 'La scenografia barocca incorniciata dalle cancellate in ferro battuto e dalle vetrate absidali.',
       },
       {
-        url: '/src/assets/images/ortho_choir_lancets_1796424662678.jpg',
-        title: 'Le Alte Vetrate dell’Abside sopra il Santuario',
-        alt: 'Trifore istoriate dell’abside che illuminano la Croce Gloriosa',
-        caption: 'La luce blu e oro delle finestre radiali alle spalle della Croce Gloriosa.',
+        url: '/src/assets/images/atlas_choir_stalls_sanctuary_grilles_1796461878514.jpg',
+        title: 'Cancellate del Santuario e Boiseries Barocche',
+        alt: 'Cancellate settecentesche in ferro battuto dorato e stalli lignei intagliati del Coro',
+        caption: 'Lance in ferro forgiato con gigli dorati e rosoni d’acanto che delimitano l’emiciclo absidale.',
       },
     ],
     cameraPos: [0, 3.4, -33.2],

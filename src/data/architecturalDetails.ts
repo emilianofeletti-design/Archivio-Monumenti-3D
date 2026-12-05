@@ -309,6 +309,69 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     },
   },
   {
+    id: 'altare-bardet-2024',
+    title: 'Altare Maggiore in Bronzo (2024), Ambone e Cattedra — Guillaume Bardet',
+    era: '2024 (Riapertura e Consacrazione)',
+    master: 'Guillaume Bardet · Fonderie Barthélémy Art',
+    dimension: 'Altare ellittico in bronzo fuso · Ambone · Cattedra arcivescovile · 6 Candelabri',
+    imageUrl: '/src/assets/images/atlas_altar_bardet_liturgical_1796461874402.jpg',
+    imageAlt:
+      'Atlante ortografico del polo liturgico 2024 di Guillaume Bardet: altare maggiore in bronzo patinato con croce dorata e tovaglia ricamata, ambone con evangelario aperto, cattedra con stemma e candelabri scanalati',
+    summary:
+      'Al centro del presbiterio sorge il nuovo polo liturgico fuso in bronzo patinato bruno da Guillaume Bardet: l’altare maggiore dalla nobile sagoma svasata a calice, rivestito da una tovaglia di lino ricamato e ornato da una croce latina in oro spazzolato, affiancato dall’ambone scultoreo con l’Evangelario aperto e dalla cattedra arcivescovile con stemma diocesano dorato.',
+    craftNote:
+      'Nel modello 3D il bronzo martellato dell’altare, i sei candelabri scanalati con bobèche tornita, il crocifisso d’altare in altorilievo e lo stemma sulla cattedra sono ricavati direttamente dalla tavola ortografica ad alta risoluzione con normal map Sobel.',
+    cameraFocus: {
+      mode: 'explore',
+      pos: [-2.6, 2.5, -12.6],
+      yaw: -0.52,
+      pitch: -0.06,
+      toastLabel: 'Dettaglio 3D Ravvicinato — Altare Maggiore in Bronzo di Bardet (2024)',
+    },
+  },
+  {
+    id: 'altare-barocco-croce-gloriosa',
+    title: 'Maître-Autel Barocco (1723), Croce Gloriosa d’Oro e Candelabri del Santuario',
+    era: '1723 (Altare Barocco) · 1993 (Croce Gloriosa)',
+    master: 'Robert de Cotte · François Vassé · Marc Couturier',
+    dimension: 'Altare in marmo di Carrara e Linguadoca · Croce Gloriosa h 7,2 m · 6 Candelabri',
+    imageUrl: '/src/assets/images/atlas_baroque_altar_glory_cross_1796461878262.jpg',
+    imageAlt:
+      'Atlante ortografico dell’altare barocco del Voto di Luigi XIII in marmo di Carrara e breccia rossa di Linguadoca con cartiglio rocaille in bronzo dorato, della Croce Gloriosa radiante di Marc Couturier e dei grandi candelabri barocchi',
+    summary:
+      'Sotto la Pietà di Coustou troneggia il fastoso basamento barocco in marmo bianco di Carrara con lesene scanalate, specchiature in marmo rosso venato di Linguadoca, cartiglio centrale rocaille in bronzo dorato con ghirlande d’alloro e volute d’acanto. Sopra si libra la Croce Gloriosa dorata di Marc Couturier con Cristo scolpito, cartiglio INRI, terminali fogliati e raggiera solare.',
+    craftNote:
+      'Ricostruito con geometria 3D ibrida ad alto rilievo (displacementMap + normalMap Sobel) sul fronte barocco, sul cartiglio dorato, sui sei grandi candelabri da terra e sulla Croce Gloriosa visibile lungo l’intero asse della navata.',
+    cameraFocus: {
+      mode: 'explore',
+      pos: [0, 3.6, -34.8],
+      yaw: 0,
+      pitch: 0.14,
+      toastLabel: 'Dettaglio 3D Ravvicinato — Altare Barocco (1723) e Croce Gloriosa',
+    },
+  },
+  {
+    id: 'stalli-coro-grilles-barocche',
+    title: 'Stalli del Coro in Quercia Intagliata (1710) e Cancellate in Ferro Battuto Dorato',
+    era: '1710–1714 (Boiseries) · XVIII sec. (Grilles du Chœur)',
+    master: 'Jean Dugoulon · Louis Marteau · Jean-Baptiste Taupin',
+    dimension: '22 m di boiseries su entrambi i lati · Cancellate absidali con gigli dorati',
+    imageUrl: '/src/assets/images/atlas_choir_stalls_sanctuary_grilles_1796461878514.jpg',
+    imageAlt:
+      'Atlante ortografico delle boiseries settecentesche in quercia intagliata degli Stalli del Coro con paraste corinzie e medaglioni ovali, e delle cancellate in ferro battuto nero e oro del santuario',
+    summary:
+      'Lungo i fianchi nord e sud del presbiterio si estendono per 22 metri gli stalli barocchi in quercia scura intagliata (Stalles du Chœur) scanditi da paraste corinzie scanalate, medaglioni ovali in altorilievo, festoni dorati e banchi inginocchiatoi; dietro la Pietà l’emiciclo absidale è chiuso dalle traforate Grilles du Chœur in ferro forgiato nero con rosoni e lance gigliate in bronzo dorato.',
+    craftNote:
+      'Entrambi gli apparati sono mappati con rilievo fotografico normale Sobel e ritaglio alpha ad alta precisione sulle volute in ferro battuto, preservando la totale trasparenza verso il deambulatorio e le vetrate absidali.',
+    cameraFocus: {
+      mode: 'explore',
+      pos: [-1.8, 2.8, -24.5],
+      yaw: -0.95,
+      pitch: -0.02,
+      toastLabel: 'Dettaglio 3D Ravvicinato — Stalli del Coro (1710) e Cancellate Absidali',
+    },
+  },
+  {
     id: 'spire-apostles',
     title: 'Statue in Rame della Guglia (S. Tommaso / Viollet-le-Duc, Apostoli, Tetramorfo) e Le Stryge',
     era: '1859–1860 · Restauro 2023–2024',
@@ -390,6 +453,27 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
       yaw: Math.PI,
       pitch: 0.24,
       toastLabel: 'Dettaglio 3D — Volte Esapartite, Chiavi Dorate e Grand Orgue',
+    },
+  },
+  {
+    id: 'interior-walls-tribunes-capitals',
+    title: 'Pareti Interne Restaurate (2024): Tribune Gotiche, Pilastri a Fascio e Capitelli a Crochets',
+    era: '1163–1225 · Pulitura e Restauro Integrale 2019–2024',
+    master: 'Maestri muratori del XII–XIII sec. · Rebâtir Notre-Dame',
+    dimension: 'Tribune voltate a trifora · Pilastri a fascio alti 33 m · Chiavi di volta dorate',
+    imageUrl: '/src/assets/images/atlas_interior_tribune_gallery_1796463305534.jpg',
+    imageAlt:
+      'Atlante ortografico delle pareti interne restaurate di Notre-Dame de Paris: galleria delle tribune con trifore e oculo quadrilobato e arcature cieche gotiche in calcare luteziano biondo',
+    summary:
+      'La pulitura laser e a impacchi di lattice completata nel 2024 ha restituito l’abbagliante chiarore color miele e crema del calcare luteziano interno: dalle arcature cieche gotiche (arcatures aveugles) lungo le pareti del transetto e delle cappelle, ai capitelli scolpiti a foglie d’acanto e crochets del XII secolo, fino alle profonde tribune voltate con trifore e oculi quadrilobati e ai pilastri a fascio di colonnette della crociera.',
+    craftNote:
+      'Ogni campata della Navata, del Coro, del Transetto e dell’Abside integra nel modello 3D le tavole fotografiche ortografiche ad altissima fedeltà con normal map Sobel: fasce marcapiano scolpite a pampini di vite, pilastri polistili con anelli (bagues), capitelli fogliati e rosoni floreali dorati in foglia d’oro 24k sulle chiavi di volta a 33 metri.',
+    cameraFocus: {
+      mode: 'explore',
+      pos: [0, 7.8, 18.0],
+      yaw: -0.45,
+      pitch: 0.24,
+      toastLabel: 'Dettaglio 3D — Tribune Gotiche, Pilastri a Fascio e Capitelli Restaurati (2024)',
     },
   },
   {

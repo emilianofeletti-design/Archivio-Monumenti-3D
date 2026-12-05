@@ -668,13 +668,13 @@ function createGothicStatue(
 
   if (reliefMat) {
     // Solid 3D stone/marble/copper anatomical core backing the high-relief sculpted shell
-    // so the statue has full 360-degree 3D volume and casts accurate directional shadows
-    const coreH = height * 0.78;
+    // Slimmed & recessed cleanly behind the sculpted silhouette so it never pokes past crowns or shoulders
+    const coreH = height * 0.65;
     const core = new THREE.Mesh(
-      new THREE.CylinderGeometry(height * 0.105, height * 0.135, coreH, 10),
+      new THREE.CylinderGeometry(height * 0.068, height * 0.102, coreH, 10),
       mat
     );
-    core.position.set(0, pedH + coreH * 0.5, -height * 0.035);
+    core.position.set(0, pedH + coreH * 0.48, -height * 0.048);
     core.castShadow = true;
     core.receiveShadow = true;
     g.add(core);
@@ -852,7 +852,8 @@ function createColumn(
   radius: number,
   height: number,
   mat: THREE.Material,
-  detailMat: THREE.Material
+  detailMat: THREE.Material,
+  capitalMat?: THREE.Material
 ): THREE.Group {
   const g = new THREE.Group();
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(radius * 2.55, 0.72, radius * 2.55), detailMat);
@@ -865,20 +866,42 @@ function createColumn(
   torusBase.position.y = 0.78;
   g.add(torusBase);
 
-  const shaft = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius, radius * 1.05, height - 1.5, 16),
-    mat
-  );
-  shaft.position.y = 0.72 + (height - 1.5) / 2;
+  const shaftH = Math.max(0.5, height - 1.5);
+  const shaftGeo = new THREE.CylinderGeometry(radius, radius * 1.05, shaftH, 18);
+  const shaftUV = shaftGeo.attributes.uv;
+  if (shaftUV) {
+    const uScale = Math.max(1, (2 * Math.PI * radius) / 3.2);
+    const vScale = Math.max(1, shaftH / 3.2);
+    for (let i = 0; i < shaftUV.count; i++) {
+      shaftUV.setXY(i, shaftUV.getX(i) * uScale, shaftUV.getY(i) * vScale);
+    }
+    shaftUV.needsUpdate = true;
+  }
+  const shaft = new THREE.Mesh(shaftGeo, mat);
+  shaft.position.y = 0.72 + shaftH / 2;
   shaft.castShadow = true;
   shaft.receiveShadow = true;
   g.add(shaft);
 
-  const cap = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius * 1.52, radius * 1.02, 0.78, 8),
+  // Molded astragal necking collar directly below the carved Gothic crocket capital
+  const astragal = new THREE.Mesh(
+    new THREE.TorusGeometry(radius * 1.03, radius * 0.085, 6, 16),
     detailMat
   );
-  cap.position.y = height - 0.44;
+  astragal.rotation.x = Math.PI / 2;
+  astragal.position.y = height - 0.94;
+  g.add(astragal);
+
+  const capGeo = new THREE.CylinderGeometry(radius * 1.52, radius * 1.02, 0.88, 16);
+  const capUV = capGeo.attributes.uv;
+  if (capUV) {
+    for (let i = 0; i < capUV.count; i++) {
+      capUV.setXY(i, capUV.getX(i) * 2.0, capUV.getY(i));
+    }
+    capUV.needsUpdate = true;
+  }
+  const cap = new THREE.Mesh(capGeo, capitalMat || detailMat);
+  cap.position.y = height - 0.5;
   g.add(cap);
 
   const abacus = new THREE.Mesh(
@@ -2357,19 +2380,57 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
 
   const buildBaySection = (zCenter: number) => {
     const bayLen = 6.0;
+    const upperShaftGeo = new THREE.CylinderGeometry(0.28, 0.3, 15.8, 12);
+    const upperShaftUV = upperShaftGeo.attributes.uv;
+    if (upperShaftUV) {
+      for (let i = 0; i < upperShaftUV.count; i++) {
+        upperShaftUV.setXY(i, upperShaftUV.getX(i), upperShaftUV.getY(i) * 2.8);
+      }
+      upperShaftUV.needsUpdate = true;
+    }
+    const tribuneBayGeo = new THREE.PlaneGeometry(4.78, 7.25);
+    const friezeStripGeo = new THREE.PlaneGeometry(bayLen, 0.54);
+    const blindDadoGeo = new THREE.PlaneGeometry(3.35, 3.85);
+    const vaultBossGeo = new THREE.PlaneGeometry(1.75, 1.75);
+
     [-1, 1].forEach((side) => {
-      const colInner = createColumn(0.58, 10.5, mats.interiorStoneMat, mats.stoneDetailMat);
+      const colInner = createColumn(
+        0.58,
+        10.5,
+        mats.interiorStoneMat,
+        mats.stoneDetailMat,
+        mats.interiorCapitalMat
+      );
       colInner.position.set(side * 6.5, 0, zCenter - bayLen / 2);
       cathedral.add(colInner);
 
-      const shaftUpper = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.26, 0.28, 15.8, 8),
-        mats.interiorStoneMat
-      );
+      const shaftUpper = new THREE.Mesh(upperShaftGeo, mats.clusteredPierMat);
       shaftUpper.position.set(side * 6.5, 18.4, zCenter - bayLen / 2);
       cathedral.add(shaftUpper);
 
-      const colOuter = createColumn(0.46, 10.3, mats.interiorStoneMat, mats.stoneDetailMat);
+      // Molded shaft ring (bague) at clerestory sill & carved Gothic crocket capital at vault springing
+      const shaftRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.32, 0.075, 6, 12),
+        mats.stoneDetailMat
+      );
+      shaftRing.rotation.x = Math.PI / 2;
+      shaftRing.position.set(side * 6.5, 19.0, zCenter - bayLen / 2);
+      cathedral.add(shaftRing);
+
+      const upperCap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.48, 0.3, 0.68, 12),
+        mats.interiorCapitalMat
+      );
+      upperCap.position.set(side * 6.5, 25.35, zCenter - bayLen / 2);
+      cathedral.add(upperCap);
+
+      const colOuter = createColumn(
+        0.46,
+        10.3,
+        mats.interiorStoneMat,
+        mats.stoneDetailMat,
+        mats.interiorCapitalMat
+      );
       colOuter.position.set(side * 12.4, 0, zCenter - bayLen / 2);
       cathedral.add(colOuter);
 
@@ -2399,6 +2460,21 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
       tribuneWall.position.set(side * 6.5, 10.6, zCenter);
       cathedral.add(tribuneWall);
 
+      // Photographic 2024 restored Gothic Tribune Gallery Bay (triple colonnette sub-arcade + quatrefoil oculus + sunlit cream vaulted gallery)
+      // Recessed cleanly behind the 0.85m stone arch reveal so zero black holes ever appear in the upper gallery
+      const tribuneBacking = new THREE.Mesh(tribuneBayGeo, mats.interiorTribuneBayMat);
+      tribuneBacking.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+      tribuneBacking.position.set(side * 6.95, 14.22, zCenter);
+      cathedral.add(tribuneBacking);
+
+      // Continuous Carved Vine-Leaf Interior Stringcourse Friezes along Tribune & Clerestory Sills
+      [10.62, 19.02].forEach((fy) => {
+        const frieze = new THREE.Mesh(friezeStripGeo, mats.interiorFriezeMat);
+        frieze.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+        frieze.position.set(side * 6.02, fy, zCenter);
+        cathedral.add(frieze);
+      });
+
       const clerestoryWall = createWallWithPointedArch(
         bayLen,
         14.0,
@@ -2406,7 +2482,7 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
         3.8,
         11.4,
         7.6,
-        mats.stoneMat
+        mats.interiorStoneMat
       );
       clerestoryWall.rotation.y = Math.PI / 2;
       clerestoryWall.position.set(side * 6.5, 19.0, zCenter);
@@ -2493,6 +2569,14 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
         mats.interiorStoneMat
       );
 
+      // Interior Gothic Blind Dado Arcading (Arcatures Aveugles) on both sides of each chapel divider pier
+      [-1, 1].forEach((dirZ) => {
+        const dado = new THREE.Mesh(blindDadoGeo, mats.interiorBlindArcadeMat);
+        dado.position.set(side * 19.95, 2.15, zCenter - bayLen / 2 + dirZ * 0.345);
+        if (dirZ < 0) dado.rotation.y = Math.PI;
+        cathedral.add(dado);
+      });
+
       const buttress = buildFlyingButtressLocal(14.7, false, mats.stoneMat, mats.stoneDetailMat);
       buttress.position.set(side * 21.2, 0, zCenter - bayLen / 2);
       buttress.rotation.y = side > 0 ? 0 : Math.PI;
@@ -2527,9 +2611,15 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     );
 
     // Gilded Gothic Keystone (Chiave di Volta Dorata) seated directly into the 32.9m vault crown
+    // paired with photographic carved limestone & 24k gilded floral rosette boss medallion facing downward
     const keystone = new THREE.Mesh(keystoneGeo, mats.goldMat);
     keystone.position.set(0, 32.85, zCenter);
     cathedral.add(keystone);
+
+    const vaultBoss = new THREE.Mesh(vaultBossGeo, mats.vaultKeystoneMat);
+    vaultBoss.rotation.x = Math.PI / 2;
+    vaultBoss.position.set(0, 32.64, zCenter);
+    cathedral.add(vaultBoss);
   };
 
   [49, 43, 37, 31, 25, 19, 13, 7].forEach(buildBaySection);
@@ -2683,16 +2773,74 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
   tr.position.set(0, 0, -3);
   cathedral.add(tr);
 
+  // 4 Monumental Clustered Gothic Crossing Piers (Faisceaux de Colonnettes) with proportional stone courses,
+  // octagonal limestone plinths, molded shaft rings (bagues), and carved 12th-century crocket capital drums
+  const crossingPierGeo = new THREE.CylinderGeometry(1.16, 1.24, 31.8, 24);
+  const cpUV = crossingPierGeo.attributes.uv;
+  if (cpUV) {
+    for (let i = 0; i < cpUV.count; i++) {
+      cpUV.setXY(i, cpUV.getX(i) * 2.0, cpUV.getY(i) * 4.2);
+    }
+    cpUV.needsUpdate = true;
+  }
+  const crossingCapGeo = new THREE.CylinderGeometry(1.44, 1.22, 1.05, 20);
+  const cCapUV = crossingCapGeo.attributes.uv;
+  if (cCapUV) {
+    for (let i = 0; i < cCapUV.count; i++) {
+      cCapUV.setXY(i, cCapUV.getX(i) * 3.0, cCapUV.getY(i));
+    }
+    cCapUV.needsUpdate = true;
+  }
+
   [-6.5, 6.5].forEach((px) => {
     [-7.0, 7.0].forEach((pz) => {
-      const pier = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.18, 1.28, 33.0, 14),
-        mats.stoneDetailMat
-      );
-      pier.position.set(px, 16.5, pz);
+      const pier = new THREE.Mesh(crossingPierGeo, mats.clusteredPierMat);
+      pier.position.set(px, 16.9, pz);
       pier.castShadow = true;
       pier.receiveShadow = true;
       tr.add(pier);
+
+      // Molded octagonal base plinth & torus collar
+      const plinth = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.56, 1.68, 1.15, 8),
+        mats.stoneDetailMat
+      );
+      plinth.position.set(px, 0.58, pz);
+      plinth.receiveShadow = true;
+      tr.add(plinth);
+
+      const baseRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.32, 0.14, 8, 20),
+        mats.stoneDetailMat
+      );
+      baseRing.rotation.x = Math.PI / 2;
+      baseRing.position.set(px, 1.22, pz);
+      tr.add(baseRing);
+
+      // Lower arcade carved Gothic crocket capital drum & abacus (y = 10.45m)
+      const capLow = new THREE.Mesh(crossingCapGeo, mats.interiorCapitalMat);
+      capLow.position.set(px, 10.45, pz);
+      tr.add(capLow);
+      const abacusLow = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.56, 1.52, 0.24, 8),
+        mats.stoneDetailMat
+      );
+      abacusLow.position.set(px, 11.05, pz);
+      tr.add(abacusLow);
+
+      // Mid-height sculpted stone shaft ring (bague) at clerestory sill (y = 19.0m)
+      const midRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.24, 0.12, 8, 20),
+        mats.stoneDetailMat
+      );
+      midRing.rotation.x = Math.PI / 2;
+      midRing.position.set(px, 19.0, pz);
+      tr.add(midRing);
+
+      // Upper vault-springing carved Gothic crocket capital drum (y = 25.35m)
+      const capHigh = new THREE.Mesh(crossingCapGeo, mats.interiorCapitalMat);
+      capHigh.position.set(px, 25.35, pz);
+      tr.add(capHigh);
     });
   });
 
@@ -2711,12 +2859,21 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
   tr.add(new THREE.Mesh(new THREE.TubeGeometry(crossDiag2, 16, 0.28, 6, false), mats.stoneDetailMat));
 
   // Crossing golden vault keystone embedded flush at the vault intersection (32.88m)
+  // paired with grand 2.35m carved limestone & 24k gilded floral rosette boss medallion
   const crossingKeystone = new THREE.Mesh(
     new THREE.CylinderGeometry(0.92, 0.74, 0.38, 12),
     mats.goldMat
   );
   crossingKeystone.position.set(0, 32.88, 0);
   tr.add(crossingKeystone);
+
+  const crossingBoss = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.35, 2.35),
+    mats.vaultKeystoneMat
+  );
+  crossingBoss.rotation.x = Math.PI / 2;
+  crossingBoss.position.set(0, 32.64, 0);
+  tr.add(crossingBoss);
 
   [-1, 1].forEach((side) => {
     const fx = side * 24.0;
@@ -2784,12 +2941,30 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
       trSoub.rotation.y = (side > 0 ? Math.PI / 2 : -Math.PI / 2) - zs * side * 0.38;
       tr.add(trSoub);
 
-      // Rayonnant Blind Arcade Wall Panels flanking the Transept Portals
+      // Rayonnant Blind Arcade Wall Panels flanking the Transept Portals (exterior)
       const trBlindArcade = createRepeatedReliefPanel(2.35, 6.8, mats.blindArcadeMat, 1, 1);
       trBlindArcade.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
       trBlindArcade.position.set(fx + side * 0.83, 6.2, zs * 5.05);
       tr.add(trBlindArcade);
+
+      // Interior Gothic Blind Dado Arcading (Arcatures Aveugles) flanking the inside of each Transept Portal
+      const trIntDado = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.15, 5.6),
+        mats.interiorBlindArcadeMat
+      );
+      trIntDado.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+      trIntDado.position.set(fx - side * 0.84, 3.05, zs * 5.02);
+      tr.add(trIntDado);
     });
+
+    // Interior Carved Vine-Leaf Stringcourse Frieze below the Transept Claire-voie Gallery
+    const trIntFrieze = new THREE.Mesh(
+      new THREE.PlaneGeometry(14.2, 0.56),
+      mats.interiorFriezeMat
+    );
+    trIntFrieze.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    trIntFrieze.position.set(fx - side * 0.84, 11.95, 0);
+    tr.add(trIntFrieze);
 
     if (side > 0) {
       // South Transept Portal (Portail Saint-Étienne) open inward for seamless exit onto the Seine quay
@@ -2933,10 +3108,66 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
       tr.add(trGarg);
     });
 
-    // Lateral Transept walls (wz = ±7.0): lower masonry + two pointed-arch Clerestory stained-glass bays
+    // Lateral Transept walls (wz = ±7.0): 2024 restored interior Lutetian limestone masonry articulated with
+    // Gothic blind dado arcading (lower level), sunlit photographic tribune bays (middle level), engaged clustered shafts,
+    // carved vine-leaf stringcourses, and two pointed-arch Clerestory stained-glass bays above
+    const trWallPierGeo = new THREE.CylinderGeometry(0.32, 0.35, 18.8, 12);
+    const trPierUV = trWallPierGeo.attributes.uv;
+    if (trPierUV) {
+      for (let i = 0; i < trPierUV.count; i++) {
+        trPierUV.setXY(i, trPierUV.getX(i), trPierUV.getY(i) * 3.2);
+      }
+      trPierUV.needsUpdate = true;
+    }
+
     [-7.0, 7.0].forEach((wz) => {
-      addBox(tr, 17.5, 19.0, 1.1, side * 15.25, 9.5, wz, mats.stoneMat);
+      addBox(tr, 17.5, 19.0, 1.1, side * 15.25, 9.5, wz, mats.interiorStoneMat);
+      const faceZ = wz - Math.sign(wz) * 0.58;
+      const faceRotY = wz > 0 ? Math.PI : 0;
+
+      // Engaged Clustered Gothic Pier Colonnettes dividing the lateral transept wall bays
+      [7.15, 15.25, 23.35].forEach((px) => {
+        const wallCol = new THREE.Mesh(trWallPierGeo, mats.clusteredPierMat);
+        wallCol.position.set(side * px, 9.4, wz - Math.sign(wz) * 0.42);
+        tr.add(wallCol);
+
+        [10.45, 18.75].forEach((cy) => {
+          const wCap = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.5, 0.34, 0.72, 12),
+            mats.interiorCapitalMat
+          );
+          wCap.position.set(side * px, cy, wz - Math.sign(wz) * 0.42);
+          tr.add(wCap);
+        });
+      });
+
+      // Continuous Interior Carved Vine-Leaf Stringcourse Friezes across the 17.5m lateral transept wall
+      [10.62, 18.95].forEach((fy) => {
+        const latFrieze = createRepeatedReliefPanel(16.8, 0.54, mats.interiorFriezeMat, 3, 1);
+        latFrieze.position.set(side * 15.25, fy, faceZ - Math.sign(wz) * 0.02);
+        latFrieze.rotation.y = faceRotY;
+        tr.add(latFrieze);
+      });
+
       [10.9, 19.6].forEach((bx) => {
+        // Lower Level: Interior Gothic Blind Dado Arcading (Arcatures Aveugles)
+        const latDado = new THREE.Mesh(
+          new THREE.PlaneGeometry(7.25, 8.2),
+          mats.interiorBlindArcadeMat
+        );
+        latDado.position.set(side * bx, 4.45, faceZ);
+        latDado.rotation.y = faceRotY;
+        tr.add(latDado);
+
+        // Middle Level: Sunlit Gothic Tribune Gallery Bay (Triple Colonnettes & Quatrefoil Oculus)
+        const latTribune = new THREE.Mesh(
+          new THREE.PlaneGeometry(6.85, 7.4),
+          mats.interiorTribuneBayMat
+        );
+        latTribune.position.set(side * bx, 14.78, faceZ);
+        latTribune.rotation.y = faceRotY;
+        tr.add(latTribune);
+
         const trClWall = createWallWithPointedArch(
           8.75,
           14.0,
@@ -2944,7 +3175,7 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
           3.8,
           11.4,
           7.6,
-          mats.stoneMat
+          mats.interiorStoneMat
         );
         trClWall.position.set(side * bx, 19.0, wz);
         tr.add(trClWall);
@@ -3211,21 +3442,40 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
   apse.position.set(0, 0, -40);
   cathedral.add(apse);
 
+  const apseUpperShaftGeo = new THREE.CylinderGeometry(0.28, 0.3, 22.5, 12);
+  const apseShaftUV = apseUpperShaftGeo.attributes.uv;
+  if (apseShaftUV) {
+    for (let i = 0; i < apseShaftUV.count; i++) {
+      apseShaftUV.setXY(i, apseShaftUV.getX(i), apseShaftUV.getY(i) * 3.8);
+    }
+    apseShaftUV.needsUpdate = true;
+  }
+
   [-60, -30, 0, 30, 60].forEach((deg) => {
     const a = (deg * Math.PI) / 180;
     const sx = Math.sin(a);
     const cz = -Math.cos(a);
 
-    const innerCol = createColumn(0.55, 10.5, mats.interiorStoneMat, mats.stoneDetailMat);
+    const innerCol = createColumn(
+      0.55,
+      10.5,
+      mats.interiorStoneMat,
+      mats.stoneDetailMat,
+      mats.interiorCapitalMat
+    );
     innerCol.position.set(sx * 6.5, 0, cz * 6.5);
     apse.add(innerCol);
 
-    const upperShaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.28, 0.3, 22.5, 8),
-      mats.interiorStoneMat
-    );
+    const upperShaft = new THREE.Mesh(apseUpperShaftGeo, mats.clusteredPierMat);
     upperShaft.position.set(sx * 6.5, 21.75, cz * 6.5);
     apse.add(upperShaft);
+
+    const apseUpperCap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.48, 0.3, 0.68, 12),
+      mats.interiorCapitalMat
+    );
+    apseUpperCap.position.set(sx * 6.5, 25.4, cz * 6.5);
+    apse.add(apseUpperCap);
 
     // Radiating Gothic apse vault rib converging to the central apse keystone at 32.85m
     const apseRib = new THREE.QuadraticBezierCurve3(
@@ -3247,16 +3497,30 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
   apseKeystone.position.set(0, 32.85, 0);
   apse.add(apseKeystone);
 
+  const apseBoss = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 1.95), mats.vaultKeystoneMat);
+  apseBoss.rotation.x = Math.PI / 2;
+  apseBoss.position.set(0, 32.64, 0);
+  apse.add(apseBoss);
+
+  const apseTribBayGeo = new THREE.PlaneGeometry(2.95, 7.25);
+  const apseFriezeGeo = new THREE.PlaneGeometry(3.75, 0.52);
+
   [-75, -45, -15, 15, 45, 75].forEach((deg) => {
     const a = (deg * Math.PI) / 180;
     const sx = Math.sin(a);
     const cz = -Math.cos(a);
 
-    const ambCol = createColumn(0.45, 10.2, mats.interiorStoneMat, mats.stoneDetailMat);
+    const ambCol = createColumn(
+      0.45,
+      10.2,
+      mats.interiorStoneMat,
+      mats.stoneDetailMat,
+      mats.interiorCapitalMat
+    );
     ambCol.position.set(sx * 12.4, 0, cz * 12.4);
     apse.add(ambCol);
 
-    const clSeg = createWallWithPointedArch(3.8, 14.0, 0.95, 2.3, 11.2, 7.2, mats.stoneMat);
+    const clSeg = createWallWithPointedArch(3.8, 14.0, 0.95, 2.3, 11.2, 7.2, mats.interiorStoneMat);
     clSeg.position.set(sx * 6.6, 19.0, cz * 6.6);
     clSeg.rotation.y = -a;
     apse.add(clSeg);
@@ -3277,6 +3541,19 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     tribSeg.position.set(sx * 6.6, 10.5, cz * 6.6);
     tribSeg.rotation.y = -a;
     apse.add(tribSeg);
+
+    // Sunlit Photographic Gothic Tribune Gallery behind every Apse arch (zero black openings!)
+    const apseTribBacking = new THREE.Mesh(apseTribBayGeo, mats.interiorTribuneBayMat);
+    apseTribBacking.position.set(sx * 7.06, 14.15, cz * 7.06);
+    apseTribBacking.rotation.y = -a;
+    apse.add(apseTribBacking);
+
+    [10.58, 19.02].forEach((fy) => {
+      const aFrieze = new THREE.Mesh(apseFriezeGeo, mats.interiorFriezeMat);
+      aFrieze.position.set(sx * 6.14, fy, cz * 6.14);
+      aFrieze.rotation.y = -a;
+      apse.add(aFrieze);
+    });
 
     const chapSeg = createWallWithPointedArch(11.4, 11.4, 0.95, 4.6, 8.8, 5.2, mats.stoneMat);
     chapSeg.position.set(sx * 21.6, 0, cz * 21.6);
@@ -3380,14 +3657,21 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
   viergePillarGroup.position.set(5.25, 0.08, -9.5);
   furn.add(viergePillarGroup);
 
-  const viergePedestal = createColumn(0.36, 1.85, mats.interiorStoneMat, mats.stoneDetailMat);
+  const viergePedestal = createColumn(
+    0.36,
+    1.85,
+    mats.interiorStoneMat,
+    mats.stoneDetailMat,
+    mats.interiorCapitalMat
+  );
   viergePillarGroup.add(viergePedestal);
 
+  // Standing cleanly free in front of the clustered southeast crossing pier (no oversized white cone canopy)
   const viergeDeParis = createGothicStatue(
     2.28,
-    mats.altarMarbleMat,
+    mats.interiorStoneMat,
     mats.goldMat,
-    true,
+    false,
     0,
     'vierge-de-paris',
     undefined,
@@ -3438,193 +3722,384 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
   furn.add(stDenisInt);
 
   // Stepped marble sanctuary dais extending continuously from the High Altar through the Apse Pietà
-  addBox(furn, 11.4, 0.34, 30.8, 0, 0.25, -29.2, mats.stoneDetailMat);
+  addBox(furn, 11.6, 0.34, 31.2, 0, 0.25, -29.2, mats.stoneDetailMat);
   addBox(furn, 10.6, 0.34, 29.5, 0, 0.59, -29.6, mats.altarMarbleMat);
+  // Brushed gilded-bronze stair nosing along the western sanctuary steps
+  addBox(furn, 11.62, 0.035, 0.07, 0, 0.425, -13.6, mats.goldMat, false);
+  addBox(furn, 10.62, 0.035, 0.07, 0, 0.765, -14.85, mats.goldMat, false);
+  // Inlaid Languedoc red-breccia marble liturgical border strip framing the sanctuary pavement
+  addBox(furn, 8.8, 0.016, 0.24, 0, 0.768, -15.35, mats.languedocMarbleMat, false);
+  addBox(furn, 8.8, 0.016, 0.24, 0, 0.768, -38.8, mats.languedocMarbleMat, false);
+  [-4.3, 4.3].forEach((bx) => {
+    addBox(furn, 0.24, 0.016, 23.6, bx, 0.768, -27.1, mats.languedocMarbleMat, false);
+  });
 
-  // 2024 Monumental High Altar by Guillaume Bardet (cast patinated dark bronze bowl/chalice silhouette)
+  // 2024 Monumental High Altar by Guillaume Bardet (cast patinated dark bronze chalice-bowl + embroidered linen cloth)
   const altarGroup = new THREE.Group();
   altarGroup.position.set(0, 0.76, -16.5);
   furn.add(altarGroup);
 
-  // Broad stepped limestone altar predella platform
-  const predella = new THREE.Mesh(new THREE.CylinderGeometry(2.85, 3.05, 0.22, 24), mats.stoneDetailMat);
-  predella.scale.set(1.22, 1, 0.86);
-  predella.position.y = 0.11;
-  predella.receiveShadow = true;
-  altarGroup.add(predella);
+  // Two-tiered elliptical pale Lutetian limestone altar predella platform with gilded step rim
+  const predellaLow = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.18, 3.32, 0.14, 32),
+    mats.stoneDetailMat
+  );
+  predellaLow.scale.set(1.22, 1, 0.88);
+  predellaLow.position.y = 0.07;
+  predellaLow.receiveShadow = true;
+  altarGroup.add(predellaLow);
 
-  // Sculpted flaring dark bronze liturgical altar body (LatheGeometry scaled elliptically)
+  const predellaTop = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.68, 2.8, 0.12, 32),
+    mats.altarMarbleMat
+  );
+  predellaTop.scale.set(1.2, 1, 0.84);
+  predellaTop.position.y = 0.2;
+  predellaTop.receiveShadow = true;
+  altarGroup.add(predellaTop);
+
+  // Sculpted flaring hammered dark-bronze liturgical altar body (LatheGeometry with photographic Bardet bronze patina)
   const altarProfile = [
-    new THREE.Vector2(0.01, 0.22),
-    new THREE.Vector2(1.08, 0.22),
-    new THREE.Vector2(1.02, 0.42),
-    new THREE.Vector2(1.22, 0.78),
-    new THREE.Vector2(1.52, 1.18),
-    new THREE.Vector2(1.64, 1.32),
-    new THREE.Vector2(1.58, 1.36),
-    new THREE.Vector2(0.01, 1.36),
+    new THREE.Vector2(0.01, 0.26),
+    new THREE.Vector2(1.06, 0.26),
+    new THREE.Vector2(1.09, 0.32),
+    new THREE.Vector2(1.03, 0.42),
+    new THREE.Vector2(1.1, 0.64),
+    new THREE.Vector2(1.26, 0.92),
+    new THREE.Vector2(1.48, 1.18),
+    new THREE.Vector2(1.66, 1.34),
+    new THREE.Vector2(1.7, 1.4),
+    new THREE.Vector2(1.62, 1.44),
+    new THREE.Vector2(0.01, 1.44),
   ];
-  const altarBowl = new THREE.Mesh(new THREE.LatheGeometry(altarProfile, 28), mats.bronzeMat);
+  const altarBowl = new THREE.Mesh(new THREE.LatheGeometry(altarProfile, 36), mats.bardetBronzeMat);
   altarBowl.scale.set(1.18, 1, 0.74);
   altarBowl.castShadow = true;
   altarBowl.receiveShadow = true;
   altarGroup.add(altarBowl);
 
-  // Subtle inlaid gilded cross relief on the front face of the bronze altar
-  addBox(altarGroup, 0.08, 0.62, 0.05, 0, 0.88, 1.05, mats.goldMat, false);
-  addBox(altarGroup, 0.38, 0.08, 0.05, 0, 1.02, 1.05, mats.goldMat, false);
+  // Subtle gilded bronze collar bead at base and upper rim of the chalice-bowl
+  const altarBaseBead = new THREE.Mesh(
+    new THREE.TorusGeometry(1.07, 0.022, 8, 36),
+    mats.goldMat
+  );
+  altarBaseBead.rotation.x = Math.PI / 2;
+  altarBaseBead.scale.set(1.18, 0.74, 1);
+  altarBaseBead.position.y = 0.29;
+  altarGroup.add(altarBaseBead);
 
-  // 6 Tall slender gilded bronze altar candlesticks with glowing liturgical tapers + central Altar Cross
-  [-1.42, -1.04, -0.66, 0.66, 1.04, 1.42].forEach((cx) => {
-    const cBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 0.12, 8), mats.goldMat);
-    cBase.position.set(cx, 1.42, -0.58);
-    altarGroup.add(cBase);
-    const cStem = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.036, 0.56, 6), mats.goldMat);
-    cStem.position.set(cx, 1.72, -0.58);
-    altarGroup.add(cStem);
-    const cCandle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.032, 0.032, 0.38, 6),
-      mats.candleGlowMat
-    );
-    cCandle.position.set(cx, 2.18, -0.58);
-    altarGroup.add(cCandle);
+  // Sculpted 3D white embroidered liturgical altar cloth (nappe d'autel) draped over the bronze mensa
+  const clothTop = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.71, 1.72, 0.045, 36),
+    mats.bardetClothMat
+  );
+  clothTop.scale.set(1.19, 1, 0.75);
+  clothTop.position.y = 1.455;
+  clothTop.receiveShadow = true;
+  altarGroup.add(clothTop);
+
+  // Overhanging embroidered elliptical altar cloth valance hugging the flared bronze mensa seamlessly
+  mats.bardetClothMat.side = THREE.DoubleSide;
+  const clothValance = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.72, 1.75, 0.21, 36, 1, true),
+    mats.bardetClothMat
+  );
+  clothValance.scale.set(1.19, 1, 0.75);
+  clothValance.position.y = 1.365;
+  altarGroup.add(clothValance);
+
+  // Recessed brushed-gold Latin cross relief inlaid cleanly into front & rear faces of the bronze bowl
+  [1, -1].forEach((dir) => {
+    const crossGroup = new THREE.Group();
+    crossGroup.position.set(0, 0.88, dir * 0.945);
+    crossGroup.rotation.x = dir * -0.45;
+    addBox(crossGroup, 0.1, 0.66, 0.04, 0, 0, 0, mats.bronzeMat, false);
+    addBox(crossGroup, 0.44, 0.1, 0.04, 0, 0.12, 0, mats.bronzeMat, false);
+    addBox(crossGroup, 0.065, 0.62, 0.05, 0, 0, dir * 0.012, mats.goldMat, false);
+    addBox(crossGroup, 0.4, 0.065, 0.05, 0, 0.12, dir * 0.012, mats.goldMat, false);
+    altarGroup.add(crossGroup);
   });
 
-  // Sculpted Altar Crucifix
-  const altarCrossBase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.16, 8), mats.bronzeMat);
-  altarCrossBase.position.set(0, 1.44, -0.6);
-  altarGroup.add(altarCrossBase);
-  addBox(altarGroup, 0.06, 0.96, 0.05, 0, 1.98, -0.6, mats.goldMat, false);
-  addBox(altarGroup, 0.44, 0.06, 0.05, 0, 2.22, -0.6, mats.goldMat, false);
+  // 6 Tall Sculpted Fluted Gilded-Bronze Bardet Altar Candlesticks (LatheGeometry + drip pans + ivory wax tapers)
+  const candlestickProfile = [
+    new THREE.Vector2(0.01, 0.0),
+    new THREE.Vector2(0.115, 0.0),
+    new THREE.Vector2(0.11, 0.03),
+    new THREE.Vector2(0.068, 0.08),
+    new THREE.Vector2(0.036, 0.13),
+    new THREE.Vector2(0.03, 0.66),
+    new THREE.Vector2(0.055, 0.7),
+    new THREE.Vector2(0.105, 0.73),
+    new THREE.Vector2(0.095, 0.75),
+    new THREE.Vector2(0.034, 0.75),
+    new THREE.Vector2(0.034, 0.79),
+    new THREE.Vector2(0.01, 0.79),
+  ];
+  const candlestickGeo = new THREE.LatheGeometry(candlestickProfile, 16);
+  const taperWaxGeo = new THREE.CylinderGeometry(0.028, 0.03, 0.42, 10);
+  const flameGeo = new THREE.ConeGeometry(0.018, 0.065, 8);
 
-  // Guillaume Bardet T-Shaped Sculpted Bronze Ambo (Lectern) on the right side of the sanctuary
+  [-1.52, -1.1, -0.68, 0.68, 1.1, 1.52].forEach((cx) => {
+    const stick = new THREE.Mesh(candlestickGeo, mats.goldMat);
+    stick.position.set(cx, 1.47, -0.58);
+    stick.castShadow = true;
+    altarGroup.add(stick);
+
+    const taper = new THREE.Mesh(taperWaxGeo, mats.altarMarbleMat);
+    taper.position.set(cx, 1.47 + 0.78 + 0.21, -0.58);
+    altarGroup.add(taper);
+
+    const flame = new THREE.Mesh(flameGeo, mats.candleGlowMat);
+    flame.position.set(cx, 1.47 + 0.78 + 0.44, -0.58);
+    altarGroup.add(flame);
+  });
+
+  // High-Fidelity Sculpted Cast-Bronze & Gold Bardet Altar Crucifix (hybrid 3D core + photographic relief)
+  const crucifixGroup = new THREE.Group();
+  crucifixGroup.position.set(0, 1.47, -0.62);
+  altarGroup.add(crucifixGroup);
+  const crucifixFoot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.065, 0.13, 0.14, 16),
+    mats.bardetBronzeMat
+  );
+  crucifixFoot.position.y = 0.07;
+  crucifixGroup.add(crucifixFoot);
+  // Subtle 3D bronze cross core for authentic side silhouette
+  addBox(crucifixGroup, 0.045, 0.96, 0.032, 0, 0.62, 0, mats.goldMat, false);
+  addBox(crucifixGroup, 0.48, 0.045, 0.032, 0, 0.88, 0, mats.goldMat, false);
+  const crucifixReliefGeo = new THREE.PlaneGeometry(0.68, 1.18, 20, 32);
+  const crucifixFront = new THREE.Mesh(crucifixReliefGeo, mats.bardetCrucifixMat);
+  crucifixFront.position.set(0, 0.59, 0.024);
+  crucifixGroup.add(crucifixFront);
+  const crucifixBack = new THREE.Mesh(crucifixReliefGeo, mats.bardetCrucifixMat);
+  crucifixBack.position.set(0, 0.59, -0.024);
+  crucifixBack.rotation.y = Math.PI;
+  crucifixGroup.add(crucifixBack);
+
+  // Guillaume Bardet Sculpted Cast-Bronze Ambo (Lectern) with 3D Open Illuminated Gospel Lectionary
   const ambo = new THREE.Group();
-  ambo.position.set(3.4, 0.76, -15.2);
+  ambo.position.set(3.45, 0.76, -15.2);
+  ambo.rotation.y = -0.22;
   furn.add(ambo);
-  const amboBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.18, 12), mats.bronzeMat);
-  amboBase.position.y = 0.09;
-  ambo.add(amboBase);
-  const amboShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.32, 12), mats.bronzeMat);
-  amboShaft.position.y = 0.82;
-  amboShaft.castShadow = true;
-  ambo.add(amboShaft);
-  const amboDesk = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.12, 0.56), mats.bronzeMat);
-  amboDesk.position.set(0, 1.48, 0.05);
-  amboDesk.rotation.x = 0.28;
+
+  const amboProfile = [
+    new THREE.Vector2(0.01, 0.0),
+    new THREE.Vector2(0.42, 0.0),
+    new THREE.Vector2(0.39, 0.06),
+    new THREE.Vector2(0.24, 0.18),
+    new THREE.Vector2(0.16, 0.55),
+    new THREE.Vector2(0.15, 0.95),
+    new THREE.Vector2(0.22, 1.24),
+    new THREE.Vector2(0.36, 1.38),
+    new THREE.Vector2(0.01, 1.38),
+  ];
+  const amboColumn = new THREE.Mesh(new THREE.LatheGeometry(amboProfile, 24), mats.bardetBronzeMat);
+  amboColumn.scale.set(1.1, 1, 0.82);
+  amboColumn.castShadow = true;
+  amboColumn.receiveShadow = true;
+  ambo.add(amboColumn);
+
+  const amboDesk = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.08, 0.58), mats.bardetBronzeMat);
+  amboDesk.position.set(0, 1.44, 0.04);
+  amboDesk.rotation.x = 0.26;
+  amboDesk.castShadow = true;
   ambo.add(amboDesk);
 
-  // Bronze Cathedra (Archbishop's Throne) on the left side of the sanctuary
+  // 3D Open Illuminated Gospel Lectionary with gold-edged pages & silk liturgical ribbons
+  const lectionary = new THREE.Group();
+  lectionary.position.set(0, 1.5, 0.05);
+  lectionary.rotation.x = 0.26;
+  ambo.add(lectionary);
+  addBox(lectionary, 0.72, 0.03, 0.44, 0, 0, 0, mats.goldMat, false);
+  const leftPage = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.045, 0.4), mats.altarMarbleMat);
+  leftPage.position.set(-0.17, 0.032, 0);
+  leftPage.rotation.z = -0.08;
+  lectionary.add(leftPage);
+  const rightPage = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.045, 0.4), mats.altarMarbleMat);
+  rightPage.position.set(0.17, 0.032, 0);
+  rightPage.rotation.z = 0.08;
+  lectionary.add(rightPage);
+  addBox(lectionary, 0.025, 0.24, 0.008, 0.02, -0.08, 0.22, mats.goldMat, false);
+  addBox(lectionary, 0.022, 0.22, 0.008, -0.02, -0.07, 0.225, mats.redMarbleMat, false);
+
+  // Guillaume Bardet Sculpted Bronze Cathedra (Archbishop's Throne) with Gilded Archiepiscopal Crest
   const cathedra = new THREE.Group();
   cathedra.position.set(-3.55, 0.76, -15.4);
-  cathedra.rotation.y = 0.35;
+  cathedra.rotation.y = 0.38;
   furn.add(cathedra);
-  addBox(cathedra, 0.96, 0.16, 0.82, 0, 0.08, 0, mats.bronzeMat);
-  addBox(cathedra, 0.86, 0.56, 0.72, 0, 0.42, 0, mats.bronzeMat);
-  addBox(cathedra, 0.86, 1.45, 0.12, 0, 1.25, -0.3, mats.bronzeMat);
-  addBox(cathedra, 0.88, 0.1, 0.16, 0, 2.02, -0.3, mats.goldMat);
+  addBox(cathedra, 1.12, 0.14, 0.94, 0, 0.07, 0, mats.stoneDetailMat);
+  // Sculpted bronze legs, seat, flaring armrests, and tapered throne backrest
+  [-0.4, 0.4].forEach((lx) => {
+    addBox(cathedra, 0.1, 0.92, 0.74, lx, 0.6, 0, mats.bardetBronzeMat);
+    addBox(cathedra, 0.14, 0.08, 0.78, lx * 1.04, 1.06, 0.02, mats.bardetBronzeMat);
+  });
+  addBox(cathedra, 0.82, 0.12, 0.72, 0, 0.62, 0.02, mats.bardetBronzeMat);
+  addBox(cathedra, 0.74, 0.06, 0.64, 0, 0.69, 0.03, mats.redMarbleMat, false);
+  addBox(cathedra, 0.82, 1.48, 0.11, 0, 1.36, -0.32, mats.bardetBronzeMat);
+  addBox(cathedra, 0.84, 0.07, 0.14, 0, 2.12, -0.32, mats.goldMat, false);
+  // Gilded Diocesan Coat-of-Arms Crest embedded in the upper Cathedra backrest
+  const crestMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.34), mats.bardetCrestMat);
+  crestMesh.position.set(0, 1.78, -0.255);
+  cathedra.add(crestMesh);
 
-  // Grounded Marc Couturier Golden Glory Cross (1993) & Nicolas Coustou Sculpted Marble Pietà (1723)
+  // =================================================================================================
+  // SANCTUARY BAROQUE MASTER ALTAR OF THE VŒU DE LOUIS XIII (1715–1723)
+  // & MARC COUTURIER'S GOLDEN GLORY CROSS (LA CROIX GLORIEUSE, 1993)
+  // =================================================================================================
   const gloryCross = new THREE.Group();
   gloryCross.position.set(0, 0.76, -42.2);
   furn.add(gloryCross);
 
-  // Grounded marble & bronze plinth supporting the Golden Glory Cross continuously from dais
-  addBox(gloryCross, 1.7, 1.65, 1.3, 0, 0.82, 0, mats.altarMarbleMat);
-  addBox(gloryCross, 1.15, 0.56, 0.94, 0, 1.88, 0, mats.bronzeMat);
-  // Radiant 8.6m Golden Glory Cross (Croix Glorieuse by Marc Couturier) with Sunburst Rays & Golden Corpus
-  addBox(gloryCross, 0.38, 8.6, 0.24, 0, 6.25, 0, mats.goldMat);
-  addBox(gloryCross, 4.4, 0.38, 0.24, 0, 7.65, 0, mats.goldMat);
+  // Broad white Carrara marble sanctuary altar step & wide gilded baroque retable bench behind the Pietà
+  addBox(gloryCross, 9.8, 0.22, 3.4, 0, 0.11, 0.65, mats.altarMarbleMat);
+  addBox(gloryCross, 9.4, 1.38, 0.88, 0, 0.91, -0.25, mats.altarMarbleMat);
+  addBox(gloryCross, 9.6, 0.14, 1.02, 0, 1.66, -0.25, mats.altarMarbleMat);
+  // Languedoc red-marble & gilded-bronze inlaid front panels along the wide sanctuary retable bench
+  [-3.35, 3.35].forEach((rx) => {
+    addBox(gloryCross, 2.35, 0.94, 0.05, rx, 0.92, 0.21, mats.languedocMarbleMat, false);
+    addBox(gloryCross, 2.46, 0.06, 0.07, rx, 1.4, 0.22, mats.goldMat, false);
+    addBox(gloryCross, 2.46, 0.06, 0.07, rx, 0.44, 0.22, mats.goldMat, false);
+  });
 
-  // Radiant golden sunburst aureole (gloire dorée à rayons) at the cross center
-  for (let r = 0; r < 16; r++) {
-    const ra = (r / 16) * Math.PI * 2;
-    const rayLen = r % 2 === 0 ? 2.5 : 1.75;
-    const ray = new THREE.Mesh(
-      new THREE.ConeGeometry(0.065, rayLen, 4),
-      mats.goldMat
-    );
-    ray.position.set(
-      Math.cos(ra) * (rayLen * 0.5 + 0.25),
-      7.65 + Math.sin(ra) * (rayLen * 0.5 + 0.25),
-      -0.06
-    );
-    ray.rotation.z = ra - Math.PI / 2;
-    gloryCross.add(ray);
-  }
+  // 1723 Baroque Veined-Marble Master Altar Pedestal supporting Nicolas Coustou's Pietà
+  // Stepped dark Languedoc marble sub-plinth + Carrara marble body + photographic Baroque front relief
+  addBox(gloryCross, 4.92, 0.24, 2.36, 0, 0.34, 1.05, mats.languedocMarbleMat);
+  addBox(gloryCross, 4.58, 1.46, 2.02, 0, 1.19, 1.05, mats.altarMarbleMat);
+  // Photographic Languedoc crimson-breccia marble panels recessed on both side faces
+  [-2.3, 2.3].forEach((sx) => {
+    addBox(gloryCross, 0.05, 1.02, 1.42, sx, 1.18, 1.05, mats.languedocMarbleMat, false);
+    addBox(gloryCross, 0.07, 0.06, 1.52, sx, 1.72, 1.05, mats.goldMat, false);
+    addBox(gloryCross, 0.07, 0.06, 1.52, sx, 0.64, 1.05, mats.goldMat, false);
+  });
+  // Ultra-High-Fidelity Photographic Baroque Marble Front Elevation (Fluted Pilasters + Languedoc Antependium)
+  const baroqueFrontGeo = new THREE.PlaneGeometry(4.62, 1.52, 36, 20);
+  const baroqueFrontMesh = new THREE.Mesh(baroqueFrontGeo, mats.baroqueAltarFrontMat);
+  baroqueFrontMesh.position.set(0, 1.18, 2.075);
+  baroqueFrontMesh.castShadow = true;
+  baroqueFrontMesh.receiveShadow = true;
+  gloryCross.add(baroqueFrontMesh);
 
-  // Sculpted Golden Corpus on the Croix Glorieuse
-  const crossCorpus = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.14, 0.12, 1.85, 8),
-    mats.goldMat
-  );
-  crossCorpus.position.set(0, 7.35, 0.18);
-  gloryCross.add(crossCorpus);
-  const crossArms = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.06, 0.06, 1.75, 6),
-    mats.goldMat
-  );
-  crossArms.rotation.z = Math.PI / 2;
-  crossArms.position.set(0, 7.72, 0.18);
-  gloryCross.add(crossArms);
+  // Molded Carrara marble altar table cornice
+  addBox(gloryCross, 4.86, 0.16, 2.28, 0, 1.98, 1.05, mats.altarMarbleMat);
 
-  // Baroque Veined-Marble High Altar Pedestal with Languedoc Red-Marble Inlays & Gilded Bronze Cartouche
-  addBox(gloryCross, 4.5, 1.45, 2.05, 0, 0.72, 1.05, mats.altarMarbleMat);
-  addBox(gloryCross, 3.9, 1.02, 2.09, 0, 0.72, 1.05, mats.redMarbleMat);
-  addBox(gloryCross, 4.7, 0.16, 2.25, 0, 1.5, 1.05, mats.altarMarbleMat);
-  addBox(gloryCross, 1.85, 0.78, 0.1, 0, 0.74, 2.08, mats.goldMat, false);
+  // Upper Stepped Baroque Rocaille Cartouche & Acanthus Volute Gradine directly beneath the Pietà
+  addBox(gloryCross, 3.62, 0.72, 1.56, 0, 2.42, 1.02, mats.altarMarbleMat);
+  addBox(gloryCross, 3.84, 0.12, 1.72, 0, 2.82, 1.02, mats.altarMarbleMat);
+  const cartoucheGeo = new THREE.PlaneGeometry(4.28, 1.08, 40, 20);
+  const cartoucheFront = new THREE.Mesh(cartoucheGeo, mats.baroqueAltarCartoucheMat);
+  cartoucheFront.position.set(0, 2.42, 1.84);
+  cartoucheFront.castShadow = true;
+  cartoucheFront.receiveShadow = true;
+  gloryCross.add(cartoucheFront);
 
   // Sculpted Nicolas Coustou Marble Pietà (1723 — Virgin cradling the reclining body of Christ)
+  // Seated cleanly atop the 2.88m Baroque marble & gilded-bronze Master Altar pedestal
   const pietaGroup = new THREE.Group();
-  pietaGroup.position.set(0, 1.58, 1.05);
+  pietaGroup.position.set(0, 2.88, 1.02);
   gloryCross.add(pietaGroup);
 
-  // 3D Carrara marble backing mass for 360-degree depth & shadow casting
-  const maryRobe = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.42, 0.82, 1.45, 10),
+  // Subtle recessed 3D Carrara marble backing mass tucked strictly inside Mary's silhouette
+  const maryBackMass = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.56, 1.52, 12),
     mats.altarMarbleMat
   );
-  maryRobe.position.set(0, 0.72, -0.14);
-  maryRobe.castShadow = true;
-  pietaGroup.add(maryRobe);
-  const maryTorso = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.24, 0.38, 0.95, 9),
-    mats.altarMarbleMat
-  );
-  maryTorso.position.set(0, 1.68, -0.18);
-  pietaGroup.add(maryTorso);
+  maryBackMass.scale.set(1.08, 1, 0.52);
+  maryBackMass.position.set(0, 0.78, -0.22);
+  maryBackMass.castShadow = true;
+  pietaGroup.add(maryBackMass);
 
-  // High-relief 3D displaced Carrara marble Pietà sculpture (Coustou's Virgin & reclining Christ)
-  const pietaReliefGeo = createCurvedSculptureReliefGeo(2.35, 2.55, 0.26, 32, 56);
+  // High-Resolution 512x512 3D Displaced Carrara Marble Pietà Sculpture (BFS-keyed + RGB edge dilated)
+  const pietaReliefGeo = createCurvedSculptureReliefGeo(2.55, 2.7, 0.28, 44, 60);
   const pietaReliefMesh = new THREE.Mesh(pietaReliefGeo, mats.statueMats.pietaCoustou);
-  pietaReliefMesh.position.set(0, 1.24, 0.16);
+  pietaReliefMesh.position.set(0, 1.32, 0.14);
   pietaReliefMesh.castShadow = true;
   pietaReliefMesh.receiveShadow = true;
   pietaGroup.add(pietaReliefMesh);
 
-  // Pair of kneeling gilded angels flanking the Pietà
-  [-1.75, 1.75].forEach((ax) => {
-    const angel = createGothicStatue(
-      1.55,
-      mats.goldMat,
-      mats.goldMat,
-      false,
-      0,
-      'angel-passion',
-      undefined,
-      mats.statueMats.angeCeroferaire
-    );
-    angel.position.set(ax, 1.56, 1.1);
-    angel.rotation.y = ax > 0 ? -0.65 : 0.65;
-    gloryCross.add(angel);
+  // 6 Monumental 18th-Century Baroque Gilded-Bronze Sanctuary Floor Candelabras (Grands Chandeliers Baroques)
+  // Flanking the Pietà atop the sanctuary retable bench (crossed 3D photographic relief + warm candle flames)
+  const baroqueCandPlaneGeo = new THREE.PlaneGeometry(0.68, 2.42);
+  const baroqueCandCoreGeo = new THREE.CylinderGeometry(0.032, 0.055, 1.45, 8);
+  const baroqueFlameGeo = new THREE.ConeGeometry(0.026, 0.095, 8);
+  [-4.15, -3.35, -2.55, 2.55, 3.35, 4.15].forEach((cx) => {
+    const candGroup = new THREE.Group();
+    candGroup.position.set(cx, 1.73, 0.02);
+    gloryCross.add(candGroup);
+
+    const core = new THREE.Mesh(baroqueCandCoreGeo, mats.goldMat);
+    core.position.y = 0.72;
+    candGroup.add(core);
+
+    const p1 = new THREE.Mesh(baroqueCandPlaneGeo, mats.baroqueCandelabraMat);
+    p1.position.y = 1.21;
+    candGroup.add(p1);
+    const p2 = new THREE.Mesh(baroqueCandPlaneGeo, mats.baroqueCandelabraMat);
+    p2.position.y = 1.21;
+    p2.rotation.y = Math.PI / 2;
+    candGroup.add(p2);
+
+    const flame = new THREE.Mesh(baroqueFlameGeo, mats.candleGlowMat);
+    flame.position.y = 2.42;
+    candGroup.add(flame);
   });
 
-  // Kneeling royal marble statues of Louis XIV (left, by Coysevox) & Louis XIII (right, by Guillaume Coustou)
-  // offering the golden royal crown on a cushion (Vœu de Louis XIII, 1715)
-  [-3.35, 3.35].forEach((kx) => {
-    addBox(gloryCross, 1.24, 1.55, 1.24, kx, 0.77, 1.65, mats.altarMarbleMat);
-    addBox(gloryCross, 0.96, 1.12, 1.28, kx, 0.77, 1.65, mats.redMarbleMat);
+  // Grounded Marc Couturier Golden Glory Cross (La Croix Glorieuse, 1993)
+  // Rising majestically above the Pietà with foliate finials, INRI titulus, sculpted Golden Corpus & Sunburst Glory
+  // Grounded gilded-bronze plinth & vertical sanctuary support stem behind the retable + fine golden suspension wires
+  addBox(gloryCross, 1.4, 1.72, 0.96, 0, 0.86, -0.35, mats.altarMarbleMat);
+  const glorySupportRod = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.09, 3.8, 10),
+    mats.goldMat
+  );
+  glorySupportRod.position.set(0, 3.55, -0.35);
+  gloryCross.add(glorySupportRod);
+  // Twin fine golden suspension cables rising from the cross arms to the 32m apse vault crown
+  [-1.65, 1.65].forEach((wx) => {
+    const wire = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.012, 0.012, 22.0, 5),
+      mats.goldMat
+    );
+    wire.position.set(wx, 20.6, -0.35);
+    gloryCross.add(wire);
+  });
+
+  const gloryCrossAssembly = new THREE.Group();
+  gloryCrossAssembly.position.set(0, 8.75, -0.35);
+  gloryCross.add(gloryCrossAssembly);
+
+  // Solid 3D hammered-gold Latin Cross structural core (ensures solid golden thickness from side angles)
+  addBox(gloryCrossAssembly, 0.42, 6.25, 0.2, 0, 0.05, 0, mats.goldMat);
+  addBox(gloryCrossAssembly, 4.15, 0.42, 0.2, 0, 0.95, 0, mats.goldMat);
+  // High-Resolution 768x1024 3D Displaced Sculpted Gold Croix Glorieuse (Front & Back faces)
+  const gloryReliefGeo = new THREE.PlaneGeometry(5.15, 7.25, 48, 68);
+  const gloryFront = new THREE.Mesh(gloryReliefGeo, mats.gloryCrossReliefMat);
+  gloryFront.position.set(0, 0, 0.13);
+  gloryFront.castShadow = true;
+  gloryCrossAssembly.add(gloryFront);
+  const gloryBack = new THREE.Mesh(gloryReliefGeo, mats.gloryCrossReliefMat);
+  gloryBack.position.set(0, 0, -0.13);
+  gloryBack.rotation.y = Math.PI;
+  gloryCrossAssembly.add(gloryBack);
+
+  // Kneeling royal Carrara marble statues of Louis XIV (left, by Coysevox) & Louis XIII (right, by Guillaume Coustou)
+  // Mounted on tiered Baroque Carrara & Languedoc Red-Breccia Marble pedestals with gilded bronze trim
+  [-3.55, 3.55].forEach((kx) => {
+    const ped = new THREE.Group();
+    ped.position.set(kx, 0, 1.95);
+    ped.rotation.y = kx > 0 ? -0.58 : 0.58;
+    gloryCross.add(ped);
+
+    addBox(ped, 1.54, 0.24, 1.54, 0, 0.12, 0, mats.altarMarbleMat);
+    addBox(ped, 1.34, 1.24, 1.34, 0, 0.86, 0, mats.altarMarbleMat);
+    // Languedoc crimson-breccia marble recessed panels on all 4 faces with gilded trim
+    addBox(ped, 1.0, 0.92, 1.38, 0, 0.86, 0, mats.languedocMarbleMat, false);
+    addBox(ped, 1.38, 0.92, 1.0, 0, 0.86, 0, mats.languedocMarbleMat, false);
+    addBox(ped, 1.4, 0.06, 1.4, 0, 1.42, 0, mats.goldMat, false);
+    addBox(ped, 1.4, 0.06, 1.4, 0, 0.3, 0, mats.goldMat, false);
+    addBox(ped, 1.52, 0.16, 1.52, 0, 1.56, 0, mats.altarMarbleMat);
+
     const kingStatue = createGothicStatue(
-      2.15,
+      2.22,
       mats.altarMarbleMat,
       mats.goldMat,
       false,
@@ -3633,10 +4108,42 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
       undefined,
       kx < 0 ? mats.statueMats.louisXIV : mats.statueMats.louisXIII
     );
-    kingStatue.position.set(kx, 1.55, 1.65);
-    kingStatue.rotation.y = kx > 0 ? -0.58 : 0.58;
-    gloryCross.add(kingStatue);
+    kingStatue.position.set(0, 1.64, 0);
+    ped.add(kingStatue);
   });
+
+  // 18th-Century Black Wrought-Iron & Gilded-Bronze Sanctuary Choir Grilles (Grilles du Chœur)
+  // Curving gracefully between the semicircular Apse piers behind the Pietà & Baroque candelabras
+  const grilleAngles = [-68, -41, -14, 14, 41, 68];
+  const grilleRadius = 5.45;
+  for (let gi = 0; gi < grilleAngles.length - 1; gi++) {
+    const a1 = (grilleAngles[gi] * Math.PI) / 180;
+    const a2 = (grilleAngles[gi + 1] * Math.PI) / 180;
+    const x1 = Math.sin(a1) * grilleRadius;
+    const z1 = -40 - Math.cos(a1) * grilleRadius;
+    const x2 = Math.sin(a2) * grilleRadius;
+    const z2 = -40 - Math.cos(a2) * grilleRadius;
+    const segLen = Math.hypot(x2 - x1, z2 - z1);
+    const midX = (x1 + x2) * 0.5;
+    const midZ = (z1 + z2) * 0.5;
+    const segAngle = Math.atan2(x2 - x1, z2 - z1);
+
+    const grilleBay = new THREE.Group();
+    grilleBay.position.set(midX, 0.76, midZ);
+    grilleBay.rotation.y = segAngle - Math.PI / 2;
+    furn.add(grilleBay);
+
+    // Molded Lutetian limestone dwarf curb wall grounding the wrought-iron grille
+    addBox(grilleBay, segLen, 0.44, 0.24, 0, 0.22, 0, mats.stoneDetailMat);
+    addBox(grilleBay, segLen + 0.04, 0.06, 0.28, 0, 0.46, 0, mats.altarMarbleMat, false);
+    // Openwork photographic forged-iron & gilded fleur-de-lis sanctuary grille panel
+    const grilleMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(segLen, 3.35),
+      mats.sanctuaryGrilleMat
+    );
+    grilleMesh.position.set(0, 0.48 + 1.675, 0);
+    grilleBay.add(grilleMesh);
+  }
 
   // 6 Dark-Bronze Angels of the Passion (Anges de la Passion, 1715) mounted on the Sanctuary Apse columns
   [-60, -30, -10, 10, 30, 60].forEach((deg) => {
@@ -3669,13 +4176,48 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     });
   }
 
-  // Carved oak choir stalls (inside) AND the 14th-Century Polychrome Sculpted Clôture du Chœur (outside, facing ambulatory!)
-  // by Pierre de Chelles, Jean Ravy & Jean Le Bouteiller (1300–1351)
+  // 1710–1714 Carved Dark-Oak Baroque Choir Stalls (Stalles du Chœur & Boiseries by Dugoulon, Le Goupil & Taupin)
+  // AND 14th-Century Polychrome Sculpted Clôture du Chœur (outside, facing ambulatory!)
   [-1, 1].forEach((side) => {
-    addBox(furn, 1.15, 2.96, 22.0, side * 5.6, 1.56, -26.0, mats.darkWoodMat);
-    addBox(furn, 1.25, 0.16, 22.1, side * 5.6, 3.08, -26.0, mats.goldMat);
+    const inward = -side; // points toward center choir axis (x = 0)
+    // Solid oak choir wall structural core
+    addBox(furn, 0.82, 3.2, 22.0, side * 5.68, 1.68, -26.0, mats.darkWoodMat);
+    // Molded oak & gilded dentil top cornice running the full 22m length
+    addBox(furn, 1.12, 0.18, 22.2, side * 5.56, 3.34, -26.0, mats.darkWoodMat);
+    addBox(furn, 1.18, 0.09, 22.24, side * 5.54, 3.46, -26.0, mats.goldMat);
 
-    // Stone Dado Base & Polychrome High-Relief Biblical Scenes of the Clôture du Chœur
+    // High-Fidelity Photographic 1710 Carved Oak Boiseries facing inward toward the High Altar & Choir
+    const boiseriePanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(21.8, 2.95),
+      mats.choirStallsBoiserieMat
+    );
+    boiseriePanel.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    boiseriePanel.position.set(side * 5.25, 1.88, -26.0);
+    boiseriePanel.receiveShadow = true;
+    furn.add(boiseriePanel);
+
+    // 3D Carved Oak Choir Seating Tier, Kneeling Desks (Prie-Dieu) & Rhythmic Stall Armrest Dividers
+    addBox(furn, 0.56, 0.48, 21.8, side * 5.02, 0.88, -26.0, mats.darkWoodMat, false);
+    addBox(furn, 0.58, 0.08, 21.8, side * 4.98, 1.14, -26.0, mats.darkWoodMat, false);
+    // Front choir prie-dieu reading desk rail facing the altar
+    addBox(furn, 0.36, 0.86, 21.4, side * 4.38, 1.06, -26.0, mats.darkWoodMat, false);
+    addBox(furn, 0.44, 0.07, 21.44, side * 4.38, 1.5, -26.0, mats.goldMat, false);
+    // Individual carved wooden misericord stall armrests every 1.2m
+    for (let sz = -15.6; sz >= -36.4; sz -= 1.2) {
+      addBox(
+        furn,
+        0.54,
+        0.58,
+        0.09,
+        side * 5.02 + inward * 0.06,
+        1.22,
+        sz,
+        mats.darkWoodMat,
+        false
+      );
+    }
+
+    // Stone Dado Base & Polychrome High-Relief Biblical Scenes of the Clôture du Chœur (outer ambulatory face)
     addBox(furn, 0.26, 1.1, 22.0, side * 6.22, 0.63, -26.0, mats.stoneDetailMat);
     const numPanels = 5;
     const panelLen = 21.6 / numPanels;

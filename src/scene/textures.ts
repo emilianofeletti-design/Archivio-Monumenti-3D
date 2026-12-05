@@ -57,6 +57,23 @@ export interface MaterialLibrary {
   spireStage1Mat: THREE.MeshStandardMaterial;
   spireDrumStage2Mat: THREE.MeshStandardMaterial;
   spireShinglesMat: THREE.MeshStandardMaterial;
+  bardetBronzeMat: THREE.MeshStandardMaterial;
+  bardetClothMat: THREE.MeshStandardMaterial;
+  bardetCrucifixMat: THREE.MeshStandardMaterial;
+  bardetCrestMat: THREE.MeshStandardMaterial;
+  baroqueAltarFrontMat: THREE.MeshStandardMaterial;
+  baroqueAltarCartoucheMat: THREE.MeshStandardMaterial;
+  languedocMarbleMat: THREE.MeshStandardMaterial;
+  gloryCrossReliefMat: THREE.MeshStandardMaterial;
+  baroqueCandelabraMat: THREE.MeshStandardMaterial;
+  choirStallsBoiserieMat: THREE.MeshStandardMaterial;
+  sanctuaryGrilleMat: THREE.MeshStandardMaterial;
+  interiorCapitalMat: THREE.MeshStandardMaterial;
+  interiorFriezeMat: THREE.MeshStandardMaterial;
+  interiorTribuneBayMat: THREE.MeshStandardMaterial;
+  interiorBlindArcadeMat: THREE.MeshStandardMaterial;
+  clusteredPierMat: THREE.MeshStandardMaterial;
+  vaultKeystoneMat: THREE.MeshStandardMaterial;
   copperPatinaMat: THREE.MeshStandardMaterial;
   goldMat: THREE.MeshPhysicalMaterial;
   darkWoodMat: THREE.MeshStandardMaterial;
@@ -544,6 +561,12 @@ const SCENE_TEXTURE_ASSET_URLS: readonly string[] = [
   '/src/assets/images/atlas_roof_lead_tables_cresting_1796453478857.jpg',
   '/src/assets/images/atlas_roof_lucarnes_croix_chevet_1796453481666.jpg',
   '/src/assets/images/atlas_spire_lead_tracery_shingles_1796453482506.jpg',
+  '/src/assets/images/atlas_altar_bardet_liturgical_1796461874402.jpg',
+  '/src/assets/images/atlas_baroque_altar_glory_cross_1796461878262.jpg',
+  '/src/assets/images/atlas_choir_stalls_sanctuary_grilles_1796461878514.jpg',
+  '/src/assets/images/atlas_interior_limestone_capitals_1796463304689.jpg',
+  '/src/assets/images/atlas_interior_tribune_gallery_1796463305534.jpg',
+  '/src/assets/images/atlas_interior_vaults_pier_ribs_1796463305780.jpg',
 ];
 
 const atlasImageCache = new Map<
@@ -654,10 +677,11 @@ function createStatueReliefMaterial(
   materialKind: 'limestone' | 'marble' | 'copper',
   anisotropy: number,
   trackTex: <T extends THREE.Texture>(t: T) => T,
-  trackMat: <T extends THREE.Material>(m: T) => T
+  trackMat: <T extends THREE.Material>(m: T) => T,
+  resolution?: [number, number]
 ): THREE.MeshStandardMaterial {
-  const w = 256;
-  const h = 512;
+  const w = resolution ? resolution[0] : 256;
+  const h = resolution ? resolution[1] : 512;
 
   const colCan = document.createElement('canvas');
   colCan.width = w;
@@ -685,6 +709,43 @@ function createStatueReliefMaterial(
     const imgData = colCtx.getImageData(0, 0, w, h);
     const data = imgData.data;
 
+    // Adaptive studio backdrop sampling from the outer top/left/right border pixels
+    // Handles both pure charcoal (#0a0b0e) AND textured medium slate-gray (#454948) studio sheets
+    let bgRSum = 0;
+    let bgGSum = 0;
+    let bgBSum = 0;
+    let bgCount = 0;
+    const sampleBorder = (px: number, py: number) => {
+      const idx = (py * w + px) * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+      const chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+      if (lum < 0.48 && chroma < 0.07) {
+        bgRSum += r;
+        bgGSum += g;
+        bgBSum += b;
+        bgCount++;
+      }
+    };
+    for (let x = 0; x < w; x += 2) {
+      sampleBorder(x, 0);
+      sampleBorder(x, 1);
+      sampleBorder(x, 2);
+    }
+    for (let y = 0; y < Math.floor(h * 0.7); y += 2) {
+      sampleBorder(0, y);
+      sampleBorder(1, y);
+      sampleBorder(w - 1, y);
+      sampleBorder(w - 2, y);
+    }
+    const bgR = bgCount > 10 ? bgRSum / bgCount : 18;
+    const bgG = bgCount > 10 ? bgGSum / bgCount : 20;
+    const bgB = bgCount > 10 ? bgBSum / bgCount : 22;
+    const bgLum = (bgR * 0.299 + bgG * 0.587 + bgB * 0.114) / 255;
+    const slateLumCutoff = materialKind === 'copper' ? 0.26 : Math.max(0.36, bgLum + 0.14);
+
     const isBgPixel = (px: number, py: number): boolean => {
       const idx = (py * w + px) * 4;
       const r = data[idx];
@@ -692,24 +753,111 @@ function createStatueReliefMaterial(
       const b = data[idx + 2];
       const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
       const chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
-      return lum < 0.13 || (lum < 0.27 && chroma < 0.08);
+      const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
+      if (lum < 0.16) return true;
+      if (dist < 44 && chroma < 0.075 && (materialKind === 'copper' ? lum < 0.26 : r - b < 14)) {
+        return true;
+      }
+      if (materialKind !== 'copper' && lum < slateLumCutoff && chroma < 0.055 && r - b < 11) {
+        return true;
+      }
+      return false;
     };
 
+    const isFringePixel = (px: number, py: number): boolean => {
+      const idx = (py * w + px) * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+      const chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+      const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
+      return (
+        (dist < 62 && chroma < 0.09) ||
+        (lum < Math.max(0.46, bgLum + 0.19) && chroma < 0.07 && (materialKind === 'copper' || r - b < 14))
+      );
+    };
+
+    // 4-connected BFS flood-fill from all 4 borders cleanly keys around outstretched arms,
+    // crowns, and drapery overhangs while preserving warm sculpted crevices.
     const bgMask = new Uint8Array(w * h);
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w - 1; x++) {
-        if (isBgPixel(x, y)) bgMask[y * w + x] = 1;
-        else break;
+    const queue = new Int32Array(w * h);
+    let head = 0;
+    let tail = 0;
+    const enqueue = (px: number, py: number) => {
+      const i = py * w + px;
+      if (bgMask[i] === 0 && isBgPixel(px, py)) {
+        bgMask[i] = 1;
+        queue[tail++] = i;
       }
-      for (let x = w - 1; x > 0; x--) {
-        if (isBgPixel(x, y)) bgMask[y * w + x] = 1;
-        else break;
+    };
+    for (let x = 0; x < w; x++) {
+      enqueue(x, 0);
+      enqueue(x, h - 1);
+    }
+    for (let y = 0; y < h; y++) {
+      enqueue(0, y);
+      enqueue(w - 1, y);
+    }
+    while (head < tail) {
+      const cur = queue[head++];
+      const cx = cur % w;
+      const cy = (cur - cx) / w;
+      if (cx > 0) enqueue(cx - 1, cy);
+      if (cx < w - 1) enqueue(cx + 1, cy);
+      if (cy > 0) enqueue(cx, cy - 1);
+      if (cy < h - 1) enqueue(cx, cy + 1);
+    }
+
+    // Enclosed interior pocket cleanup (e.g., gray backdrop trapped between Pietà arms or lily & veil)
+    // Requires 4-neighbor match so tiny eye pupils or fine linear creases are never punched out.
+    const isStrictInteriorBg = (px: number, py: number): boolean => {
+      const idx = (py * w + px) * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+      const chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+      const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
+      if (materialKind === 'copper') {
+        return lum < 0.12 && chroma < 0.04;
+      }
+      return dist < 32 && chroma < 0.048 && r - b < 9 && lum < Math.max(0.38, bgLum + 0.12);
+    };
+    for (let y = 2; y < h - 2; y++) {
+      for (let x = 2; x < w - 2; x++) {
+        const i = y * w + x;
+        if (bgMask[i] === 1) continue;
+        if (
+          isStrictInteriorBg(x, y) &&
+          isStrictInteriorBg(x - 1, y) &&
+          isStrictInteriorBg(x + 1, y) &&
+          isStrictInteriorBg(x, y - 1) &&
+          isStrictInteriorBg(x, y + 1)
+        ) {
+          bgMask[i] = 1;
+        }
       }
     }
-    for (let x = 0; x < w; x++) {
-      for (let y = 0; y < Math.floor(h * 0.55); y++) {
-        if (isBgPixel(x, y)) bgMask[y * w + x] = 1;
-        else break;
+
+    // 2-pass dark/gray edge fringe erosion adjacent to keyed background
+    for (let erodePass = 0; erodePass < 2; erodePass++) {
+      const fringeMask = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          if (bgMask[i] === 0 && isFringePixel(x, y)) {
+            const touchesBg =
+              (x > 0 && bgMask[i - 1] === 1) ||
+              (x < w - 1 && bgMask[i + 1] === 1) ||
+              (y > 0 && bgMask[i - w] === 1) ||
+              (y < h - 1 && bgMask[i + w] === 1);
+            if (touchesBg) fringeMask[i] = 1;
+          }
+        }
+      }
+      for (let i = 0; i < w * h; i++) {
+        if (fringeMask[i] === 1) bgMask[i] = 1;
       }
     }
 
@@ -742,7 +890,7 @@ function createStatueReliefMaterial(
             (x < w - 1 && bgMask[i + 1] === 1) ||
             (y > 0 && bgMask[i - w] === 1) ||
             (y < h - 1 && bgMask[i + w] === 1);
-          data[idx + 3] = nearBg ? 185 : 255;
+          data[idx + 3] = nearBg ? 210 : 255;
 
           const nx = x / (w - 1);
           const uArch = Math.sin(nx * Math.PI);
@@ -756,6 +904,61 @@ function createStatueReliefMaterial(
           dispImg.data[idx + 3] = 255;
         }
       }
+    }
+
+    // 6-pass RGB edge color dilation into transparent pixels to prevent black mipmap halos
+    const valid = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      valid[i] = bgMask[i] === 0 ? 1 : 0;
+    }
+    for (let pass = 0; pass < 6; pass++) {
+      const nextValid = new Uint8Array(valid);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          if (valid[i] === 1) continue;
+          let rSum = 0;
+          let gSum = 0;
+          let bSum = 0;
+          let count = 0;
+          if (x > 0 && valid[i - 1] === 1) {
+            const ni = (i - 1) * 4;
+            rSum += data[ni];
+            gSum += data[ni + 1];
+            bSum += data[ni + 2];
+            count++;
+          }
+          if (x < w - 1 && valid[i + 1] === 1) {
+            const ni = (i + 1) * 4;
+            rSum += data[ni];
+            gSum += data[ni + 1];
+            bSum += data[ni + 2];
+            count++;
+          }
+          if (y > 0 && valid[i - w] === 1) {
+            const ni = (i - w) * 4;
+            rSum += data[ni];
+            gSum += data[ni + 1];
+            bSum += data[ni + 2];
+            count++;
+          }
+          if (y < h - 1 && valid[i + w] === 1) {
+            const ni = (i + w) * 4;
+            rSum += data[ni];
+            gSum += data[ni + 1];
+            bSum += data[ni + 2];
+            count++;
+          }
+          if (count > 0) {
+            const idx = i * 4;
+            data[idx] = Math.round(rSum / count);
+            data[idx + 1] = Math.round(gSum / count);
+            data[idx + 2] = Math.round(bSum / count);
+            nextValid[i] = 1;
+          }
+        }
+      }
+      valid.set(nextValid);
     }
 
     colCtx.putImageData(imgData, 0, 0);
@@ -875,6 +1078,10 @@ function createExteriorArchitecturalReliefMaterial(
     borderKeyOnly?: boolean;
     normalStrength?: number;
     displacementScale?: number;
+    darkBgLumMax?: number;
+    darkBgChromaLumMax?: number;
+    darkBgChromaMax?: number;
+    edgeFringeLumMax?: number;
   },
   anisotropy: number,
   trackTex: <T extends THREE.Texture>(t: T) => T,
@@ -885,6 +1092,7 @@ function createExteriorArchitecturalReliefMaterial(
   const repX = options.repeatX ?? 1;
   const repY = options.repeatY ?? 1;
   const normalStrength = options.normalStrength ?? 2.8;
+  const useDisplacement = (options.displacementScale ?? 0) > 0;
 
   const colCan = document.createElement('canvas');
   colCan.width = w;
@@ -895,6 +1103,13 @@ function createExteriorArchitecturalReliefMaterial(
   normCan.width = w;
   normCan.height = h;
   const normCtx = normCan.getContext('2d')!;
+
+  const dispCan = useDisplacement ? document.createElement('canvas') : null;
+  if (dispCan) {
+    dispCan.width = w;
+    dispCan.height = h;
+  }
+  const dispCtx = dispCan ? dispCan.getContext('2d')! : null;
 
   const paintReliefFromImage = (img: HTMLImageElement) => {
     const sx = Math.round(crop[0] * img.naturalWidth);
@@ -907,6 +1122,11 @@ function createExteriorArchitecturalReliefMaterial(
     const imgData = colCtx.getImageData(0, 0, w, h);
     const data = imgData.data;
 
+    const darkBgLumMax = options.darkBgLumMax ?? 0.16;
+    const darkBgChromaLumMax = options.darkBgChromaLumMax ?? 0.34;
+    const darkBgChromaMax = options.darkBgChromaMax ?? 0.085;
+    const edgeFringeLumMax = options.edgeFringeLumMax ?? 0.42;
+
     if (options.keyOutDarkHoles) {
       // Absolute chroma check prevents near-black JPEG noise (e.g. RGB(2,1,0)) from failing HSV saturation tests
       const isDarkBg = (px: number, py: number) => {
@@ -916,7 +1136,7 @@ function createExteriorArchitecturalReliefMaterial(
         const b = data[idx + 2];
         const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
         const chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
-        return lum < 0.16 || (lum < 0.34 && chroma < 0.085);
+        return lum < darkBgLumMax || (lum < darkBgChromaLumMax && chroma < darkBgChromaMax);
       };
 
       const isEdgeFringe = (px: number, py: number) => {
@@ -926,7 +1146,7 @@ function createExteriorArchitecturalReliefMaterial(
         const b = data[idx + 2];
         const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
         const chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
-        return lum < 0.42 && chroma < 0.1;
+        return lum < edgeFringeLumMax && chroma < Math.max(0.1, darkBgChromaMax + 0.015);
       };
 
       const bgMask = new Uint8Array(w * h);
@@ -1063,6 +1283,7 @@ function createExteriorArchitecturalReliefMaterial(
     };
 
     const normImg = normCtx.createImageData(w, h);
+    const dispImg = dispCtx ? dispCtx.createImageData(w, h) : null;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const dX = (lumAt(x + 1, y) - lumAt(x - 1, y)) * normalStrength;
@@ -1073,9 +1294,21 @@ function createExteriorArchitecturalReliefMaterial(
         normImg.data[idx + 1] = Math.round((-dY * inv * 0.5 + 0.5) * 255);
         normImg.data[idx + 2] = Math.round((inv * 0.5 + 0.5) * 255);
         normImg.data[idx + 3] = 255;
+
+        if (dispImg) {
+          const alphaFrac = data[idx + 3] / 255;
+          const hByte = Math.round(lumAt(x, y) * alphaFrac * 255);
+          dispImg.data[idx] = hByte;
+          dispImg.data[idx + 1] = hByte;
+          dispImg.data[idx + 2] = hByte;
+          dispImg.data[idx + 3] = 255;
+        }
       }
     }
     normCtx.putImageData(normImg, 0, 0);
+    if (dispCtx && dispImg) {
+      dispCtx.putImageData(dispImg, 0, 0);
+    }
   };
 
   const preloaded = getCachedAtlasImage(url);
@@ -1090,6 +1323,10 @@ function createExteriorArchitecturalReliefMaterial(
 
     normCtx.fillStyle = 'rgb(128,128,255)';
     normCtx.fillRect(0, 0, w, h);
+    if (dispCtx) {
+      dispCtx.fillStyle = '#808080';
+      dispCtx.fillRect(0, 0, w, h);
+    }
   }
 
   const wrapMode = options.tileable
@@ -1116,12 +1353,20 @@ function createExteriorArchitecturalReliefMaterial(
 
   const mapTex = configureArchTex(colCan, true);
   const normalTex = configureArchTex(normCan, false);
+  const dispTex = dispCan ? configureArchTex(dispCan, false) : undefined;
 
   const mat = trackMat(
     new THREE.MeshStandardMaterial({
       map: mapTex,
       normalMap: normalTex,
       normalScale: new THREE.Vector2(1.65, 1.65),
+      ...(dispTex
+        ? {
+            displacementMap: dispTex,
+            displacementScale: options.displacementScale,
+            displacementBias: -(options.displacementScale ?? 0) * 0.25,
+          }
+        : {}),
       alphaTest: options.keyOutDarkHoles ? 0.35 : 0,
       roughness: 0.84,
       metalness: 0.04,
@@ -1134,6 +1379,7 @@ function createExteriorArchitecturalReliefMaterial(
       paintReliefFromImage(img);
       mapTex.needsUpdate = true;
       normalTex.needsUpdate = true;
+      if (dispTex) dispTex.needsUpdate = true;
     });
   }
 
@@ -2733,6 +2979,43 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
   trackTex(restoredInteriorStone.normalMap);
   trackTex(restoredInteriorStone.roughnessMap);
 
+  const interiorLimestoneCapitalsUrl =
+    '/src/assets/images/atlas_interior_limestone_capitals_1796463304689.jpg';
+  const blendInteriorAshlarPhoto = (img: HTMLImageElement) => {
+    const mapCan = restoredInteriorStone.map.image as HTMLCanvasElement;
+    const ctx = mapCan.getContext('2d');
+    if (ctx) {
+      const sx = Math.round(0.042 * img.naturalWidth);
+      const sy = Math.round(0.032 * img.naturalHeight);
+      const sw = Math.round(0.935 * img.naturalWidth);
+      const sh = Math.round(0.492 * img.naturalHeight);
+      ctx.save();
+      ctx.globalAlpha = 0.88;
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, mapCan.width, mapCan.height);
+      ctx.restore();
+      restoredInteriorStone.map.wrapS = THREE.MirroredRepeatWrapping;
+      restoredInteriorStone.map.wrapT = THREE.MirroredRepeatWrapping;
+      restoredInteriorStone.map.needsUpdate = true;
+    }
+  };
+  const preloadedIntAshlar = getCachedAtlasImage(interiorLimestoneCapitalsUrl);
+  if (preloadedIntAshlar) {
+    blendInteriorAshlarPhoto(preloadedIntAshlar);
+    restoredInteriorStone.normalMap = trackTex(
+      heightCanvasToNormalTexture(
+        restoredInteriorStone.map.image as HTMLCanvasElement,
+        1.65,
+        anisotropy,
+        2,
+        2
+      )
+    );
+    restoredInteriorStone.normalMap.wrapS = THREE.MirroredRepeatWrapping;
+    restoredInteriorStone.normalMap.wrapT = THREE.MirroredRepeatWrapping;
+  } else {
+    loadCachedAtlasImage(interiorLimestoneCapitalsUrl, blendInteriorAshlarPhoto);
+  }
+
   const biscornette = createBiscornetteDoorPBRSet(anisotropy);
   trackTex(biscornette.map);
   trackTex(biscornette.normalMap);
@@ -3342,7 +3625,8 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
       'marble',
       anisotropy,
       trackTex,
-      trackMat
+      trackMat,
+      [384, 512]
     ),
     angeCeroferaire: createStatueReliefMaterial(
       viergeParisAtlasUrl,
@@ -3398,7 +3682,8 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
       'marble',
       anisotropy,
       trackTex,
-      trackMat
+      trackMat,
+      [512, 512]
     ),
     louisXIII: createStatueReliefMaterial(
       pietaCoustouAtlasUrl,
@@ -3406,7 +3691,8 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
       'marble',
       anisotropy,
       trackTex,
-      trackMat
+      trackMat,
+      [384, 512]
     ),
     louisXIV: createStatueReliefMaterial(
       pietaCoustouAtlasUrl,
@@ -3414,7 +3700,8 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
       'marble',
       anisotropy,
       trackTex,
-      trackMat
+      trackMat,
+      [384, 512]
     ),
     thomasSpire: createStatueReliefMaterial(
       spireCopperAtlasUrl,
@@ -3754,6 +4041,356 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
   spireShinglesMat.metalness = 0.6;
   spireShinglesMat.roughness = 0.42;
 
+  // High-Fidelity Sanctuary, 2024 Bardet High Altar, 1723 Baroque Vœu de Louis XIII,
+  // Couturier Croix Glorieuse, Carved Oak Choir Stalls & Wrought-Iron Sanctuary Grilles
+  const bardetAltarAtlasUrl =
+    '/src/assets/images/atlas_altar_bardet_liturgical_1796461874402.jpg';
+  const baroqueAltarCrossAtlasUrl =
+    '/src/assets/images/atlas_baroque_altar_glory_cross_1796461878262.jpg';
+  const choirStallsGrillesAtlasUrl =
+    '/src/assets/images/atlas_choir_stalls_sanctuary_grilles_1796461878514.jpg';
+
+  const bardetBronzeMat = createExteriorArchitecturalReliefMaterial(
+    bardetAltarAtlasUrl,
+    [0.278, 0.515, 0.088, 0.245],
+    {
+      width: 512,
+      height: 512,
+      repeatX: 2,
+      repeatY: 1,
+      normalStrength: 2.2,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  bardetBronzeMat.metalness = 0.84;
+  bardetBronzeMat.roughness = 0.34;
+  bardetBronzeMat.normalScale.set(1.1, 1.1);
+
+  const bardetClothMat = createExteriorArchitecturalReliefMaterial(
+    bardetAltarAtlasUrl,
+    [0.048, 0.378, 0.398, 0.052],
+    {
+      width: 512,
+      height: 128,
+      normalStrength: 1.4,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  bardetClothMat.roughness = 0.88;
+  bardetClothMat.metalness = 0.0;
+  bardetClothMat.normalScale.set(0.65, 0.65);
+
+  const bardetCrucifixMat = createExteriorArchitecturalReliefMaterial(
+    bardetAltarAtlasUrl,
+    [0.876, 0.442, 0.094, 0.374],
+    {
+      width: 384,
+      height: 768,
+      keyOutDarkHoles: true,
+      borderKeyOnly: false,
+      normalStrength: 3.1,
+      displacementScale: 0.05,
+      darkBgLumMax: 0.11,
+      darkBgChromaLumMax: 0.18,
+      darkBgChromaMax: 0.055,
+      edgeFringeLumMax: 0.22,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  bardetCrucifixMat.metalness = 0.86;
+  bardetCrucifixMat.roughness = 0.28;
+
+  const bardetCrestMat = createExteriorArchitecturalReliefMaterial(
+    bardetAltarAtlasUrl,
+    [0.674, 0.506, 0.042, 0.078],
+    {
+      width: 256,
+      height: 256,
+      normalStrength: 3.0,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  bardetCrestMat.metalness = 0.88;
+  bardetCrestMat.roughness = 0.26;
+
+  const baroqueAltarFrontMat = createExteriorArchitecturalReliefMaterial(
+    baroqueAltarCrossAtlasUrl,
+    [0.032, 0.545, 0.418, 0.415],
+    {
+      width: 1024,
+      height: 640,
+      normalStrength: 2.9,
+      displacementScale: 0.06,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  baroqueAltarFrontMat.roughness = 0.26;
+  baroqueAltarFrontMat.metalness = 0.14;
+  baroqueAltarFrontMat.normalScale.set(1.8, 1.8);
+
+  const baroqueAltarCartoucheMat = createExteriorArchitecturalReliefMaterial(
+    baroqueAltarCrossAtlasUrl,
+    [0.052, 0.354, 0.378, 0.24],
+    {
+      width: 1024,
+      height: 512,
+      keyOutDarkHoles: true,
+      borderKeyOnly: false,
+      normalStrength: 3.2,
+      displacementScale: 0.11,
+      darkBgLumMax: 0.14,
+      darkBgChromaLumMax: 0.28,
+      darkBgChromaMax: 0.075,
+      edgeFringeLumMax: 0.34,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  baroqueAltarCartoucheMat.roughness = 0.26;
+  baroqueAltarCartoucheMat.metalness = 0.52;
+  baroqueAltarCartoucheMat.normalScale.set(1.9, 1.9);
+
+  const languedocMarbleMat = createExteriorArchitecturalReliefMaterial(
+    baroqueAltarCrossAtlasUrl,
+    [0.142, 0.654, 0.2, 0.16],
+    {
+      width: 512,
+      height: 512,
+      tileable: true,
+      normalStrength: 1.5,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  languedocMarbleMat.roughness = 0.22;
+  languedocMarbleMat.metalness = 0.06;
+  languedocMarbleMat.normalScale.set(0.65, 0.65);
+
+  const gloryCrossReliefMat = createExteriorArchitecturalReliefMaterial(
+    baroqueAltarCrossAtlasUrl,
+    [0.498, 0.042, 0.352, 0.922],
+    {
+      width: 768,
+      height: 1024,
+      keyOutDarkHoles: true,
+      borderKeyOnly: false,
+      normalStrength: 3.2,
+      displacementScale: 0.16,
+      darkBgLumMax: 0.14,
+      darkBgChromaLumMax: 0.28,
+      darkBgChromaMax: 0.075,
+      edgeFringeLumMax: 0.34,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  gloryCrossReliefMat.metalness = 0.9;
+  gloryCrossReliefMat.roughness = 0.22;
+  gloryCrossReliefMat.emissive = new THREE.Color(0x4a3104);
+  gloryCrossReliefMat.emissiveIntensity = 0.32;
+  gloryCrossReliefMat.normalScale.set(2.0, 2.0);
+
+  const baroqueCandelabraMat = createExteriorArchitecturalReliefMaterial(
+    baroqueAltarCrossAtlasUrl,
+    [0.875, 0.044, 0.108, 0.922],
+    {
+      width: 256,
+      height: 1024,
+      keyOutDarkHoles: true,
+      borderKeyOnly: false,
+      normalStrength: 3.0,
+      darkBgLumMax: 0.14,
+      darkBgChromaLumMax: 0.28,
+      darkBgChromaMax: 0.075,
+      edgeFringeLumMax: 0.34,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  baroqueCandelabraMat.metalness = 0.78;
+  baroqueCandelabraMat.roughness = 0.28;
+  baroqueCandelabraMat.emissive = new THREE.Color(0x2c1b02);
+  baroqueCandelabraMat.emissiveIntensity = 0.18;
+
+  const choirStallsBoiserieMat = createExteriorArchitecturalReliefMaterial(
+    choirStallsGrillesAtlasUrl,
+    [0.0, 0.0, 1.0, 0.488],
+    {
+      width: 1024,
+      height: 512,
+      tileable: true,
+      repeatX: 4,
+      repeatY: 1,
+      normalStrength: 3.1,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  choirStallsBoiserieMat.roughness = 0.52;
+  choirStallsBoiserieMat.metalness = 0.12;
+  choirStallsBoiserieMat.normalScale.set(1.9, 1.9);
+
+  const sanctuaryGrilleMat = createExteriorArchitecturalReliefMaterial(
+    choirStallsGrillesAtlasUrl,
+    [0.0, 0.518, 1.0, 0.482],
+    {
+      width: 1024,
+      height: 512,
+      tileable: true,
+      repeatX: 1,
+      repeatY: 1,
+      keyOutDarkHoles: true,
+      normalStrength: 2.9,
+      darkBgLumMax: 0.072,
+      darkBgChromaLumMax: 0.085,
+      darkBgChromaMax: 0.03,
+      edgeFringeLumMax: 0.088,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  sanctuaryGrilleMat.metalness = 0.78;
+  sanctuaryGrilleMat.roughness = 0.34;
+  sanctuaryGrilleMat.normalScale.set(1.6, 1.6);
+
+  // High-Fidelity 2024 Restored Interior Walls, Gothic Tribune Galleries, Crocket Capitals,
+  // Carved Foliate Stringcourses, Blind Dado Arcading, Clustered Piers & Gilded Vault Keystones
+  const interiorTribuneAtlasUrl =
+    '/src/assets/images/atlas_interior_tribune_gallery_1796463305534.jpg';
+  const interiorVaultsPiersAtlasUrl =
+    '/src/assets/images/atlas_interior_vaults_pier_ribs_1796463305780.jpg';
+
+  const interiorCapitalMat = createExteriorArchitecturalReliefMaterial(
+    interiorLimestoneCapitalsUrl,
+    [0.044, 0.612, 0.445, 0.338],
+    {
+      width: 768,
+      height: 384,
+      tileable: true,
+      repeatX: 2,
+      repeatY: 1,
+      normalStrength: 3.1,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  interiorCapitalMat.roughness = 0.82;
+  interiorCapitalMat.metalness = 0.03;
+  interiorCapitalMat.normalScale.set(1.85, 1.85);
+
+  const interiorFriezeMat = createExteriorArchitecturalReliefMaterial(
+    interiorLimestoneCapitalsUrl,
+    [0.525, 0.602, 0.452, 0.348],
+    {
+      width: 768,
+      height: 256,
+      tileable: true,
+      repeatX: 3,
+      repeatY: 1,
+      normalStrength: 3.0,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  interiorFriezeMat.roughness = 0.84;
+  interiorFriezeMat.metalness = 0.03;
+  interiorFriezeMat.normalScale.set(1.75, 1.75);
+
+  const interiorTribuneBayMat = createExteriorArchitecturalReliefMaterial(
+    interiorTribuneAtlasUrl,
+    [0.004, 0.004, 0.49, 0.992],
+    {
+      width: 768,
+      height: 1024,
+      normalStrength: 2.8,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  interiorTribuneBayMat.roughness = 0.82;
+  interiorTribuneBayMat.metalness = 0.02;
+  interiorTribuneBayMat.side = THREE.DoubleSide;
+  interiorTribuneBayMat.normalScale.set(1.55, 1.55);
+
+  const interiorBlindArcadeMat = createExteriorArchitecturalReliefMaterial(
+    interiorTribuneAtlasUrl,
+    [0.506, 0.258, 0.49, 0.736],
+    {
+      width: 768,
+      height: 768,
+      tileable: true,
+      repeatX: 1,
+      repeatY: 1,
+      normalStrength: 2.9,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  interiorBlindArcadeMat.roughness = 0.84;
+  interiorBlindArcadeMat.metalness = 0.02;
+  interiorBlindArcadeMat.normalScale.set(1.65, 1.65);
+
+  const clusteredPierMat = createExteriorArchitecturalReliefMaterial(
+    interiorVaultsPiersAtlasUrl,
+    [0.002, 0.002, 0.492, 0.996],
+    {
+      width: 512,
+      height: 1024,
+      tileable: true,
+      repeatX: 3,
+      repeatY: 5,
+      normalStrength: 3.0,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  clusteredPierMat.roughness = 0.82;
+  clusteredPierMat.metalness = 0.03;
+  clusteredPierMat.normalScale.set(1.75, 1.75);
+
+  const vaultKeystoneMat = createExteriorArchitecturalReliefMaterial(
+    interiorVaultsPiersAtlasUrl,
+    [0.515, 0.062, 0.468, 0.876],
+    {
+      width: 512,
+      height: 512,
+      keyOutDarkHoles: true,
+      borderKeyOnly: true,
+      normalStrength: 3.2,
+      darkBgLumMax: 0.14,
+      darkBgChromaLumMax: 0.24,
+      darkBgChromaMax: 0.065,
+      edgeFringeLumMax: 0.3,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  vaultKeystoneMat.metalness = 0.34;
+  vaultKeystoneMat.roughness = 0.5;
+  vaultKeystoneMat.normalScale.set(1.9, 1.9);
+
   return {
     stoneMat,
     stoneDetailMat,
@@ -3786,6 +4423,23 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
     spireStage1Mat,
     spireDrumStage2Mat,
     spireShinglesMat,
+    bardetBronzeMat,
+    bardetClothMat,
+    bardetCrucifixMat,
+    bardetCrestMat,
+    baroqueAltarFrontMat,
+    baroqueAltarCartoucheMat,
+    languedocMarbleMat,
+    gloryCrossReliefMat,
+    baroqueCandelabraMat,
+    choirStallsBoiserieMat,
+    sanctuaryGrilleMat,
+    interiorCapitalMat,
+    interiorFriezeMat,
+    interiorTribuneBayMat,
+    interiorBlindArcadeMat,
+    clusteredPierMat,
+    vaultKeystoneMat,
     copperPatinaMat,
     goldMat,
     darkWoodMat,
