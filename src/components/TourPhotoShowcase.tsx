@@ -1,21 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import { Camera, ChevronLeft, ChevronRight, Maximize2, Minimize2, X } from 'lucide-react';
-import { GUIDED_TOUR_STOPS, type TourGalleryPhoto } from '../data/guidedTour';
+import { GUIDED_TOUR_STOPS, type TourGalleryPhoto, type TourStop } from '../data/guidedTour';
 import type { TourStatus } from '../scene/types';
 import { resolveAssetUrl } from '../utils/assetUrl';
 
 interface TourPhotoShowcaseProps {
   tourStatus: TourStatus;
   variant: 'desktop' | 'mobile';
+  tourStops?: TourStop[];
 }
 
-export const TourPhotoShowcase: React.FC<TourPhotoShowcaseProps> = ({ tourStatus, variant }) => {
+export const TourPhotoShowcase: React.FC<TourPhotoShowcaseProps> = ({
+  tourStatus,
+  variant,
+  tourStops = GUIDED_TOUR_STOPS,
+}) => {
   const [dismissedForStop, setDismissedForStop] = useState<number | null>(null);
   const [manualPhotoIdx, setManualPhotoIdx] = useState<number | null>(null);
   const [enlarged, setEnlarged] = useState(false);
   const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
 
-  const stop = GUIDED_TOUR_STOPS[tourStatus.stopIndex] ?? GUIDED_TOUR_STOPS[0];
+  const stop = tourStops[tourStatus.stopIndex] ?? tourStops[0];
   const gallery: TourGalleryPhoto[] = stop.gallery ?? [];
 
   // Reset manual photo override & enlargement when advancing to another stop or leaving dwelling

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { LandingPage } from './components/LandingPage';
 import { NotreDameExperience } from './components/NotreDameExperience';
+import { PantheonExperience } from './components/PantheonExperience';
 import { screenWakeLock } from './utils/screenWakeLock';
 import { tourNarrator } from './utils/tourSpeech';
 
@@ -31,6 +32,13 @@ export default function App() {
   }
 
   switch (activeSession.monumentId) {
+    case 'pantheon-roma':
+      return (
+        <PantheonExperience
+          autoStartTour={activeSession.autoStartTour}
+          onExitToCatalog={handleExitToCatalog}
+        />
+      );
     case 'notre-dame-de-paris':
     default:
       return (

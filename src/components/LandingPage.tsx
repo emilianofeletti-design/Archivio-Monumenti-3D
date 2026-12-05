@@ -56,8 +56,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
     return MONUMENTS_CATALOG.filter((m) => m.status === filter);
   }, [filter]);
 
-  const showFlagshipInList = filteredMonuments.some((m) => m.id === flagship.id);
-  const secondaryMonuments = filteredMonuments.filter((m) => m.id !== flagship.id);
+  const availableMonuments = filteredMonuments.filter((m) => m.status === 'available');
+  const upcomingMonuments = filteredMonuments.filter((m) => m.status === 'upcoming');
+  const pantheon = MONUMENTS_CATALOG.find((m) => m.id === 'pantheon-roma');
 
   useEffect(() => {
     if (!selectedDossier) return;
@@ -134,7 +135,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
             <div className="lg:col-span-5 flex flex-col justify-between py-1">
               <div>
                 <p className="text-xs font-medium tracking-wider text-[#6E655A]">
-                  Collezione Architettonica · Edizione 01 · Scala reale 1:1
+                  Collezione Architettonica · Edizione 02 · Scala reale 1:1
                 </p>
 
                 <h1 className="mt-4 font-display text-[clamp(2.15rem,3.6vw,3.35rem)] font-semibold leading-[1.12] tracking-tight text-[#1C1917] [text-wrap:balance]">
@@ -143,12 +144,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
 
                 <p className="mt-5 max-w-prose text-[15px] sm:text-base leading-relaxed text-[#464039]">
                   Un archivio digitale dedicato alla ricostruzione tridimensionale fedele dei grandi
-                  monumenti europei. Inauguriamo la collezione con la{' '}
+                  monumenti europei. Esplora subito la{' '}
                   <strong className="font-semibold text-[#1C1917]">
                     Cattedrale di Notre-Dame de Paris
-                  </strong>
-                  , navigabile liberamente dall’esterno fino al coro o accompagnati dalla guida
-                  vocale italiana.
+                  </strong>{' '}
+                  e il{' '}
+                  <strong className="font-semibold text-[#1C1917]">Pantheon di Roma</strong>,
+                  navigabili liberamente in scala 1:1 o accompagnati dalla guida vocale italiana.
                 </p>
               </div>
 
@@ -156,20 +158,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
                 <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => onEnterMonument(flagship.id, false)}
+                    onClick={() => onEnterMonument(pantheon ? pantheon.id : flagship.id, false)}
                     className="inline-flex items-center justify-center gap-2.5 rounded-md bg-[#8A5A24] px-6 py-3 text-sm font-semibold text-[#FBF9F5] hover:bg-[#71481B] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1917]"
                   >
                     <Compass className="w-4 h-4" aria-hidden="true" />
-                    <span>Esplora Notre-Dame 3D</span>
+                    <span>Esplora Pantheon di Roma</span>
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => onEnterMonument(flagship.id, true)}
+                    onClick={() => onEnterMonument(flagship.id, false)}
                     className="inline-flex items-center justify-center gap-2 rounded-md border border-[#C9BFA9] bg-[#F3EEE4] px-5 py-3 text-sm font-medium text-[#1C1917] hover:bg-[#E9E2D4] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A5A24]"
                   >
-                    <Headphones className="w-4 h-4 text-[#8A5A24]" aria-hidden="true" />
-                    <span>Avvia Tour Guidato</span>
+                    <ArrowRight className="w-4 h-4 text-[#8A5A24]" aria-hidden="true" />
+                    <span>Esplora Notre-Dame 3D</span>
                   </button>
                 </div>
 
@@ -202,27 +204,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
           {/* Full-Width Operational & Quantitative Proof Ribbon (below hero split) */}
           <dl className="mt-10 grid grid-cols-2 lg:grid-cols-4 border-y border-[#DED6C7] divide-y lg:divide-y-0 lg:divide-x divide-[#DED6C7]">
             <div className="py-4 lg:pr-6">
-              <dt className="text-xs text-[#6E655A]">Ingombro reale modellato</dt>
+              <dt className="text-xs text-[#6E655A]">Scala reale modellata</dt>
               <dd className="mt-1 font-mono text-lg font-medium tabular-nums text-[#1C1917]">
-                128 m × 48 m
+                1:1 · Parigi &amp; Roma
               </dd>
             </div>
             <div className="py-4 lg:px-6">
-              <dt className="text-xs text-[#6E655A]">Percorso con voce italiana</dt>
+              <dt className="text-xs text-[#6E655A]">Percorsi con voce italiana</dt>
               <dd className="mt-1 font-mono text-lg font-medium tabular-nums text-[#1C1917]">
-                13 tappe guidate
+                21 tappe guidate
               </dd>
             </div>
             <div className="py-4 lg:px-6">
-              <dt className="text-xs text-[#6E655A]">Rilievi e vetrate fotografiche</dt>
+              <dt className="text-xs text-[#6E655A]">Rilievi e tavole fotografiche</dt>
               <dd className="mt-1 font-mono text-lg font-medium tabular-nums text-[#1C1917]">
-                36 tavole ad alta resa
+                42 tavole ad alta resa
               </dd>
             </div>
             <div className="py-4 lg:pl-6">
               <dt className="text-xs text-[#6E655A]">Strutture nel catalogo</dt>
               <dd className="mt-1 font-mono text-lg font-medium tabular-nums text-[#1C1917]">
-                {availableCount} attiva · {upcomingCount} in programma
+                {availableCount} attive · {upcomingCount} in programma
               </dd>
             </div>
           </dl>
@@ -283,102 +285,107 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
               </div>
             </div>
 
-            {/* Lead Available Monument Spread (Notre-Dame de Paris) */}
-            {showFlagshipInList && (
-              <article
-                id="notre-dame"
-                className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 rounded-lg border border-[#D5CCB9] bg-[#FBF9F5] p-6 lg:p-8"
-              >
-                <div className="lg:col-span-6 flex flex-col justify-between">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#6E655A]">
-                      <span className="font-mono tabular-nums text-[#8A5A24] font-medium">
-                        {flagship.accessionCode}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>Disponibile in 3D</span>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        {flagship.city}, {flagship.country}
-                      </span>
+            {/* Available Interactive 3D Monument Spreads */}
+            {availableMonuments.length > 0 && (
+              <div className="mt-10 space-y-8">
+                {availableMonuments.map((monument) => (
+                  <article
+                    key={monument.id}
+                    id={monument.id === 'notre-dame-de-paris' ? 'notre-dame' : monument.id}
+                    className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 rounded-lg border border-[#D5CCB9] bg-[#FBF9F5] p-6 lg:p-8"
+                  >
+                    <div className="lg:col-span-6 flex flex-col justify-between">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#6E655A]">
+                          <span className="font-mono tabular-nums text-[#8A5A24] font-medium">
+                            {monument.accessionCode}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-medium text-[#1C1917]">Disponibile in 3D</span>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            {monument.city}, {monument.country}
+                          </span>
+                        </div>
+
+                        <h3 className="mt-3 font-display text-2xl sm:text-3xl font-semibold text-[#1C1917]">
+                          {monument.title}
+                        </h3>
+                        <p className="mt-1 text-sm text-[#645C52]">{monument.subtitle}</p>
+
+                        <p className="mt-4 text-[15px] leading-relaxed text-[#3E3831]">
+                          {monument.summary}
+                        </p>
+
+                        <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[#E6DFD2] pt-5">
+                          {monument.specs.map((spec) => (
+                            <div key={spec.label}>
+                              <dt className="text-xs text-[#6E655A]">{spec.label}</dt>
+                              <dd className="mt-0.5 font-mono text-sm font-medium tabular-nums text-[#1C1917]">
+                                {spec.value}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </div>
+
+                      <div className="mt-7 flex flex-wrap items-center gap-3 pt-5 border-t border-[#E6DFD2]">
+                        <button
+                          type="button"
+                          onClick={() => onEnterMonument(monument.id, false)}
+                          className="inline-flex items-center gap-2 rounded-md bg-[#1C1917] px-5 py-2.5 text-sm font-medium text-[#FBF9F5] hover:bg-[#35302B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <span>Entra nel modello 3D</span>
+                          <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onEnterMonument(monument.id, true)}
+                          className="inline-flex items-center gap-2 rounded-md border border-[#C9BFA9] px-4 py-2.5 text-sm font-medium text-[#1C1917] hover:bg-[#EFEAE0] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <Headphones className="w-4 h-4 text-[#8A5A24]" aria-hidden="true" />
+                          <span>Avvia tour narrato</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setSelectedDossier(monument)}
+                          className="px-2 py-2 text-sm font-medium text-[#8A5A24] hover:text-[#684116] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          Scheda tecnica
+                        </button>
+                      </div>
                     </div>
 
-                    <h3 className="mt-3 font-display text-2xl sm:text-3xl font-semibold text-[#1C1917]">
-                      {flagship.title}
-                    </h3>
-                    <p className="mt-1 text-sm text-[#645C52]">{flagship.subtitle}</p>
-
-                    <p className="mt-4 text-[15px] leading-relaxed text-[#3E3831]">
-                      {flagship.summary}
-                    </p>
-
-                    <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[#E6DFD2] pt-5">
-                      {flagship.specs.map((spec) => (
-                        <div key={spec.label}>
-                          <dt className="text-xs text-[#6E655A]">{spec.label}</dt>
-                          <dd className="mt-0.5 font-mono text-sm font-medium tabular-nums text-[#1C1917]">
-                            {spec.value}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </div>
-
-                  <div className="mt-7 flex flex-wrap items-center gap-3 pt-5 border-t border-[#E6DFD2]">
-                    <button
-                      type="button"
-                      onClick={() => onEnterMonument(flagship.id, false)}
-                      className="inline-flex items-center gap-2 rounded-md bg-[#1C1917] px-5 py-2.5 text-sm font-medium text-[#FBF9F5] hover:bg-[#35302B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <span>Entra nel modello 3D</span>
-                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onEnterMonument(flagship.id, true)}
-                      className="inline-flex items-center gap-2 rounded-md border border-[#C9BFA9] px-4 py-2.5 text-sm font-medium text-[#1C1917] hover:bg-[#EFEAE0] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <Headphones className="w-4 h-4 text-[#8A5A24]" aria-hidden="true" />
-                      <span>Avvia tour narrato</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDossier(flagship)}
-                      className="px-2 py-2 text-sm font-medium text-[#8A5A24] hover:text-[#684116] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      Scheda tecnica
-                    </button>
-                  </div>
-                </div>
-
-                <div className="lg:col-span-6 flex flex-col justify-between gap-4">
-                  <div className="overflow-hidden rounded-md border border-[#E2DACB] bg-[#EAE3D6] aspect-[16/10]">
-                    <ImageWithFallback
-                      src={flagship.imageUrl}
-                      alt={flagship.imageAlt}
-                      fallbackTitle={flagship.title}
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs leading-relaxed text-[#524B42]">
-                    {flagship.highlights.map((item) => (
-                      <li key={item} className="flex items-start gap-2">
-                        <span aria-hidden="true" className="text-[#8A5A24] font-semibold">
-                          —
-                        </span>
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </article>
+                    <div className="lg:col-span-6 flex flex-col justify-between gap-4">
+                      <div className="overflow-hidden rounded-md border border-[#E2DACB] bg-[#EAE3D6] aspect-[16/10]">
+                        <ImageWithFallback
+                          src={monument.imageUrl}
+                          alt={monument.imageAlt}
+                          fallbackTitle={monument.title}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs leading-relaxed text-[#524B42]">
+                        {monument.highlights.map((item) => (
+                          <li key={item} className="flex items-start gap-2">
+                            <span aria-hidden="true" className="text-[#8A5A24] font-semibold">
+                              —
+                            </span>
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </article>
+                ))}
+              </div>
             )}
 
             {/* Upcoming / Expandable Monument Grid */}
-            {secondaryMonuments.length > 0 && (
-              <div id="prossime-opere" className="mt-10">
+            {upcomingMonuments.length > 0 && (
+              <div id="prossime-opere" className="mt-12">
                 <div className="mb-6 flex items-baseline justify-between gap-4">
                   <h3 className="font-display text-lg font-semibold text-[#1C1917]">
                     Prossime architetture in programma
@@ -388,8 +395,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
-                  {secondaryMonuments.map((monument) => (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+                  {upcomingMonuments.map((monument) => (
                     <article
                       key={monument.id}
                       className="group flex flex-col justify-between rounded-lg border border-[#D8CFC0] bg-[#FBF9F5] overflow-hidden transition-colors hover:border-[#B9AC96]"

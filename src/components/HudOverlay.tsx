@@ -22,14 +22,14 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import type { ArchitecturalDetail } from '../data/architecturalDetails';
-import { GUIDED_TOUR_STOPS } from '../data/guidedTour';
+import { ARCHITECTURAL_DETAILS, type ArchitecturalDetail } from '../data/architecturalDetails';
+import { GUIDED_TOUR_STOPS, type TourStop } from '../data/guidedTour';
 import {
   PRESET_ORDER,
   VIEWPOINT_PRESETS,
   type CameraMode,
   type LightingMode,
-  type PresetId,
+  type PresetConfig,
   type TelemetrySnapshot,
   type TourStatus,
 } from '../scene/types';
@@ -41,10 +41,10 @@ import { TourPhotoShowcase } from './TourPhotoShowcase';
 
 type MobileSheetTab = 'none' | 'views' | 'guide' | 'photos' | 'map';
 
-interface HudOverlayProps {
+interface HudOverlayProps<TPreset extends string = string> {
   cameraMode: CameraMode;
   lightingMode: LightingMode;
-  activePreset: PresetId | null;
+  activePreset: TPreset | null;
   telemetry: TelemetrySnapshot;
   tourStatus: TourStatus;
   toastMessage: string | null;
@@ -57,10 +57,22 @@ interface HudOverlayProps {
   speechMuted: boolean;
   speechSpeaking: boolean;
   speechSupported: boolean;
+  monumentTitle?: string;
+  monumentMobileTitle?: string;
+  monumentSubtitle?: string;
+  presets?: Record<string, PresetConfig>;
+  presetOrder?: readonly TPreset[];
+  tourStops?: TourStop[];
+  details?: ArchitecturalDetail[];
+  renderMinimap?: (props: {
+    telemetry: TelemetrySnapshot;
+    onTeleport: (worldX: number, worldZ: number) => void;
+  }) => React.ReactNode;
+  extraBottomControl?: React.ReactNode;
   onExitToCatalog?: () => void;
   onCameraModeChange: (mode: CameraMode) => void;
   onLightingModeChange: (mode: LightingMode) => void;
-  onSelectPreset: (preset: PresetId) => void;
+  onSelectPreset: (preset: TPreset) => void;
   onSelectDetail: (detail: ArchitecturalDetail) => void;
   onTeleport: (worldX: number, worldZ: number) => void;
   onToggleDock: () => void;
@@ -77,7 +89,7 @@ interface HudOverlayProps {
   onTouchElevationChange: (up: number) => void;
 }
 
-export const HudOverlay: React.FC<HudOverlayProps> = ({
+export function HudOverlay<TPreset extends string = string>({
   cameraMode,
   lightingMode,
   activePreset,
@@ -93,6 +105,15 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   speechMuted,
   speechSpeaking,
   speechSupported,
+  monumentTitle = 'Notre-Dame de Paris',
+  monumentMobileTitle = 'Notre-Dame 3D',
+  monumentSubtitle = 'Scala 1:1 · 128 m × 48 m · Torri 69 m · Guglia 96 m',
+  presets = VIEWPOINT_PRESETS,
+  presetOrder = PRESET_ORDER as unknown as readonly TPreset[],
+  tourStops = GUIDED_TOUR_STOPS,
+  details = ARCHITECTURAL_DETAILS,
+  renderMinimap,
+  extraBottomControl,
   onExitToCatalog,
   onCameraModeChange,
   onLightingModeChange,
@@ -111,16 +132,16 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   onSelectTourStop,
   onTouchMoveChange,
   onTouchElevationChange,
-}) => {
+}: HudOverlayProps<TPreset>) {
   const [mobileSheet, setMobileSheet] = useState<MobileSheetTab>('none');
 
   const activeStopIndex = tourStatus.active
     ? tourStatus.stopIndex
     : Math.max(
         0,
-        GUIDED_TOUR_STOPS.findIndex((s) => s.id === telemetry.viewedLandmarkId)
+        tourStops.findIndex((s) => s.id === telemetry.viewedLandmarkId)
       );
-  const currentLandmark = GUIDED_TOUR_STOPS[activeStopIndex] ?? GUIDED_TOUR_STOPS[0];
+  const currentLandmark = tourStops[activeStopIndex] ?? tourStops[0];
 
   const cycleLightingMode = () => {
     const order: LightingMode[] = ['day', 'sunset', 'night'];
@@ -145,10 +166,10 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h1 className="font-display text-lg font-semibold text-[#f3d89b] tracking-wide leading-tight">
-                    Notre-Dame de Paris
+                    {monumentTitle}
                   </h1>
                   <p className="text-[11px] text-[#c7beae] mt-0.5 leading-snug">
-                    Scala 1:1 · 128 m × 48 m · Torri 69 m · Guglia 96 m
+                    {monumentSubtitle}
                   </p>
                 </div>
                 {onExitToCatalog && (
@@ -183,6 +204,8 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             {!dockCollapsed && showDetails ? (
               <DetailsDrawer
                 selectedDetailId={selectedDetailId}
+                details={details}
+                monumentTitle={monumentTitle}
                 onSelectDetail={onSelectDetail}
                 onClose={onToggleDetails}
               />
@@ -195,6 +218,8 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                   speechMuted={speechMuted}
                   speechSpeaking={speechSpeaking}
                   speechSupported={speechSupported}
+                  tourStops={tourStops}
+                  monumentTitle={monumentTitle}
                   onToggleExpand={onToggleGuideExpand}
                   onToggleSpeechMute={onToggleSpeechMute}
                   onStartOrToggleTour={onStartOrToggleTour}
@@ -209,8 +234,13 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           {/* Right Column: Interactive Minimap + Automatic Documentary Photo Showcase */}
           {!dockCollapsed && (
             <div className="flex flex-col items-end gap-3 shrink-0 max-h-[calc(100vh-195px)] overflow-y-auto">
-              {showMinimap && <Minimap telemetry={telemetry} onTeleport={onTeleport} />}
-              <TourPhotoShowcase tourStatus={tourStatus} variant="desktop" />
+              {showMinimap &&
+                (renderMinimap ? (
+                  renderMinimap({ telemetry, onTeleport })
+                ) : (
+                  <Minimap telemetry={telemetry} onTeleport={onTeleport} />
+                ))}
+              <TourPhotoShowcase tourStatus={tourStatus} tourStops={tourStops} variant="desktop" />
             </div>
           )}
         </div>
@@ -424,10 +454,16 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                 </div>
               </div>
 
-              {/* Row 2: 6 Quick Viewpoint Presets */}
+              {/* Optional monument-specific control strip (e.g. Pantheon Oculus Solar Simulation) */}
+              {extraBottomControl && (
+                <div className="pt-2 border-t border-[#e4c686]/15">{extraBottomControl}</div>
+              )}
+
+              {/* Row 2: Quick Viewpoint Presets */}
               <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-[#e4c686]/15">
-                {PRESET_ORDER.map((id) => {
-                  const preset = VIEWPOINT_PRESETS[id];
+                {presetOrder.map((id) => {
+                  const preset = presets[id];
+                  if (!preset) return null;
                   const isActive = activePreset === id && !tourStatus.active;
                   return (
                     <button
@@ -472,7 +508,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <span className="font-display text-sm font-semibold text-[#f3d89b] truncate">
-                  Notre-Dame 3D
+                  {monumentMobileTitle}
                 </span>
                 <span aria-hidden="true" className="text-[#8d8475] text-xs">
                   ·
@@ -552,7 +588,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             >
               <div className="flex items-center gap-1 text-[10px] text-[#d6cbb8]">
                 <span className="font-mono text-[#e8cf97] font-semibold">
-                  {String(activeStopIndex + 1).padStart(2, '0')}/{GUIDED_TOUR_STOPS.length}
+                  {String(activeStopIndex + 1).padStart(2, '0')}/{tourStops.length}
                 </span>
                 <span>·</span>
                 <span className="truncate">{currentLandmark.title}</span>
@@ -609,7 +645,9 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           </div>
 
           {/* Automatic Documentary Photo Showcase on Mobile during dwell stops */}
-          {mobileSheet === 'none' && <TourPhotoShowcase tourStatus={tourStatus} variant="mobile" />}
+          {mobileSheet === 'none' && (
+            <TourPhotoShowcase tourStatus={tourStatus} tourStops={tourStops} variant="mobile" />
+          )}
         </div>
 
         {/* Bottom Zone: Dual-Thumb Virtual Joystick + Slide-Up Bottom Sheet + 4-Tab Thumb Bar */}
@@ -629,7 +667,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
               <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[#e4c686]/18 shrink-0">
                 <span className="font-display text-xs font-semibold text-[#f3d89b]">
                   {mobileSheet === 'views' && 'Inquadrature Rapide e Atmosfera'}
-                  {mobileSheet === 'guide' && `Guida Virtuale · ${GUIDED_TOUR_STOPS.length} Tappe Storiche`}
+                  {mobileSheet === 'guide' && `Guida Virtuale · ${tourStops.length} Tappe Storiche`}
                   {mobileSheet === 'photos' && 'Confronto Fotografico e Particolari 3D'}
                   {mobileSheet === 'map' && 'Piantina Interattiva · Tocca per spostarti'}
                 </span>
@@ -649,11 +687,12 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                   <>
                     <div>
                       <span className="text-[11px] font-medium text-[#cfc6b6] block mb-1.5">
-                        6 Inquadrature Architettoniche
+                        Inquadrature Architettoniche
                       </span>
                       <div className="grid grid-cols-2 gap-1.5">
-                        {PRESET_ORDER.map((id) => {
-                          const preset = VIEWPOINT_PRESETS[id];
+                        {presetOrder.map((id) => {
+                          const preset = presets[id];
+                          if (!preset) return null;
                           const isActive = activePreset === id && !tourStatus.active;
                           return (
                             <button
@@ -676,6 +715,10 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                         })}
                       </div>
                     </div>
+
+                    {extraBottomControl && (
+                      <div className="pt-2 border-t border-[#e4c686]/15">{extraBottomControl}</div>
+                    )}
 
                     <div className="pt-2 border-t border-[#e4c686]/15">
                       <span className="text-[11px] font-medium text-[#cfc6b6] block mb-1.5">
@@ -739,6 +782,8 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                       speechMuted={speechMuted}
                       speechSpeaking={speechSpeaking}
                       speechSupported={speechSupported}
+                      tourStops={tourStops}
+                      monumentTitle={monumentTitle}
                       onToggleExpand={() => setMobileSheet('none')}
                       onToggleSpeechMute={onToggleSpeechMute}
                       onStartOrToggleTour={() => {
@@ -759,6 +804,8 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                   <div className="w-full">
                     <DetailsDrawer
                       selectedDetailId={selectedDetailId}
+                      details={details}
+                      monumentTitle={monumentTitle}
                       onSelectDetail={(detail) => {
                         onSelectDetail(detail);
                         setMobileSheet('none');
@@ -770,13 +817,23 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
                 {mobileSheet === 'map' && (
                   <div className="flex flex-col items-center py-1">
-                    <Minimap
-                      telemetry={telemetry}
-                      onTeleport={(wx, wz) => {
-                        onTeleport(wx, wz);
-                        setMobileSheet('none');
-                      }}
-                    />
+                    {renderMinimap ? (
+                      renderMinimap({
+                        telemetry,
+                        onTeleport: (wx, wz) => {
+                          onTeleport(wx, wz);
+                          setMobileSheet('none');
+                        },
+                      })
+                    ) : (
+                      <Minimap
+                        telemetry={telemetry}
+                        onTeleport={(wx, wz) => {
+                          onTeleport(wx, wz);
+                          setMobileSheet('none');
+                        }}
+                      />
+                    )}
                   </div>
                 )}
               </div>

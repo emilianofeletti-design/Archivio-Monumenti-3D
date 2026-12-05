@@ -669,12 +669,12 @@ function createGothicStatue(
   if (reliefMat) {
     // Solid 3D stone/marble/copper anatomical core backing the high-relief sculpted shell
     // Slimmed & recessed cleanly behind the sculpted silhouette so it never pokes past crowns or shoulders
-    const coreH = height * 0.65;
+    const coreH = height * 0.6;
     const core = new THREE.Mesh(
-      new THREE.CylinderGeometry(height * 0.068, height * 0.102, coreH, 10),
+      new THREE.CylinderGeometry(height * 0.048, height * 0.082, coreH, 10),
       mat
     );
-    core.position.set(0, pedH + coreH * 0.48, -height * 0.048);
+    core.position.set(0, pedH + coreH * 0.46, -height * 0.055);
     core.castShadow = true;
     core.receiveShadow = true;
     g.add(core);
@@ -3027,24 +3027,26 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
   prIntSurround.rotation.y = Math.PI / 2;
   cathedral.add(prIntSurround);
 
-  // Longitudinal central vault ridge rib flush against the vault crown (32.92m)
-  addBox(cathedral, 0.26, 0.26, 91, 0, 32.92, 6, mats.stoneDetailMat, false);
+  // Longitudinal central vault ridge rib flush against the vault crown (32.92m), extending over the Grand Orgue narthex bay
+  addBox(cathedral, 0.26, 0.26, 101.0, 0, 32.92, 10.8, mats.stoneDetailMat, false);
 
+  // Continuous central nave + narthex vault shell (z = -40 .. +61.6, sealing completely above the Grand Orgue!)
   const vaultShell = new THREE.Mesh(
-    new THREE.CylinderGeometry(6.6, 6.6, 92, 18, 1, true, -Math.PI / 2, Math.PI),
+    new THREE.CylinderGeometry(6.6, 6.6, 101.6, 18, 1, true, -Math.PI / 2, Math.PI),
     mats.vaultMat
   );
   vaultShell.rotation.x = Math.PI / 2;
   vaultShell.scale.set(1.0, 1.0, 1.12);
-  vaultShell.position.set(0, 25.6, 6);
+  vaultShell.position.set(0, 25.6, 10.8);
   cathedral.add(vaultShell);
 
+  // Main pitched lead gable roof (La Forêt — z = -40 .. +62.2, embedded flush into the West Grand Gallery wall!)
   const roofShape = new THREE.Shape();
   roofShape.moveTo(-6.85, 33.0);
   roofShape.lineTo(6.85, 33.0);
   roofShape.lineTo(0, 43.2);
   roofShape.closePath();
-  const mainRoofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 92, bevelEnabled: false });
+  const mainRoofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 102.2, bevelEnabled: false });
   scaleExtrudeUVs(mainRoofGeo, 0.045);
   const mainRoof = new THREE.Mesh(mainRoofGeo, mats.leadMat);
   mainRoof.position.set(0, 0, -40);
@@ -3052,21 +3054,36 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
   mainRoof.receiveShadow = true;
   cathedral.add(mainRoof);
 
-  // Ornate Gothic Repoussé Lead Roof Ridge Cresting split cleanly around the Spire crossing (zero overlap)
-  const naveCrest = createRoofCresting(47, mats.spireLeadMat, mats.roofCrestingMat);
-  naveCrest.position.set(0, 43.1, 28.5);
+  // West roof stone gable end (pignon ouest) and flat leaded side terrace decks sealing the gap between the West Towers above the Grand Orgue
+  const westGableGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 0.85, bevelEnabled: false });
+  scaleExtrudeUVs(westGableGeo, 0.08);
+  const westGable = new THREE.Mesh(westGableGeo, mats.stoneMat);
+  westGable.position.set(0, 0, 61.35);
+  westGable.castShadow = true;
+  westGable.receiveShadow = true;
+  cathedral.add(westGable);
+
+  // Solid limestone vault ceiling slab + flat leaded side walkways bridging the roof eaves to the inner faces of the North & South towers
+  addBox(cathedral, 16.4, 0.72, 12.2, 0, 32.85, 56.4, mats.vaultMat, false);
+  [-1, 1].forEach((side) => {
+    addBox(cathedral, 2.45, 0.65, 12.2, side * 7.2, 33.2, 56.4, mats.leadMat);
+  });
+
+  // Ornate Gothic Repoussé Lead Roof Ridge Cresting split cleanly around the Spire crossing (extending to West Gable)
+  const naveCrest = createRoofCresting(56.4, mats.spireLeadMat, mats.roofCrestingMat);
+  naveCrest.position.set(0, 43.1, 33.2);
   cathedral.add(naveCrest);
   const choirCrest = createRoofCresting(29, mats.spireLeadMat, mats.roofCrestingMat);
   choirCrest.position.set(0, 43.1, -25.5);
   cathedral.add(choirCrest);
 
-  // Lead Rainwater Gutters (Chéneaux en plomb) along the Nave & Choir eaves
+  // Lead Rainwater Gutters (Chéneaux en plomb) along the Nave, Narthex & Choir eaves
   [-1, 1].forEach((side) => {
-    addBox(cathedral, 0.56, 0.42, 92, side * 6.45, 33.18, 6, mats.leadMat);
+    addBox(cathedral, 0.56, 0.42, 101.6, side * 6.45, 33.18, 10.8, mats.leadMat);
   });
 
   // Lead-Clad Gothic Roof Dormers (Lucarnes de comble en plomb) along the Nave & Choir roof pitches
-  [46, 34, 22, 10, -16, -28].forEach((lz) => {
+  [54, 46, 34, 22, 10, -16, -28].forEach((lz) => {
     [-1, 1].forEach((side) => {
       const dormer = createLeadDormer(mats.leadMat, mats.roofLucarneMat);
       dormer.position.set(side * 4.55, 35.1, lz);
@@ -3598,19 +3615,33 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     tr.add(trCrestSeg);
   });
 
-  // Viollet-le-Duc Spire (La Flèche — 96 m) with Grounded Stepped Hip Pedestals for all 12 Apostles & 4 Evangelists
+  // Viollet-le-Duc Spire (La Flèche — 96 m) — Full High-Fidelity Lead Tracery, Scalloped Shingles & Sculpted Crockets
   const spire = new THREE.Group();
   spire.position.set(0, 41.5, 0);
   tr.add(spire);
 
-  // Heavy lower crossing drum extending deeply into the pitched lead roofs (local y = -5.5 .. 10.5)
-  const baseOct = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 4.9, 16.0, 8), mats.spireLeadMat);
+  // Heavy lower crossing drum clad in high-fidelity blind-tracery Gothic lead panels (local y = -5.5 .. 10.5)
+  const baseOctGeo = new THREE.CylinderGeometry(3.6, 4.9, 16.0, 8);
+  scaleRadialUVs(baseOctGeo, 8, 1);
+  const baseOct = new THREE.Mesh(baseOctGeo, mats.spireBaseDrumMat);
   baseOct.position.y = 2.5;
   baseOct.castShadow = true;
+  baseOct.receiveShadow = true;
   spire.add(baseOct);
 
+  // 8 Vertical molded lead corner ribs around the lower octagonal crossing drum
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const baseRib = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.24, 15.8, 6),
+      mats.leadMat
+    );
+    baseRib.position.set(Math.cos(a) * 4.28, 2.5, Math.sin(a) * 4.28);
+    spire.add(baseRib);
+  }
+
   // 4 Stepped Diagonal Hip Buttresses (Arêtiers) deeply rooted into the crossing roof valleys (y = -8.5)
-  // supporting every Apostle & Evangelist statue on solid architectural plinths
+  // clad in photographic standing-seam lead supporting every Apostle & Evangelist statue
   const apostleStepYs = [3.1, 1.55, 0.0];
   const apostleStepRs = [4.55, 5.85, 7.15];
   const roofRootY = -8.5;
@@ -3626,8 +3657,8 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     const cosA = Math.cos(a);
     const sinA = Math.sin(a);
 
-    // Continuous sloped lead hip spine connecting baseOct down into the crossing roof valley
-    const hipSpine = new THREE.Mesh(new THREE.BoxGeometry(5.6, 5.2, 1.25), mats.spireLeadMat);
+    // Continuous sloped standing-seam lead hip spine connecting baseOct down into the crossing roof valley
+    const hipSpine = new THREE.Mesh(new THREE.BoxGeometry(5.6, 5.2, 1.25), mats.leadMat);
     hipSpine.position.set(cosA * 6.2, -3.2, sinA * 6.2);
     hipSpine.rotation.y = -a;
     hipSpine.rotation.z = -0.58;
@@ -3642,7 +3673,7 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
 
       const stepPed = new THREE.Mesh(
         new THREE.BoxGeometry(1.38, pedH, 1.38),
-        mats.spireLeadMat
+        mats.leadMat
       );
       stepPed.position.set(cosA * r, roofRootY + pedH / 2, sinA * r);
       stepPed.rotation.y = -a;
@@ -3650,7 +3681,7 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
       spire.add(stepPed);
 
       const stepCap = new THREE.Mesh(
-        new THREE.BoxGeometry(1.52, 0.22, 1.52),
+        new THREE.BoxGeometry(1.56, 0.24, 1.56),
         mats.spireLeadMat
       );
       stepCap.position.set(cosA * r, topY - 0.1, sinA * r);
@@ -3665,8 +3696,6 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
         mats.bronzeMat
       );
       apostle.position.set(cosA * r, topY, sinA * r);
-      // Saint Thomas (Viollet-le-Duc) faces inward toward the spire admiring his work;
-      // the other 11 Apostles face outward blessing Paris
       if (isThomas) {
         apostle.rotation.y = -a - Math.PI / 2;
       } else {
@@ -3675,19 +3704,18 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
       spire.add(apostle);
     }
 
-    // Grounded Lower Evangelist Pedestal & Full 3D Sculpted Copper Tetramorph Symbol:
-    // k=0: Winged Angel (Matthew), k=1: Winged Lion (Mark), k=2: Winged Ox (Luke), k=3: Eagle (John)
+    // Grounded Lower Evangelist Pedestal & Full 3D Sculpted Copper Tetramorph Symbol
     const evR = 8.4;
     const evTopY = -1.65;
     const evPedH = evTopY - roofRootY;
 
-    const evPed = new THREE.Mesh(new THREE.BoxGeometry(1.45, evPedH, 1.55), mats.spireLeadMat);
+    const evPed = new THREE.Mesh(new THREE.BoxGeometry(1.45, evPedH, 1.55), mats.leadMat);
     evPed.position.set(cosA * evR, roofRootY + evPedH / 2, sinA * evR);
     evPed.rotation.y = -a;
     evPed.castShadow = true;
     spire.add(evPed);
 
-    const evCap = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.22, 1.7), mats.spireLeadMat);
+    const evCap = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.24, 1.72), mats.spireLeadMat);
     evCap.position.set(cosA * evR, evTopY - 0.08, sinA * evR);
     evCap.rotation.y = -a;
     spire.add(evCap);
@@ -3698,110 +3726,154 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     spire.add(tetramorph);
   }
 
-  // Openwork Octagonal Stage 1 with Repoussé Lead Tracery & embedded pointed Gothic Gablets (Gâbles)
+  // Openwork Octagonal Stage 1 with 1:1 per-face Photographic Repoussé Lead Gothic Tracery
   const stage1Geo = new THREE.CylinderGeometry(2.7, 3.3, 9.0, 8);
-  scaleRadialUVs(stage1Geo, 3, 1);
+  scaleRadialUVs(stage1Geo, 8, 1);
   const stage1 = new THREE.Mesh(stage1Geo, mats.spireStage1Mat);
   stage1.position.y = 14.5;
   stage1.castShadow = true;
+  stage1.receiveShadow = true;
   spire.add(stage1);
 
-  // Stage 1 base cornice ring supporting the 8 outer columns cleanly
+  // Stage 1 molded cornice collar supporting the 8 outer columns & pinnacles
   const stage1BaseRing = new THREE.Mesh(
-    new THREE.CylinderGeometry(3.65, 3.8, 0.85, 8),
-    mats.spireLeadMat
+    new THREE.CylinderGeometry(3.72, 3.88, 0.9, 8),
+    mats.leadMat
   );
   stage1BaseRing.position.y = 10.2;
   spire.add(stage1BaseRing);
 
+  const stage1TopRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.15, 2.88, 0.65, 8),
+    mats.leadMat
+  );
+  stage1TopRing.position.y = 19.0;
+  spire.add(stage1TopRing);
+
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const col = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.19, 0.23, 9.8, 6),
-      mats.spireLeadMat
+      new THREE.CylinderGeometry(0.19, 0.23, 9.8, 8),
+      mats.leadMat
     );
     col.position.set(Math.cos(a) * 3.15, 14.8, Math.sin(a) * 3.15);
     spire.add(col);
 
-    const pin = createPinnacle(4.0, 0.34, mats.spireLeadMat);
+    const pin = createPinnacle(4.2, 0.34, mats.leadMat);
     pin.position.set(Math.cos(a) * 3.15, 19.5, Math.sin(a) * 3.15);
     spire.add(pin);
 
-    // Pointed gothic gablet pulled inward and embedded cleanly into stage1 (zero air gap)
+    // Pointed gothic gablet with lead shingle relief embedded cleanly into each stage1 face
     const faceA = a + Math.PI / 8;
-    const gablet = createPointedGable(2.15, 3.4, 0.65, mats.spireLeadMat);
+    const gablet = createPointedGable(2.15, 3.5, 0.65, mats.spireBaseDrumMat);
     gablet.position.set(Math.cos(faceA) * 2.74, 17.5, Math.sin(faceA) * 2.74);
     gablet.rotation.y = Math.PI / 2 - faceA;
     spire.add(gablet);
   }
 
-  // Openwork Stage 2 with Repoussé Lead Drum Tracery & grounded corner colonnettes
+  // Openwork Stage 2 with 1:1 per-face Photographic Repoussé Lead Belfry Arcade
   const stage2Geo = new THREE.CylinderGeometry(1.85, 2.5, 7.5, 8);
-  scaleRadialUVs(stage2Geo, 3, 1);
+  scaleRadialUVs(stage2Geo, 8, 1);
   const stage2 = new THREE.Mesh(stage2Geo, mats.spireDrumStage2Mat);
   stage2.position.y = 22.8;
   stage2.castShadow = true;
+  stage2.receiveShadow = true;
   spire.add(stage2);
 
   const stage2Cornice = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.38, 2.15, 0.65, 8),
-    mats.spireLeadMat
+    new THREE.CylinderGeometry(2.42, 2.18, 0.68, 8),
+    mats.leadMat
   );
   stage2Cornice.position.y = 26.2;
   spire.add(stage2Cornice);
 
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
-    // Vertical colonnette rising from Stage 1 top (18.8) to Stage 2 cornice (26.2) under every pin2
     const col2 = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.17, 7.6, 6),
-      mats.spireLeadMat
+      new THREE.CylinderGeometry(0.14, 0.17, 7.6, 8),
+      mats.leadMat
     );
     col2.position.set(Math.cos(a) * 2.12, 22.6, Math.sin(a) * 2.12);
     spire.add(col2);
 
-    const pin2 = createPinnacle(3.0, 0.25, mats.spireLeadMat);
+    const pin2 = createPinnacle(3.1, 0.25, mats.leadMat);
     pin2.position.set(Math.cos(a) * 2.12, 26.25, Math.sin(a) * 2.12);
     spire.add(pin2);
   }
 
-  // Crocketed Spire Needle clad in Scalloped Lead Shingles (Écailles de plomb) rising to 96m
+  // Crocketed Spire Needle clad in Pure Scalloped Lead Shingles (Écailles de plomb) rising to 96m
   const needleGeo = new THREE.ConeGeometry(1.95, 24.5, 8);
-  scaleRadialUVs(needleGeo, 4, 2);
+  scaleRadialUVs(needleGeo, 8, 7);
   const needle = new THREE.Mesh(needleGeo, mats.spireShinglesMat);
   needle.position.y = 38.6;
   needle.castShadow = true;
+  needle.receiveShadow = true;
   spire.add(needle);
 
-  const crocketGeo = new THREE.SphereGeometry(0.18, 6, 6);
-  for (let h = 27.5; h <= 49.0; h += 2.2) {
+  // 8 Continuous 3D Tapered Molded Lead Edge Ribs (Arêtiers) climbing all 8 octagonal corners of the spire needle
+  const ribLen = Math.hypot(1.88, 24.4);
+  const ribTilt = Math.atan2(1.88, 24.4);
+  for (let j = 0; j < 8; j++) {
+    const a = (j / 8) * Math.PI * 2 + Math.PI / 8;
+    const ribHolder = new THREE.Group();
+    ribHolder.rotation.y = -a;
+    const ribMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.125, ribLen, 6),
+      mats.spireLeadMat
+    );
+    ribMesh.position.set(0.98, 38.6, 0);
+    ribMesh.rotation.z = ribTilt;
+    ribHolder.add(ribMesh);
+    spire.add(ribHolder);
+  }
+
+  // Sculpted Gothic Foliate Crockets (Crochets en plomb repoussé) climbing all 8 arêtiers in cohesive patinated lead
+  const crocketLeafShape = new THREE.Shape();
+  crocketLeafShape.moveTo(0, -0.12);
+  crocketLeafShape.quadraticCurveTo(0.19, -0.03, 0.26, 0.14);
+  crocketLeafShape.quadraticCurveTo(0.17, 0.24, 0.06, 0.17);
+  crocketLeafShape.lineTo(0, 0.07);
+  crocketLeafShape.closePath();
+  const crocketGeo = new THREE.ExtrudeGeometry(crocketLeafShape, {
+    depth: 0.085,
+    bevelEnabled: true,
+    bevelThickness: 0.02,
+    bevelSize: 0.02,
+    bevelSegments: 2,
+  });
+  crocketGeo.translate(0, 0, -0.0425);
+
+  for (let h = 27.6; h <= 49.0; h += 1.85) {
     const t = (h - 26.5) / 24.5;
-    const rad = 1.94 * (1 - t) + 0.14;
+    const rad = 1.9 * (1 - t) + 0.14;
+    const s = 1.0 - t * 0.44;
     for (let j = 0; j < 8; j++) {
-      const a = (j / 8) * Math.PI * 2;
+      const a = (j / 8) * Math.PI * 2 + Math.PI / 8;
       const crocket = new THREE.Mesh(crocketGeo, mats.spireLeadMat);
       crocket.position.set(Math.cos(a) * rad, h, Math.sin(a) * rad);
+      crocket.rotation.y = -a;
+      crocket.scale.setScalar(s);
       spire.add(crocket);
     }
   }
 
-  // Gilded Finial Orb, Crown of Thorns, Continuous Cross & 2024 Flame-Winged Golden Reliquary Rooster (Coq doré)
-  const finialOrb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), mats.goldMat);
+  // Refined Gilded Finial Orb, Slender Crown of Thorns, Continuous Cross & 2024 Flame-Winged Golden Reliquary Rooster
+  const finialOrb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), mats.goldMat);
   finialOrb.position.y = 50.85;
   spire.add(finialOrb);
 
-  const crown = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.14, 8, 18), mats.goldMat);
+  const crown = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.065, 8, 18), mats.goldMat);
   crown.rotation.x = Math.PI / 2;
-  crown.position.y = 50.95;
+  crown.position.y = 50.92;
   spire.add(crown);
 
   // Continuous golden cross shaft anchored deeply into the needle tip (50.3 .. 54.35)
-  addBox(spire, 0.18, 4.05, 0.18, 0, 52.32, 0, mats.goldMat);
-  addBox(spire, 1.65, 0.18, 0.18, 0, 52.85, 0, mats.goldMat);
+  addBox(spire, 0.16, 4.05, 0.16, 0, 52.32, 0, mats.goldMat);
+  addBox(spire, 1.55, 0.16, 0.16, 0, 52.85, 0, mats.goldMat);
 
-  // 2024 Golden Flame-Winged Rooster (Coq doré de Philippe Villeneuve) mounted on the cross apex spindle
+  // 2024 Golden Flame-Winged Rooster (Coq doré de Philippe Villeneuve) mounted cleanly on the cross apex spindle
   [0, Math.PI / 2].forEach((rotY) => {
-    const coqPanel = createRepeatedReliefPanel(1.75, 2.2, mats.coqDore2024Mat, 1, 1);
+    const coqPanel = createRepeatedReliefPanel(1.85, 2.35, mats.coqDore2024Mat, 1, 1);
     coqPanel.castShadow = false;
     coqPanel.position.set(0, 55.15, 0);
     coqPanel.rotation.y = rotY;
@@ -4728,11 +4800,33 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
   // AND 14th-Century Polychrome Sculpted Clôture du Chœur (outside, facing ambulatory!)
   [-1, 1].forEach((side) => {
     const inward = -side; // points toward center choir axis (x = 0)
-    // Solid oak choir wall structural core
-    addBox(furn, 0.82, 3.2, 22.0, side * 5.68, 1.68, -26.0, mats.darkWoodMat);
+    // Solid grained French oak choir wall structural core
+    addBox(furn, 0.82, 3.2, 22.0, side * 5.68, 1.68, -26.0, mats.naveOakWoodMat);
     // Molded oak & gilded dentil top cornice running the full 22m length
-    addBox(furn, 1.12, 0.18, 22.2, side * 5.56, 3.34, -26.0, mats.darkWoodMat);
+    addBox(furn, 1.12, 0.18, 22.2, side * 5.56, 3.34, -26.0, mats.naveOakWoodMat);
     addBox(furn, 1.18, 0.09, 22.24, side * 5.54, 3.46, -26.0, mats.goldMat);
+
+    // Sculpted Baroque carved oak end-cheeks (jouées) & gilded moldings capping both West & East choir stall ends
+    [
+      { z: -14.98, rotY: 0 },
+      { z: -37.02, rotY: Math.PI },
+    ].forEach(({ z: ez, rotY }) => {
+      const endCheek = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.76, 2.95),
+        mats.organCaseworkMat
+      );
+      endCheek.position.set(side * 5.68, 1.72, ez);
+      endCheek.rotation.y = rotY;
+      furn.add(endCheek);
+      addBox(furn, 0.86, 0.08, 0.06, side * 5.68, 3.22, ez, mats.goldMat, false);
+      addBox(furn, 0.86, 0.08, 0.06, side * 5.68, 0.24, ez, mats.goldMat, false);
+
+      // Prie-dieu end cheek panel facing the crossing & sanctuary
+      const pdEnd = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.78), mats.organCaseworkMat);
+      pdEnd.position.set(side * 4.38, 1.06, ez + (rotY === 0 ? -0.32 : 0.32));
+      pdEnd.rotation.y = rotY;
+      furn.add(pdEnd);
+    });
 
     // High-Fidelity Photographic 1710 Carved Oak Boiseries facing inward toward the High Altar & Choir
     const boiseriePanel = new THREE.Mesh(
@@ -4745,10 +4839,14 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     furn.add(boiseriePanel);
 
     // 3D Carved Oak Choir Seating Tier, Kneeling Desks (Prie-Dieu) & Rhythmic Stall Armrest Dividers
-    addBox(furn, 0.56, 0.48, 21.8, side * 5.02, 0.88, -26.0, mats.darkWoodMat, false);
-    addBox(furn, 0.58, 0.08, 21.8, side * 4.98, 1.14, -26.0, mats.darkWoodMat, false);
-    // Front choir prie-dieu reading desk rail facing the altar
-    addBox(furn, 0.36, 0.86, 21.4, side * 4.38, 1.06, -26.0, mats.darkWoodMat, false);
+    addBox(furn, 0.56, 0.48, 21.8, side * 5.02, 0.88, -26.0, mats.naveOakWoodMat, false);
+    addBox(furn, 0.58, 0.08, 21.8, side * 4.98, 1.14, -26.0, mats.naveOakWoodMat, false);
+    // Front choir prie-dieu reading desk rail facing the altar with carved oak front relief
+    addBox(furn, 0.36, 0.86, 21.4, side * 4.38, 1.06, -26.0, mats.naveOakWoodMat, false);
+    const pdFront = createRepeatedReliefPanel(21.2, 0.76, mats.organCaseworkMat, 8, 1);
+    pdFront.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    pdFront.position.set(side * 4.19, 1.06, -26.0);
+    furn.add(pdFront);
     addBox(furn, 0.44, 0.07, 21.44, side * 4.38, 1.5, -26.0, mats.goldMat, false);
     // Individual carved wooden misericord stall armrests every 1.2m
     for (let sz = -15.6; sz >= -36.4; sz -= 1.2) {
@@ -4760,7 +4858,7 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
         side * 5.02 + inward * 0.06,
         1.22,
         sz,
-        mats.darkWoodMat,
+        mats.naveOakWoodMat,
         false
       );
     }

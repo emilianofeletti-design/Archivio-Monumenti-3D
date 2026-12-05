@@ -32,6 +32,8 @@ interface TourGuidePanelProps {
   onStopTour: () => void;
   onStepTour: (delta: number) => void;
   onSelectStop: (index: number) => void;
+  tourStops?: TourStop[];
+  monumentTitle?: string;
 }
 
 export const TourGuidePanel: React.FC<TourGuidePanelProps> = ({
@@ -47,6 +49,8 @@ export const TourGuidePanel: React.FC<TourGuidePanelProps> = ({
   onStopTour,
   onStepTour,
   onSelectStop,
+  tourStops = GUIDED_TOUR_STOPS,
+  monumentTitle = 'Notre-Dame de Paris',
 }) => {
   const [activeTab, setActiveTab] = useState<GuideTab>('architecture');
   const [failedImg, setFailedImg] = useState<Record<string, boolean>>({});
@@ -56,10 +60,10 @@ export const TourGuidePanel: React.FC<TourGuidePanelProps> = ({
     ? tourStatus.stopIndex
     : Math.max(
         0,
-        GUIDED_TOUR_STOPS.findIndex((s) => s.id === viewedLandmarkId)
+        tourStops.findIndex((s) => s.id === viewedLandmarkId)
       );
 
-  const current: TourStop = GUIDED_TOUR_STOPS[activeIndex] ?? GUIDED_TOUR_STOPS[0];
+  const current: TourStop = tourStops[activeIndex] ?? tourStops[0];
 
   useEffect(() => {
     setSelectedGalleryIdx(0);
@@ -76,7 +80,7 @@ export const TourGuidePanel: React.FC<TourGuidePanelProps> = ({
 
   return (
     <aside
-      aria-label="Guida virtuale di Notre-Dame de Paris"
+      aria-label={`Guida virtuale di ${monumentTitle}`}
       className="pointer-events-auto w-full sm:w-[400px] max-h-[calc(100vh-235px)] flex flex-col bg-[#0d111a]/94 border border-[#e4c686]/32 rounded-xl shadow-2xl overflow-hidden"
     >
       {/* Compact Always-Readable Header Bar */}
@@ -84,7 +88,7 @@ export const TourGuidePanel: React.FC<TourGuidePanelProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 text-[11px]">
             <span className="font-mono tabular-nums text-[#e8cf97] font-semibold">
-              {String(activeIndex + 1).padStart(2, '0')}/{String(GUIDED_TOUR_STOPS.length).padStart(2, '0')}
+              {String(activeIndex + 1).padStart(2, '0')}/{String(tourStops.length).padStart(2, '0')}
             </span>
             <span aria-hidden="true" className="text-[#787062]">
               ·
@@ -327,11 +331,11 @@ export const TourGuidePanel: React.FC<TourGuidePanelProps> = ({
           {/* Interactive Exterior & Interior Itinerary Selector */}
           <div className="pt-2 border-t border-[#e4c686]/15">
             <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-[#b5ac9c] mb-1.5">
-              <span>Itinerario completo ({GUIDED_TOUR_STOPS.length} tappe)</span>
+              <span>Itinerario completo ({tourStops.length} tappe)</span>
               <span>Esterno · Interno</span>
             </div>
             <div className="grid grid-cols-6 gap-1">
-              {GUIDED_TOUR_STOPS.map((stop, idx) => {
+              {tourStops.map((stop, idx) => {
                 const isSelected = idx === activeIndex;
                 return (
                   <button

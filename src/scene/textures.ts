@@ -70,6 +70,7 @@ export interface MaterialLibrary {
   roofLucarneMat: THREE.MeshStandardMaterial;
   croixChevetMat: THREE.MeshStandardMaterial;
   coqDore2024Mat: THREE.MeshStandardMaterial;
+  spireBaseDrumMat: THREE.MeshStandardMaterial;
   spireStage1Mat: THREE.MeshStandardMaterial;
   spireDrumStage2Mat: THREE.MeshStandardMaterial;
   spireShinglesMat: THREE.MeshStandardMaterial;
@@ -764,7 +765,7 @@ function createStatueReliefMaterial(
     const bgG = bgCount > 10 ? bgGSum / bgCount : 20;
     const bgB = bgCount > 10 ? bgBSum / bgCount : 22;
     const bgLum = (bgR * 0.299 + bgG * 0.587 + bgB * 0.114) / 255;
-    const slateLumCutoff = materialKind === 'copper' ? 0.26 : Math.max(0.36, bgLum + 0.14);
+    const slateLumCutoff = materialKind === 'copper' ? 0.26 : Math.max(0.42, bgLum + 0.16);
 
     const isBgPixel = (px: number, py: number): boolean => {
       const idx = (py * w + px) * 4;
@@ -774,11 +775,11 @@ function createStatueReliefMaterial(
       const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
       const chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
       const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
-      if (lum < 0.16) return true;
-      if (dist < 44 && chroma < 0.075 && (materialKind === 'copper' ? lum < 0.26 : r - b < 14)) {
+      if (lum < 0.17) return true;
+      if (dist < 56 && chroma < 0.085 && (materialKind === 'copper' ? lum < 0.27 : r - b < 15)) {
         return true;
       }
-      if (materialKind !== 'copper' && lum < slateLumCutoff && chroma < 0.055 && r - b < 11) {
+      if (materialKind !== 'copper' && lum < slateLumCutoff && chroma < 0.062 && r - b < 12) {
         return true;
       }
       return false;
@@ -793,8 +794,8 @@ function createStatueReliefMaterial(
       const chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
       const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
       return (
-        (dist < 62 && chroma < 0.09) ||
-        (lum < Math.max(0.46, bgLum + 0.19) && chroma < 0.07 && (materialKind === 'copper' || r - b < 14))
+        (dist < 70 && chroma < 0.105 && (materialKind === 'copper' || r - b < 17)) ||
+        (lum < Math.max(0.49, bgLum + 0.21) && chroma < 0.078 && (materialKind === 'copper' || r - b < 15))
       );
     };
 
@@ -842,7 +843,10 @@ function createStatueReliefMaterial(
       if (materialKind === 'copper') {
         return lum < 0.12 && chroma < 0.04;
       }
-      return dist < 32 && chroma < 0.048 && r - b < 9 && lum < Math.max(0.38, bgLum + 0.12);
+      return (
+        (dist < 48 && chroma < 0.068 && r - b < 11 && lum < Math.max(0.43, bgLum + 0.15)) ||
+        (lum < 0.19 && chroma < 0.05)
+      );
     };
     for (let y = 2; y < h - 2; y++) {
       for (let x = 2; x < w - 2; x++) {
@@ -860,8 +864,9 @@ function createStatueReliefMaterial(
       }
     }
 
-    // 2-pass dark/gray edge fringe erosion adjacent to keyed background
-    for (let erodePass = 0; erodePass < 2; erodePass++) {
+    // 3-pass dark/gray edge fringe erosion adjacent to keyed background (2 passes for copper)
+    const erodePasses = materialKind === 'copper' ? 2 : 3;
+    for (let erodePass = 0; erodePass < erodePasses; erodePass++) {
       const fringeMask = new Uint8Array(w * h);
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
@@ -3267,10 +3272,10 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
     new THREE.MeshStandardMaterial({
       map: leadSet.map,
       normalMap: leadSet.normalMap,
-      normalScale: new THREE.Vector2(0.42, 0.42),
-      color: 0xbac4cd,
-      roughness: 0.44,
-      metalness: 0.62,
+      normalScale: new THREE.Vector2(0.52, 0.52),
+      color: 0x6f7d8b,
+      roughness: 0.5,
+      metalness: 0.5,
     })
   );
 
@@ -3998,11 +4003,15 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
 
   const coqDore2024Mat = createExteriorArchitecturalReliefMaterial(
     roofLucarnesCroixCoqUrl,
-    [0.66, 0.08, 0.29, 0.88],
+    [0.665, 0.095, 0.28, 0.875],
     {
       width: 512,
       height: 640,
       keyOutDarkHoles: true,
+      borderKeyOnly: false,
+      darkBgLumMax: 0.14,
+      darkBgChromaLumMax: 0.24,
+      edgeFringeLumMax: 0.28,
       normalStrength: 3.0,
     },
     anisotropy,
@@ -4014,52 +4023,75 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
   coqDore2024Mat.emissive = new THREE.Color(0x3a2600);
   coqDore2024Mat.emissiveIntensity = 0.22;
 
-  const spireStage1Mat = createExteriorArchitecturalReliefMaterial(
+  const spireBaseDrumMat = createExteriorArchitecturalReliefMaterial(
     spireLeadTraceryShinglesUrl,
-    [0.04, 0.02, 0.27, 0.95],
+    [0.375, 0.48, 0.25, 0.48],
     {
       width: 512,
-      height: 768,
-      normalStrength: 3.0,
+      height: 512,
+      tileable: true,
+      normalStrength: 3.3,
     },
     anisotropy,
     trackTex,
     trackMat
   );
-  spireStage1Mat.metalness = 0.58;
-  spireStage1Mat.roughness = 0.44;
+  spireBaseDrumMat.color = new THREE.Color(0x52606f);
+  spireBaseDrumMat.metalness = 0.48;
+  spireBaseDrumMat.roughness = 0.52;
+
+  const spireStage1Mat = createExteriorArchitecturalReliefMaterial(
+    spireLeadTraceryShinglesUrl,
+    [0.055, 0.03, 0.252, 0.94],
+    {
+      width: 512,
+      height: 768,
+      tileable: true,
+      normalStrength: 3.4,
+    },
+    anisotropy,
+    trackTex,
+    trackMat
+  );
+  spireStage1Mat.color = new THREE.Color(0x546271);
+  spireStage1Mat.metalness = 0.48;
+  spireStage1Mat.roughness = 0.52;
 
   const spireDrumStage2Mat = createExteriorArchitecturalReliefMaterial(
     spireLeadTraceryShinglesUrl,
-    [0.36, 0.02, 0.28, 0.95],
+    [0.382, 0.03, 0.236, 0.43],
     {
       width: 512,
-      height: 768,
-      normalStrength: 3.0,
+      height: 512,
+      tileable: true,
+      normalStrength: 3.4,
     },
     anisotropy,
     trackTex,
     trackMat
   );
-  spireDrumStage2Mat.metalness = 0.58;
-  spireDrumStage2Mat.roughness = 0.44;
+  spireDrumStage2Mat.color = new THREE.Color(0x546271);
+  spireDrumStage2Mat.metalness = 0.48;
+  spireDrumStage2Mat.roughness = 0.52;
 
   const spireShinglesMat = createExteriorArchitecturalReliefMaterial(
     spireLeadTraceryShinglesUrl,
-    [0.68, 0.02, 0.29, 0.95],
+    [0.792, 0.345, 0.08, 0.265],
     {
-      width: 512,
-      height: 768,
-      repeatX: 2,
-      repeatY: 3,
-      normalStrength: 3.0,
+      width: 384,
+      height: 512,
+      tileable: true,
+      repeatX: 1,
+      repeatY: 1,
+      normalStrength: 3.4,
     },
     anisotropy,
     trackTex,
     trackMat
   );
-  spireShinglesMat.metalness = 0.6;
-  spireShinglesMat.roughness = 0.42;
+  spireShinglesMat.color = new THREE.Color(0x465463);
+  spireShinglesMat.metalness = 0.46;
+  spireShinglesMat.roughness = 0.56;
 
   // High-Fidelity Sanctuary, 2024 Bardet High Altar, 1723 Baroque Vœu de Louis XIII,
   // Couturier Croix Glorieuse, Carved Oak Choir Stalls & Wrought-Iron Sanctuary Grilles
@@ -4728,6 +4760,7 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
     roofLucarneMat,
     croixChevetMat,
     coqDore2024Mat,
+    spireBaseDrumMat,
     spireStage1Mat,
     spireDrumStage2Mat,
     spireShinglesMat,

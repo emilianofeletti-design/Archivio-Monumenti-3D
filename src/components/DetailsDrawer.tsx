@@ -7,30 +7,33 @@ interface DetailsDrawerProps {
   selectedDetailId: string;
   onSelectDetail: (detail: ArchitecturalDetail) => void;
   onClose: () => void;
+  details?: ArchitecturalDetail[];
+  monumentTitle?: string;
 }
 
 export const DetailsDrawer: React.FC<DetailsDrawerProps> = ({
   selectedDetailId,
   onSelectDetail,
   onClose,
+  details = ARCHITECTURAL_DETAILS,
+  monumentTitle = 'Notre-Dame de Paris',
 }) => {
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   const currentIndex = Math.max(
     0,
-    ARCHITECTURAL_DETAILS.findIndex((d) => d.id === selectedDetailId)
+    details.findIndex((d) => d.id === selectedDetailId)
   );
-  const current = ARCHITECTURAL_DETAILS[currentIndex] ?? ARCHITECTURAL_DETAILS[0];
+  const current = details[currentIndex] ?? details[0];
 
   const handleStep = (delta: number) => {
-    const nextIdx =
-      (currentIndex + delta + ARCHITECTURAL_DETAILS.length) % ARCHITECTURAL_DETAILS.length;
-    onSelectDetail(ARCHITECTURAL_DETAILS[nextIdx]);
+    const nextIdx = (currentIndex + delta + details.length) % details.length;
+    onSelectDetail(details[nextIdx]);
   };
 
   return (
     <aside
-      aria-label="Particolari architettonici di Notre-Dame de Paris"
+      aria-label={`Particolari architettonici di ${monumentTitle}`}
       className="pointer-events-auto w-full sm:w-[390px] max-h-[calc(100vh-225px)] flex flex-col bg-[#0d111a]/95 border border-[#e4c686]/32 rounded-xl shadow-2xl overflow-hidden"
     >
       {/* Header */}
@@ -41,7 +44,7 @@ export const DetailsDrawer: React.FC<DetailsDrawerProps> = ({
           </h2>
           <p className="text-[11px] text-[#b9b09f] mt-0.5 tabular-nums">
             {String(currentIndex + 1).padStart(2, '0')} /{' '}
-            {String(ARCHITECTURAL_DETAILS.length).padStart(2, '0')} · Confronto fotografico e 3D
+            {String(details.length).padStart(2, '0')} · Confronto fotografico e 3D
           </p>
         </div>
         <button
@@ -130,7 +133,7 @@ export const DetailsDrawer: React.FC<DetailsDrawerProps> = ({
         {/* Thumbnail Filmstrip Selector */}
         <div className="pt-2 border-t border-[#e4c686]/15">
           <div className="grid grid-cols-6 gap-1.5">
-            {ARCHITECTURAL_DETAILS.map((item, index) => {
+            {details.map((item, index) => {
               const active = item.id === current.id;
               return (
                 <button

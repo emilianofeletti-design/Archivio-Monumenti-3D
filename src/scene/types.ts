@@ -36,8 +36,8 @@ export interface CameraFocusTarget {
   toastLabel: string;
 }
 
-export interface PresetConfig extends CameraFocusTarget {
-  id: PresetId;
+export interface PresetConfig<TId extends string = string> extends CameraFocusTarget {
+  id: TId;
   shortLabel: string;
 }
 
