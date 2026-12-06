@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { FirenzeExperience } from './components/FirenzeExperience';
 import { LandingPage } from './components/LandingPage';
 import { NotreDameExperience } from './components/NotreDameExperience';
 import { PantheonExperience } from './components/PantheonExperience';
@@ -32,6 +33,13 @@ export default function App() {
   }
 
   switch (activeSession.monumentId) {
+    case 'santa-maria-del-fiore':
+      return (
+        <FirenzeExperience
+          autoStartTour={activeSession.autoStartTour}
+          onExitToCatalog={handleExitToCatalog}
+        />
+      );
     case 'pantheon-roma':
       return (
         <PantheonExperience

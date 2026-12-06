@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUpRight, Compass, Headphones, Layers, MapPin, X } from
 import {
   METHOD_PLATES,
   MONUMENTS_CATALOG,
+  getCatalogSnapshot,
   type MonumentEntry,
 } from '../data/monuments';
 import { resolveAssetUrl } from '../utils/assetUrl';
@@ -47,18 +48,35 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
   const [filter, setFilter] = useState<CatalogFilter>('all');
   const [selectedDossier, setSelectedDossier] = useState<MonumentEntry | null>(null);
 
-  const flagship = MONUMENTS_CATALOG[0];
-  const upcomingCount = MONUMENTS_CATALOG.filter((m) => m.status === 'upcoming').length;
-  const availableCount = MONUMENTS_CATALOG.filter((m) => m.status === 'available').length;
+  const snapshot = useMemo(() => getCatalogSnapshot(MONUMENTS_CATALOG), []);
+  const {
+    totalCount,
+    availableMonuments: allAvailable,
+    availableCount,
+    upcomingCount,
+    editionCode,
+    featuredMonument,
+    citiesSummary,
+    totalTourStops,
+    totalDetailPlates,
+    totalStructuresCount,
+  } = snapshot;
 
-  const filteredMonuments = useMemo(() => {
-    if (filter === 'all') return MONUMENTS_CATALOG;
-    return MONUMENTS_CATALOG.filter((m) => m.status === filter);
-  }, [filter]);
+  // Present newest / featured active monuments first so every update appears immediately
+  const orderedAvailable = useMemo(() => {
+    const rest = allAvailable.filter((m) => m.id !== featuredMonument.id).reverse();
+    return featuredMonument.status === 'available' ? [featuredMonument, ...rest] : allAvailable;
+  }, [allAvailable, featuredMonument]);
 
-  const availableMonuments = filteredMonuments.filter((m) => m.status === 'available');
-  const upcomingMonuments = filteredMonuments.filter((m) => m.status === 'upcoming');
-  const pantheon = MONUMENTS_CATALOG.find((m) => m.id === 'pantheon-roma');
+  const availableMonuments = useMemo(
+    () => (filter === 'upcoming' ? [] : orderedAvailable),
+    [filter, orderedAvailable]
+  );
+
+  const upcomingMonuments = useMemo(
+    () => (filter === 'available' ? [] : snapshot.upcomingMonuments),
+    [filter, snapshot.upcomingMonuments]
+  );
 
   useEffect(() => {
     if (!selectedDossier) return;
@@ -76,7 +94,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
       id="top"
       className="h-full w-full overflow-y-auto overflow-x-hidden bg-[#F8F5EF] text-[#1C1917] scroll-smooth"
     >
-      {/* Top Bar Contract: 1-row, 3 zones (Wordmark — 4 concise single-line links — 1 primary CTA) */}
+      {/* Top Bar Contract: 1-row, 3 zones (Wordmark — concise single-line links — 1 primary CTA) */}
       <header className="sticky top-0 z-30 h-16 bg-[#F8F5EF]/95 border-b border-[#DED6C7]">
         <div className="mx-auto flex h-full max-w-[1280px] items-center justify-between gap-8 px-6 lg:px-10">
           <a
@@ -94,13 +112,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
               href="#collezione"
               className="hover:text-[#1C1917] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              Collezione
+              Collezione ({availableCount})
             </a>
             <a
-              href="#notre-dame"
+              href={`#${featuredMonument.id}`}
               className="hover:text-[#1C1917] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              Notre-Dame
+              {featuredMonument.shortTitle ?? featuredMonument.title}
             </a>
             <a
               href="#metodo"
@@ -108,17 +126,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
             >
               Metodo 3D
             </a>
-            <a
-              href="#prossime-opere"
-              className="hover:text-[#1C1917] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-            >
-              Prossime Opere
-            </a>
+            {upcomingCount > 0 && (
+              <a
+                href="#prossime-opere"
+                className="hover:text-[#1C1917] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+              >
+                Prossime Opere
+              </a>
+            )}
           </nav>
 
           <button
             type="button"
-            onClick={() => onEnterMonument(flagship.id, false)}
+            onClick={() => onEnterMonument(featuredMonument.id, false)}
             className="inline-flex items-center gap-2 rounded-md bg-[#1C1917] px-4 py-2.5 text-xs sm:text-sm font-medium text-[#F8F5EF] hover:bg-[#332E2A] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A5A24]"
           >
             <span>Entra in 3D</span>
@@ -135,7 +155,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
             <div className="lg:col-span-5 flex flex-col justify-between py-1">
               <div>
                 <p className="text-xs font-medium tracking-wider text-[#6E655A]">
-                  Collezione Architettonica · Edizione 02 · Scala reale 1:1
+                  Collezione Architettonica · Edizione {editionCode} · Scala reale 1:1
                 </p>
 
                 <h1 className="mt-4 font-display text-[clamp(2.15rem,3.6vw,3.35rem)] font-semibold leading-[1.12] tracking-tight text-[#1C1917] [text-wrap:balance]">
@@ -144,13 +164,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
 
                 <p className="mt-5 max-w-prose text-[15px] sm:text-base leading-relaxed text-[#464039]">
                   Un archivio digitale dedicato alla ricostruzione tridimensionale fedele dei grandi
-                  monumenti europei. Esplora subito la{' '}
-                  <strong className="font-semibold text-[#1C1917]">
-                    Cattedrale di Notre-Dame de Paris
-                  </strong>{' '}
-                  e il{' '}
-                  <strong className="font-semibold text-[#1C1917]">Pantheon di Roma</strong>,
-                  navigabili liberamente in scala 1:1 o accompagnati dalla guida vocale italiana.
+                  monumenti europei. Esplora subito{' '}
+                  {orderedAvailable.map((monument, index) => {
+                    const isLast = index === orderedAvailable.length - 1;
+                    const isPenultimate = index === orderedAvailable.length - 2;
+                    return (
+                      <React.Fragment key={monument.id}>
+                        <strong className="font-semibold text-[#1C1917]">
+                          {monument.title} ({monument.city})
+                        </strong>
+                        {!isLast && (isPenultimate ? ' e ' : ', ')}
+                      </React.Fragment>
+                    );
+                  })}
+                  , navigabili in scala 1:1 con guida vocale italiana.
                 </p>
               </div>
 
@@ -158,21 +185,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
                 <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => onEnterMonument(pantheon ? pantheon.id : flagship.id, false)}
+                    onClick={() => onEnterMonument(featuredMonument.id, false)}
                     className="inline-flex items-center justify-center gap-2.5 rounded-md bg-[#8A5A24] px-6 py-3 text-sm font-semibold text-[#FBF9F5] hover:bg-[#71481B] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1917]"
                   >
                     <Compass className="w-4 h-4" aria-hidden="true" />
-                    <span>Esplora Pantheon di Roma</span>
+                    <span>Esplora {featuredMonument.shortTitle ?? featuredMonument.title}</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => onEnterMonument(flagship.id, false)}
-                    className="inline-flex items-center justify-center gap-2 rounded-md border border-[#C9BFA9] bg-[#F3EEE4] px-5 py-3 text-sm font-medium text-[#1C1917] hover:bg-[#E9E2D4] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A5A24]"
+                  <a
+                    href="#collezione"
+                    className="inline-flex items-center justify-center gap-2 rounded-md border border-[#C9BFA9] bg-[#F3EEE4] px-5 py-3 text-sm font-medium text-[#1C1917] hover:bg-[#E9E2D4] transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A5A24]"
                   >
                     <ArrowRight className="w-4 h-4 text-[#8A5A24]" aria-hidden="true" />
-                    <span>Esplora Notre-Dame 3D</span>
-                  </button>
+                    <span>Scegli tra {availableCount} monumenti 3D</span>
+                  </a>
                 </div>
 
                 <p className="mt-3.5 text-xs text-[#6E655A]">
@@ -186,39 +212,39 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
             <figure className="lg:col-span-7 flex flex-col">
               <div className="relative flex-1 min-h-[280px] sm:min-h-[380px] overflow-hidden rounded-lg border border-[#DED6C7] bg-[#E8E1D5]">
                 <ImageWithFallback
-                  src={flagship.imageUrl}
-                  alt={flagship.imageAlt}
-                  fallbackTitle={flagship.title}
+                  src={featuredMonument.imageUrl}
+                  alt={featuredMonument.imageAlt}
+                  fallbackTitle={featuredMonument.title}
                   className="h-full w-full lg:h-full object-cover object-center"
                 />
               </div>
               <figcaption className="mt-2.5 flex items-center justify-between gap-4 text-xs text-[#645C52]">
-                <span className="italic">{flagship.imageCaption}</span>
+                <span className="italic">{featuredMonument.imageCaption}</span>
                 <span className="font-mono tabular-nums shrink-0 text-[#7A7064]">
-                  {flagship.accessionCode}
+                  {featuredMonument.accessionCode} · In evidenza
                 </span>
               </figcaption>
             </figure>
           </div>
 
-          {/* Full-Width Operational & Quantitative Proof Ribbon (below hero split) */}
+          {/* Full-Width Operational & Quantitative Proof Ribbon (automatically derived from catalog) */}
           <dl className="mt-10 grid grid-cols-2 lg:grid-cols-4 border-y border-[#DED6C7] divide-y lg:divide-y-0 lg:divide-x divide-[#DED6C7]">
             <div className="py-4 lg:pr-6">
               <dt className="text-xs text-[#6E655A]">Scala reale modellata</dt>
               <dd className="mt-1 font-mono text-lg font-medium tabular-nums text-[#1C1917]">
-                1:1 · Parigi &amp; Roma
+                1:1 · {citiesSummary}
               </dd>
             </div>
             <div className="py-4 lg:px-6">
               <dt className="text-xs text-[#6E655A]">Percorsi con voce italiana</dt>
               <dd className="mt-1 font-mono text-lg font-medium tabular-nums text-[#1C1917]">
-                21 tappe guidate
+                {totalTourStops} tappe guidate
               </dd>
             </div>
             <div className="py-4 lg:px-6">
-              <dt className="text-xs text-[#6E655A]">Rilievi e tavole fotografiche</dt>
+              <dt className="text-xs text-[#6E655A]">Schede e corpi architettonici</dt>
               <dd className="mt-1 font-mono text-lg font-medium tabular-nums text-[#1C1917]">
-                42 tavole ad alta resa
+                {totalDetailPlates} schede · {totalStructuresCount} complessi 3D
               </dd>
             </div>
             <div className="py-4 lg:pl-6">
@@ -245,7 +271,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
                   Strutture disponibili e prossime edizioni
                 </h2>
                 <p className="mt-2 max-w-2xl text-sm sm:text-[15px] leading-relaxed text-[#524B42]">
-                  La piattaforma è progettata come catalogo modulare: seleziona un monumento attivo
+                  Catalogo dinamico aggiornato automaticamente: seleziona un monumento attivo
                   per entrare immediatamente nello spazio 3D o consulta le schede delle prossime
                   ricostruzioni.
                 </p>
@@ -259,7 +285,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
               >
                 {(
                   [
-                    { id: 'all', label: `Tutti (${MONUMENTS_CATALOG.length})` },
+                    { id: 'all', label: `Tutti (${totalCount})` },
                     { id: 'available', label: `Disponibili (${availableCount})` },
                     { id: 'upcoming', label: `In preparazione (${upcomingCount})` },
                   ] as Array<{ id: CatalogFilter; label: string }>
@@ -285,14 +311,38 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
               </div>
             </div>
 
+            {/* Live Quick-Jump Strip for All Active Monuments */}
+            {orderedAvailable.length > 0 && filter !== 'upcoming' && (
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#DED6C7] pb-5 text-xs">
+                <span className="font-medium text-[#645C52]">
+                  Accesso rapido modelli attivi:
+                </span>
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                  {orderedAvailable.map((monument) => (
+                    <a
+                      key={monument.id}
+                      href={`#${monument.id}`}
+                      className="inline-flex items-center gap-2 font-medium text-[#1C1917] hover:text-[#8A5A24] transition-colors"
+                    >
+                      <span className="font-mono tabular-nums text-[#8A5A24]">
+                        {monument.accessionCode}
+                      </span>
+                      <span>{monument.shortTitle ?? monument.title}</span>
+                      <span className="text-[#6E655A]">({monument.city})</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Available Interactive 3D Monument Spreads */}
             {availableMonuments.length > 0 && (
               <div className="mt-10 space-y-8">
                 {availableMonuments.map((monument) => (
                   <article
                     key={monument.id}
-                    id={monument.id === 'notre-dame-de-paris' ? 'notre-dame' : monument.id}
-                    className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 rounded-lg border border-[#D5CCB9] bg-[#FBF9F5] p-6 lg:p-8"
+                    id={monument.id}
+                    className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 rounded-lg border border-[#D5CCB9] bg-[#FBF9F5] p-6 lg:p-8 scroll-mt-24"
                   >
                     <div className="lg:col-span-6 flex flex-col justify-between">
                       <div>
@@ -306,6 +356,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
                           <span>
                             {monument.city}, {monument.country}
                           </span>
+                          {typeof monument.tourStopsCount === 'number' &&
+                            typeof monument.detailPlatesCount === 'number' && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-mono tabular-nums">
+                                  {monument.tourStopsCount} tappe · {monument.detailPlatesCount}{' '}
+                                  schede
+                                </span>
+                              </>
+                            )}
                         </div>
 
                         <h3 className="mt-3 font-display text-2xl sm:text-3xl font-semibold text-[#1C1917]">
@@ -317,7 +377,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
                           {monument.summary}
                         </p>
 
-                        <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[#E6DFD2] pt-5">
+                        {monument.structures && monument.structures.length > 0 && (
+                          <div className="mt-5 border-t border-[#E6DFD2] pt-4">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6E655A]">
+                              Strutture e complessi 3D inclusi
+                            </p>
+                            <ul className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-1.5 text-xs text-[#2F2A24]">
+                              {monument.structures.map((structure) => (
+                                <li key={structure} className="flex items-start gap-2">
+                                  <span aria-hidden="true" className="text-[#8A5A24] font-semibold">
+                                    ·
+                                  </span>
+                                  <span>{structure}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[#E6DFD2] pt-5">
                           {monument.specs.map((spec) => (
                             <div key={spec.label}>
                               <dt className="text-xs text-[#6E655A]">{spec.label}</dt>
@@ -385,10 +463,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
 
             {/* Upcoming / Expandable Monument Grid */}
             {upcomingMonuments.length > 0 && (
-              <div id="prossime-opere" className="mt-12">
+              <div id="prossime-opere" className="mt-12 scroll-mt-24">
                 <div className="mb-6 flex items-baseline justify-between gap-4">
                   <h3 className="font-display text-lg font-semibold text-[#1C1917]">
-                    Prossime architetture in programma
+                    Prossime architetture in programma ({upcomingMonuments.length})
                   </h3>
                   <span className="text-xs text-[#6E655A]">
                     Seleziona un monumento per la scheda monografica
@@ -399,6 +477,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
                   {upcomingMonuments.map((monument) => (
                     <article
                       key={monument.id}
+                      id={monument.id}
                       className="group flex flex-col justify-between rounded-lg border border-[#D8CFC0] bg-[#FBF9F5] overflow-hidden transition-colors hover:border-[#B9AC96]"
                     >
                       <div>
@@ -458,7 +537,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
         </section>
 
         {/* 3. METHODOLOGY & ARCHIVAL PLATES */}
-        <section id="metodo" className="border-t border-[#DED6C7] bg-[#F8F5EF] py-16 lg:py-20">
+        <section
+          id="metodo"
+          className="border-t border-[#DED6C7] bg-[#F8F5EF] py-16 lg:py-20 scroll-mt-20"
+        >
           <div className="mx-auto max-w-[1280px] px-6 lg:px-10">
             <div className="max-w-2xl">
               <p className="text-xs font-medium tracking-wider text-[#6E655A]">
@@ -506,7 +588,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
               Archivio Monumenti 3D
             </p>
             <p className="mt-1 text-xs text-[#645C52]">
-              Collezione interattiva di architetture storiche in scala reale 1:1.
+              Collezione interattiva di architetture storiche in scala reale 1:1 · Edizione{' '}
+              {editionCode} ({availableCount} opere attive).
             </p>
           </div>
 
@@ -517,18 +600,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
             <a href="#metodo" className="hover:text-[#1C1917] transition-colors">
               Metodo 3D
             </a>
-            <button
-              type="button"
-              onClick={() => onEnterMonument(flagship.id, false)}
-              className="text-[#8A5A24] hover:text-[#6B4316] transition-colors cursor-pointer"
-            >
-              Apri Notre-Dame de Paris 3D
-            </button>
+            {orderedAvailable.map((monument) => (
+              <button
+                key={monument.id}
+                type="button"
+                onClick={() => onEnterMonument(monument.id, false)}
+                className="text-[#8A5A24] hover:text-[#6B4316] transition-colors cursor-pointer"
+              >
+                {monument.shortTitle ?? monument.title} 3D
+              </button>
+            ))}
           </div>
         </div>
       </footer>
 
-      {/* MUSEUM ACCESSION DOSSIER MODAL (Every card has a real, complete experience) */}
+      {/* MUSEUM ACCESSION DOSSIER MODAL */}
       {selectedDossier && (
         <div
           role="dialog"
@@ -604,6 +690,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
                   ))}
                 </dl>
 
+                {selectedDossier.structures && selectedDossier.structures.length > 0 && (
+                  <div className="mt-5 border-b border-[#E5DDD0] pb-5">
+                    <h4 className="text-sm font-semibold text-[#1C1917]">
+                      Complessi e strutture incluse nel modello
+                    </h4>
+                    <ul className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-[#3E3831]">
+                      {selectedDossier.structures.map((structure) => (
+                        <li key={structure} className="flex items-start gap-2">
+                          <span aria-hidden="true" className="text-[#8A5A24] font-semibold">
+                            ·
+                          </span>
+                          <span>{structure}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
                 <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
                   <div>
                     <h4 className="text-sm font-semibold text-[#1C1917]">
@@ -677,11 +781,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterMonument }) => 
                         type="button"
                         onClick={() => {
                           setSelectedDossier(null);
-                          onEnterMonument(flagship.id, false);
+                          onEnterMonument(featuredMonument.id, false);
                         }}
                         className="inline-flex items-center gap-2 rounded-md bg-[#1C1917] px-5 py-2.5 text-sm font-medium text-[#FBF9F5] hover:bg-[#332E2A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        <span>Esplora ora Notre-Dame 3D</span>
+                        <span>
+                          Esplora ora {featuredMonument.shortTitle ?? featuredMonument.title} 3D
+                        </span>
                         <ArrowRight className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
