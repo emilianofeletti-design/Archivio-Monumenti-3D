@@ -640,7 +640,8 @@ function processStudioSculptureImage(
   const bgG = bgCount > 8 ? bgGSum / bgCount : isLightBgMode ? 230 : 25;
   const bgB = bgCount > 8 ? bgBSum / bgCount : isLightBgMode ? 222 : 27;
   const bgLum = (bgR * 0.299 + bgG * 0.587 + bgB * 0.114) / 255;
-  const slateLumCutoff = isCopper ? 0.26 : Math.max(0.32, bgLum + 0.11);
+  const isDarkSculpture = isCopper || materialKind === 'bronze';
+  const slateLumCutoff = isDarkSculpture ? Math.min(0.18, bgLum + 0.05) : Math.max(0.28, bgLum + 0.09);
 
   const isBgPixel = (px: number, py: number): boolean => {
     const idx = (py * w + px) * 4;
@@ -655,9 +656,17 @@ function processStudioSculptureImage(
       if (dist < 28 && lum > Math.max(0.75, bgLum - 0.12) && chroma < 0.10) return true;
       return false;
     }
-    if (lum < 0.15) return true;
-    if (dist < 42 && chroma < (isCopper ? 0.08 : 0.055) && (isCopper ? lum < 0.27 : r - b < 11)) return true;
-    if (!isCopper && lum < slateLumCutoff && chroma < 0.045 && r - b < 8) return true;
+    if (lum < 0.125 && chroma < 0.035) return true;
+    if (
+      dist < (isDarkSculpture ? 24 : 36) &&
+      chroma < (isDarkSculpture ? 0.035 : 0.048) &&
+      Math.abs(r - b) < (isDarkSculpture ? 7 : 10)
+    ) {
+      return true;
+    }
+    if (!isDarkSculpture && lum < slateLumCutoff && chroma < 0.038 && Math.abs(r - b) < 7) {
+      return true;
+    }
     return false;
   };
 
@@ -672,9 +681,12 @@ function processStudioSculptureImage(
     if (isLightBgMode) {
       return dist < 38 && lum > Math.max(0.70, bgLum - 0.18) && chroma < 0.12;
     }
+    if (isDarkSculpture) {
+      return dist < 30 && chroma < 0.042 && Math.abs(r - b) < 8 && lum < bgLum + 0.07;
+    }
     return (
-      (dist < 56 && chroma < (isCopper ? 0.095 : 0.068) && (isCopper || r - b < 12)) ||
-      (lum < Math.max(0.36, bgLum + 0.14) && chroma < (isCopper ? 0.075 : 0.052) && (isCopper || r - b < 9))
+      (dist < 46 && chroma < 0.055 && Math.abs(r - b) < 10) ||
+      (lum < Math.max(0.32, bgLum + 0.11) && chroma < 0.045 && Math.abs(r - b) < 8)
     );
   };
 
@@ -707,41 +719,40 @@ function processStudioSculptureImage(
     if (cy < h - 1) enqueue(cx, cy + 1);
   }
 
-  // Strict enclosed pocket cleanup (enclosed studio gaps between arms/crockets/wings)
-  const isStrictInteriorBg = (px: number, py: number) => {
-    const idx = (py * w + px) * 4;
-    const r = data[idx];
-    const g = data[idx + 1];
-    const b = data[idx + 2];
-    const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
-    const chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
-    const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
-    if (isLightBgMode) {
-      return dist < 32 && chroma < 0.10 && lum > Math.max(0.75, bgLum - 0.12);
-    }
-    if (isCopper) {
-      return lum < 0.12 && chroma < 0.04;
-    }
-    return dist < 30 && chroma < 0.048 && r - b < 9 && lum < Math.max(0.36, bgLum + 0.11);
-  };
-  for (let y = 2; y < h - 2; y++) {
-    for (let x = 2; x < w - 2; x++) {
-      const i = y * w + x;
-      if (bgMask[i] === 1) continue;
-      if (
-        isStrictInteriorBg(x, y) &&
-        isStrictInteriorBg(x - 1, y) &&
-        isStrictInteriorBg(x + 1, y) &&
-        isStrictInteriorBg(x, y - 1) &&
-        isStrictInteriorBg(x, y + 1)
-      ) {
-        bgMask[i] = 1;
+  // Strict enclosed pocket cleanup ONLY for light-colored stone/marble (never punch holes inside dark bronze/wood polychrome statues!)
+  if (!isDarkSculpture) {
+    const isStrictInteriorBg = (px: number, py: number) => {
+      const idx = (py * w + px) * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+      const chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+      const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
+      if (isLightBgMode) {
+        return dist < 28 && chroma < 0.08 && lum > Math.max(0.78, bgLum - 0.10);
+      }
+      return dist < 18 && chroma < 0.032 && Math.abs(r - b) < 6 && lum < bgLum + 0.04;
+    };
+    for (let y = 2; y < h - 2; y++) {
+      for (let x = 2; x < w - 2; x++) {
+        const i = y * w + x;
+        if (bgMask[i] === 1) continue;
+        if (
+          isStrictInteriorBg(x, y) &&
+          isStrictInteriorBg(x - 1, y) &&
+          isStrictInteriorBg(x + 1, y) &&
+          isStrictInteriorBg(x, y - 1) &&
+          isStrictInteriorBg(x, y + 1)
+        ) {
+          bgMask[i] = 1;
+        }
       }
     }
   }
 
   // Edge fringe erosion to strip anti-aliased backdrop rims completely
-  const erodePasses = isLightBgMode || isCopper ? 2 : 3;
+  const erodePasses = isLightBgMode || isDarkSculpture ? 1 : 2;
   for (let erodePass = 0; erodePass < erodePasses; erodePass++) {
     const fringeMask = new Uint8Array(w * h);
     for (let y = 0; y < h; y++) {

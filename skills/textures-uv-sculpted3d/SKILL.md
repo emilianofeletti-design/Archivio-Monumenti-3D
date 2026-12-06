@@ -66,3 +66,16 @@ Questa skill codifica tutte le soluzioni tecniche per l'uso corretto degli atlan
 1. **Zero Sky-Bleed sui Coni delle Guglie (`ConeGeometry`)**:
    - I ritagli fotografici rettangolari di guglie contro il cielo contengono inevitabilmente triangoli di cielo chiaro agli angoli superiori; se mappati direttamente su un `ConeGeometry`, producono bande bianche/azzurre irreali sulla pietra della guglia.
    - Per guglie rivestite di scaglie litiche (*imbricated fish-scales* del `Clocher Vieux`) o trafori gotici (*Flamboyant tracery* del `Clocher Neuf`), generare texture `CanvasTexture` seamless 100% stone-only ad alto rilievo con normal map Sobel + bump map dedicate (`createImbricatedScalesTextures`, `createFlamboyantTraceryTextures`) e aggiungere **8 costoloni lapidei 3D (`arêtes`)** con `crochet` lungo gli spigoli dell'ottagono.
+
+---
+
+## 9. Atlanti Ortografici Dedicati per i Muri Esterni, Foto Multi-Angolo e Normalizzazione UV Metrica 1:1 (Lezione da Chartres)
+
+1. **Mai ritagliare murature da quadranti con archi rampanti, ruote o finestre**:
+   - Il materiale di muratura continua (`ashlarMat`) non deve mai provenire da un ritaglio che includa archi curvi, raggi o cornici architettoniche, altrimenti la ripetizione `RepeatWrapping` stamperà pattern geometrici curvi anomali su tutte le pareti.
+   - Generare sempre un **atlante ortografico piatto dedicato ai paramenti murari esterni** (`*_exterior_masonry_*.jpg`) con un quadrante 100% piatto di conci lapidei reali (es. pietra di Berchères/Beauce a corsi orizzontali senza archi né finestre) e un quadrante dedicato ai fregi scolpiti (cornici a modiglioni e archetti trilobati `carvedFriezeMat`).
+2. **Tavole Fotografiche Multi-Angolo dei Muri Esterni**:
+   - Reperire o generare sempre tavole fotografiche multi-angolazione dedicate ai **muri esterni** (facciata/torri, fianchi delle navate laterali, claristorio e chevet/abside) per ricostruire fedelmente in 3D tutti i dettagli d'ordine: zoccoli modanati a glacis, gocciolatoi sotto le finestre, lesene colonnari, marcapiani a modiglioni scolpiti, balaustre traforate di gronda, edicole cieche sui contrafforti e doccioni lapidei (*gargouilles*) aggettanti.
+3. **Normalizzazione UV in Metri Reali (`worldMeterUV = true`) tra `BoxGeometry` ed `ExtrudeGeometry`**:
+   - Poiché `BoxGeometry` mappa di default `[0..1]` sull'intera faccia indipendentemente dalle dimensioni in metri `(w, h, d)` mentre `ExtrudeGeometry` usa coordinate in metri reali, applicare sempre `scaleBoxWorldUVs(geo, w, h, d, density)` e `scaleExtrudeUVs(geo, density)` con la stessa densità metrica (`0.22` ripetizioni/metro) così che i corsi di pietra abbiano altezza identica (~38 cm) su ogni muro, contrafforte, torre e abside.
+

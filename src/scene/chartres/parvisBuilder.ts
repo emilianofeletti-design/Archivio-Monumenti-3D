@@ -8,6 +8,27 @@ export interface ChartresParvisObjects {
   dispose: () => void;
 }
 
+function scaleHouseBoxUVs(geo: THREE.BoxGeometry, w: number, _h: number, d: number): void {
+  const norm = geo.attributes.normal as THREE.BufferAttribute;
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  if (!norm || !uv) return;
+
+  for (let i = 0; i < uv.count; i++) {
+    const nx = Math.abs(norm.getX(i));
+    const ny = Math.abs(norm.getY(i));
+    const u0 = uv.getX(i);
+    const v0 = uv.getY(i);
+    if (nx > 0.5) {
+      uv.setXY(i, u0 * Math.max(1, Math.round(d / 14)), v0);
+    } else if (ny > 0.5) {
+      uv.setXY(i, u0, v0);
+    } else {
+      uv.setXY(i, u0 * Math.max(1, Math.round(w / 14)), v0);
+    }
+  }
+  uv.needsUpdate = true;
+}
+
 function addBox(
   parent: THREE.Object3D,
   w: number,
@@ -18,9 +39,14 @@ function addBox(
   z: number,
   mat: THREE.Material,
   castShadow = true,
-  receiveShadow = true
+  receiveShadow = true,
+  isTownhouse = false
 ): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const geo = new THREE.BoxGeometry(w, h, d);
+  if (isTownhouse) {
+    scaleHouseBoxUVs(geo, w, h, d);
+  }
+  const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z);
   m.castShadow = castShadow;
   m.receiveShadow = receiveShadow;
@@ -84,9 +110,22 @@ export function buildChartresParvis(
       hb.x,
       hb.h * 0.5,
       hb.z,
-      mats.cloitreHouseFacadeMat
+      mats.cloitreHouseFacadeMat,
+      true,
+      true,
+      true
     );
-    // Stone cornice band
+    // Stone cornice band & base plinth
+    addBox(
+      group,
+      hb.w + 0.35,
+      0.55,
+      hb.d + 0.35,
+      hb.x,
+      0.275,
+      hb.z,
+      mats.beauceStoneMat
+    );
     addBox(
       group,
       hb.w + 0.5,

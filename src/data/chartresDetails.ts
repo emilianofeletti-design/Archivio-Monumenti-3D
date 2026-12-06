@@ -149,4 +149,46 @@ export const CHARTRES_DETAILS: ArchitecturalDetail[] = [
       toastLabel: 'Dettaglio 3D — Gli Archi Rampanti a Ruota (1194)',
     },
   },
+  {
+    id: 'paramenti-esterni-facciata-torri',
+    title: 'I Paramenti Esterni in Pietra di Berchères: Facciata, Lancette e Torri',
+    era: '1134 – 1220 · Calcare di Berchères',
+    master: 'Maestri Lapicidi della Beauce',
+    dimension: 'Conci H 38 cm · Fregi a modiglioni e trifogli · Lesene colonnari',
+    imageUrl: CHARTRES_ATLAS_URLS.westElevationRef,
+    cropRect: [0.515, 0.025, 0.460, 0.425],
+    imageAlt: 'Rilievo fotografico multi-angolazione dei muri esterni della facciata occidentale, delle tre lancette, della Galleria dei Re e dei fusti delle torri di Chartres',
+    summary:
+      'I muri esterni della facciata occidentale e dei fusti campanari sono edificati in calcare conchiglifero delle cave di Berchères-les-Pierres. I corsi orizzontali regolari sono scanditi da marcapiani scolpiti a modiglioni e archetti trilobati, lesene colonnari che inquadrano le tre lancette del XII secolo e aperture campanarie strombate con gelosie acustiche in rovere.',
+    craftNote:
+      'Ogni parete esterna applica la mappatura metrica 1:1 della pietra di Berchères con fregi scolpiti a modiglioni e trifogli lungo tutti i marcapiani.',
+    cameraFocus: {
+      mode: 'explore',
+      pos: [-6.5, 16.5, 84.0],
+      yaw: -0.18,
+      pitch: 0.16,
+      toastLabel: 'Dettaglio 3D — Muri Esterni della Facciata, Lancette e Marcapiani in Pietra di Berchères',
+    },
+  },
+  {
+    id: 'muri-laterali-claristorio-chevet',
+    title: 'I Muri Esterni delle Navate, del Claristorio e del Chevet con Gargouilles',
+    era: '1194 – 1225 · Gotico Classico',
+    master: 'Maestro di Chartres',
+    dimension: 'Zoccolo a glacis H 2 m · Balustrade di gronda · Gargouilles aggettanti',
+    imageUrl: CHARTRES_ATLAS_URLS.flankWallsRef,
+    cropRect: [0.022, 0.050, 0.465, 0.415],
+    imageAlt: 'Rilievo fotografico multi-angolazione dei muri esterni delle navate laterali, del claristorio, dei contrafforti e delle cappelle radiali del chevet di Chartres',
+    summary:
+      'Lungo i fianchi settentrionale e meridionale e attorno all’abside semicircolare, la muratura esterna in pietra di Berchères poggia su uno zoccolo modanato a glacis con gocciolatoio continuo sotto le finestre, ed è coronata da cornici a modiglioni scolpiti, balaustre traforate di gronda e doccioni lapidei (gargouilles) aggettanti dai contrafforti.',
+    craftNote:
+      'I contrafforti esterni integrano le edicole cieche a gâble sotto i pinnacoli e le gargouilles lapidee sui due livelli di smaltimento delle acque.',
+    cameraFocus: {
+      mode: 'explore',
+      pos: [-32.0, 18.0, 36.0],
+      yaw: -1.38,
+      pitch: -0.05,
+      toastLabel: 'Dettaglio 3D — Muri Esterni Laterali, Balustrade di Gronda e Gargouilles',
+    },
+  },
 ];
