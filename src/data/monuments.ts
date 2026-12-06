@@ -1,4 +1,6 @@
 import { ARCHITECTURAL_DETAILS } from './architecturalDetails';
+import { CHARTRES_DETAILS } from './chartresDetails';
+import { CHARTRES_TOUR_STOPS } from './chartresTour';
 import { FIRENZE_DETAILS } from './firenzeDetails';
 import { FIRENZE_TOUR_STOPS } from './firenzeTour';
 import { GUIDED_TOUR_STOPS } from './guidedTour';
@@ -92,7 +94,6 @@ export const MONUMENTS_CATALOG: MonumentEntry[] = [
     era: '1242 – 1248 · Guglia 1853',
     style: 'Gotico Rayonnant',
     status: 'available',
-    featured: true,
     scaleLabel: 'Scala reale 1:1',
     tourStopsCount: SAINTE_CHAPELLE_TOUR_STOPS.length,
     detailPlatesCount: SAINTE_CHAPELLE_DETAILS.length,
@@ -167,41 +168,40 @@ export const MONUMENTS_CATALOG: MonumentEntry[] = [
     accessionCode: 'CAT. 04',
     title: 'Cattedrale di Chartres',
     shortTitle: 'Chartres',
-    subtitle: 'Notre-Dame de Chartres · Portale Reale e Labirinto',
+    subtitle: 'Notre-Dame de Chartres · Portale Reale, Blu di Chartres e Labirinto 1:1',
     city: 'Chartres',
     country: 'Francia',
-    era: '1194 – 1220',
-    style: 'Gotico Classico',
-    status: 'upcoming',
+    era: '1145 – 1220 · Guglia Nord 1513',
+    style: 'Gotico Classico e Flamboyant',
+    status: 'available',
+    featured: true,
     scaleLabel: 'Scala reale 1:1',
+    tourStopsCount: CHARTRES_TOUR_STOPS.length,
+    detailPlatesCount: CHARTRES_DETAILS.length,
     structures: [
-      'Portale Reale & Statue-Colonna',
-      'Clocher Vieux & Clocher Neuf (113 m)',
-      '176 Vetrate nel Blu di Chartres',
-      'Labirinto pavimentale in scala 1:1',
+      'Portale Reale (1145), Statue-Colonna 3D & L’Ange au Cadran',
+      'Clocher Vieux (105 m) & Clocher Neuf (113 m · Campana 3D)',
+      '176 Vetrate nel Blu di Chartres & Notre-Dame de la Belle Verrière',
+      'Labirinto 1:1 (Ø 12,85 m), Clôture Scolpita & Assunzione di Bridan',
     ],
     summary:
-      'Archetipo del Gotico classico francese, celebre per i due campanili asimmetrici (Clocher Vieux e Clocher Neuf), le 176 vetrate originali nel celebre Blu di Chartres e il grande labirinto pavimentale.',
+      'Ricostruzione tridimensionale integrale in scala 1:1 di Notre-Dame de Chartres: facciata occidentale con il Portale Reale e le Statue-Colonna a tutto tondo 3D, le due guglie asimmetriche (Clocher Vieux romanico da 105 m e Clocher Neuf flamboyant di Jehan de Beauce da 113 m con campana bronzea in vista), la navata alta 37 metri con il Labirinto pavimentale percorribile in scala 1:1 (Ø 12,85 m), i portici scolpiti Nord e Sud, le vetrate nel leggendario Blu di Chartres con Notre-Dame de la Belle Verrière, la Clôture du Chœur rinascimentale, Notre-Dame du Pilier e l’Assunzione di Bridan.',
     curatorialNote:
-      'La scheda 3D includerà l’esplorazione ravvicinata delle statue-colonna del Portale Reale, la chiusura scolpita del coro e il percorso completo lungo il labirinto circolare della navata.',
+      `Ogni scultura a tutto tondo, vetrata e rilievo architettonico è stato ricostruito da sei atlanti ortografici ad alta risoluzione (incluso l’atlante posteriore a 180° per il retro autentico di tutte le statue). Include esplorazione libera sul Labirinto e nel doppio deambulatorio, tre condizioni luminose (giorno, tramonto sul rosone, notte), ${CHARTRES_DETAILS.length} schede fotografiche e un tour guidato in ${CHARTRES_TOUR_STOPS.length} tappe con voce narrante italiana.`,
     imageUrl: '/src/assets/images/monument_chartres_cathedral_1796458840234.jpg',
     imageAlt: 'Facciata occidentale della Cattedrale di Chartres con i due campanili asimmetrici in pietra calcarea',
     imageCaption: 'Fig. 4 — Facciata occidentale della Cattedrale di Chartres con Clocher Vieux e Clocher Neuf.',
     specs: [
-      { label: 'Lunghezza totale', value: '130 m' },
-      { label: 'Altezza volta navata', value: '37 m' },
-      { label: 'Clocher Neuf (Nord)', value: '113 m' },
-      { label: 'Vetrate medievali', value: '176 · 2.600 m²' },
+      { label: 'Lunghezza × Volte', value: '130 m × 37 m' },
+      { label: 'Guglie asimmetriche', value: '105 m (Sud) · 113 m (Nord)' },
+      { label: 'Labirinto pavimentale', value: 'Ø 12,85 m · 11 circuiti 1:1' },
+      { label: 'Tappe tour guidato', value: `${CHARTRES_TOUR_STOPS.length} tappe · Audioguida IT` },
     ],
     highlights: [
-      'Portale Reale con statue-colonna e timpani romanico-gotici',
-      'Ciclo vetrato originale con la celebre vetrata di Notre-Dame de la Belle Verrière',
-      'Labirinto pavimentale percorribile in scala 1:1 (261,5 metri)',
-    ],
-    plannedMilestones: [
-      'Modellazione delle due guglie asimmetriche e dei portali Nord/Sud',
-      'Calibrazione cromatica delle vetrate nel Blu di Chartres',
-      'Percorso audio-narrato sul simbolismo della Scuola di Chartres',
+      'Portale Reale con Statue-Colonna 3D, L’Ange au Cadran e portici monumentali Nord e Sud',
+      'Labirinto pavimentale del 1200 percorribile in scala 1:1 (Ø 12,85 m · 261,5 m lineari)',
+      'Vetrate nel Blu di Chartres con Notre-Dame de la Belle Verrière e tre grandi Rosoni',
+      'Clôture du Chœur scolpita da Jehan de Beauce, Notre-Dame du Pilier e Assunzione di Bridan a 360°',
     ],
   },
   {

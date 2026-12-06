@@ -92,6 +92,7 @@ for dirpath, _, filenames in os.walk(SRC_DIR):
                 "src/scene/textures.ts",
                 "src/scene/sainteChapelle/textures.ts",
                 "src/scene/firenze/textures.ts",
+                "src/scene/chartres/textures.ts",
             ) and local_back_calls == 0:
                 errors.append(
                     f"[MISSING 180-DEG REAR SCULPTURE ATLAS] {rel}: freestanding statues lack attachSculptureBackAtlas"

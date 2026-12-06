@@ -426,7 +426,8 @@ export const SAINTE_CHAPELLE_TOUR_STOPS: TourStop[] = [
       { cameraPos: [38.0, 54.0, 46.0], lookAt: [0, 20.0, 8.0], label: 'Complesso della Sainte-Chapelle nel Palais de la Cité' },
     ],
     approachFromPrev: [
-      [0, 10.2, 19.6],
+      [0, 10.8, 13.5],
+      [0, 10.8, 19.6],
       [16.0, 28.0, 32.0],
     ],
     dwellSeconds: 20,

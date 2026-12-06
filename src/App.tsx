@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { ChartresExperience } from './components/ChartresExperience';
 import { FirenzeExperience } from './components/FirenzeExperience';
 import { LandingPage } from './components/LandingPage';
 import { NotreDameExperience } from './components/NotreDameExperience';
@@ -34,6 +35,13 @@ export default function App() {
   }
 
   switch (activeSession.monumentId) {
+    case 'cattedrale-di-chartres':
+      return (
+        <ChartresExperience
+          autoStartTour={activeSession.autoStartTour}
+          onExitToCatalog={handleExitToCatalog}
+        />
+      );
     case 'sainte-chapelle':
       return (
         <SainteChapelleExperience
