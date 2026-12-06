@@ -839,7 +839,7 @@ export class PantheonEngine {
     const safePos = new THREE.Vector3(clampedX, insideRotunda ? 2.4 : 4.2, clampedZ);
     resolvePantheonCollision(safePos);
 
-    const lookAtZ = insideRotunda ? -8 : 22;
+    const lookAtZ = insideRotunda ? (safePos.z <= -12 ? 2 : -18) : 22;
     const yaw = Math.atan2(safePos.x, safePos.z - lookAtZ);
 
     this.focusCamera({

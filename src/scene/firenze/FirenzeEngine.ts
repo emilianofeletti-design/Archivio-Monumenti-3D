@@ -96,6 +96,8 @@ interface FirenzeLightingTarget {
   interiorIntensity: number;
   oculusSpotIntensity: number;
   vasariEmissive: number;
+  glassEmissive: number;
+  oculusEmissive: number;
   lanternEmissive: number;
   lampIntensity: number;
   candleEmissive: number;
@@ -118,6 +120,8 @@ const FIRENZE_LIGHTING_PRESETS: Record<LightingMode, FirenzeLightingTarget> = {
     interiorIntensity: 2.85,
     oculusSpotIntensity: 165,
     vasariEmissive: 0.34,
+    glassEmissive: 0.78,
+    oculusEmissive: 0.68,
     lanternEmissive: 0.35,
     lampIntensity: 0.0,
     candleEmissive: 1.5,
@@ -138,6 +142,8 @@ const FIRENZE_LIGHTING_PRESETS: Record<LightingMode, FirenzeLightingTarget> = {
     interiorIntensity: 3.15,
     oculusSpotIntensity: 135,
     vasariEmissive: 0.38,
+    glassEmissive: 1.05,
+    oculusEmissive: 0.9,
     lanternEmissive: 1.65,
     lampIntensity: 1.9,
     candleEmissive: 2.2,
@@ -158,6 +164,8 @@ const FIRENZE_LIGHTING_PRESETS: Record<LightingMode, FirenzeLightingTarget> = {
     interiorIntensity: 3.85,
     oculusSpotIntensity: 95,
     vasariEmissive: 0.44,
+    glassEmissive: 0.42,
+    oculusEmissive: 0.36,
     lanternEmissive: 3.2,
     lampIntensity: 4.8,
     candleEmissive: 3.0,
@@ -1129,6 +1137,24 @@ export class FirenzeEngine {
     this.mats.vasariFrescoMat.emissiveIntensity = THREE.MathUtils.damp(
       this.mats.vasariFrescoMat.emissiveIntensity,
       t.vasariEmissive,
+      3.6,
+      dt
+    );
+    this.mats.lancetGlassMat.emissiveIntensity = THREE.MathUtils.damp(
+      this.mats.lancetGlassMat.emissiveIntensity,
+      t.glassEmissive,
+      3.6,
+      dt
+    );
+    this.mats.drumOculusMat.emissiveIntensity = THREE.MathUtils.damp(
+      this.mats.drumOculusMat.emissiveIntensity,
+      t.oculusEmissive,
+      3.6,
+      dt
+    );
+    this.mats.drumOculusAltMat.emissiveIntensity = THREE.MathUtils.damp(
+      this.mats.drumOculusAltMat.emissiveIntensity,
+      t.oculusEmissive,
       3.6,
       dt
     );

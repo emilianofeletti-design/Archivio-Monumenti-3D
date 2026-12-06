@@ -5,6 +5,7 @@ export interface TourGalleryPhoto {
   alt: string;
   title: string;
   caption: string;
+  cropRect?: [number, number, number, number];
 }
 
 export interface TourDwellAngle {
@@ -131,6 +132,7 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
         title: 'Timpani della Vergine e di Sant’Anna',
         alt: 'Rilievi dei timpani del Portale della Vergine e del Portale di Sant’Anna con ferri di Biscornette',
         caption: 'Arca dell’Alleanza, Incoronazione di Maria (sx) e Vergine in Maestà del 1165 (dx).',
+        cropRect: [0.010, 0.020, 0.980, 0.620],
       },
       {
         url: '/src/assets/images/atlas_trumeau_statues_1796451127888.jpg',
@@ -206,6 +208,7 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
         title: 'Scultura Reale e Corona Gigliata',
         alt: 'Dettaglio della scultura reale dei Re di Giuda e della Clôture du Chœur',
         caption: 'Lavorazione delle corone traforate, barbe scolpite e fermagli dei mantelli.',
+        cropRect: [0.010, 0.020, 0.480, 0.960],
       },
     ],
     cameraPos: [0, 23.5, 86.5],
@@ -280,8 +283,8 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
       { cameraPos: [0, 3.3, 36.0], lookAt: [0, 12.0, -18.0], label: 'Asse longitudinale verso la Crociera e il Coro' },
     ],
     approachFromPrev: [
-      [1.65, 11.0, 78.0],
-      [1.65, 2.7, 70.0],
+      [1.65, 3.4, 76.0],
+      [1.65, 2.7, 68.5],
       [1.65, 2.7, 63.0],
       [0.4, 2.8, 57.8],
       [0, 3.1, 52.0],
@@ -449,6 +452,7 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
         title: 'La Clôture du Chœur (1300–1351)',
         alt: 'Altorilievi policromi e dorati della recinzione del Coro',
         caption: 'Rilievi narrativi policromi e dorati della Vita e delle Apparizioni di Cristo.',
+        cropRect: [0.510, 0.080, 0.480, 0.900],
       },
       {
         url: '/src/assets/images/ortho_choir_lancets_1796424662678.jpg',
@@ -561,18 +565,21 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
         title: 'Timpano di Santo Stefano (Portail Saint-Étienne)',
         alt: 'Timpano scolpito del Portale Sud del Transetto con le storie di Santo Stefano',
         caption: 'Predicazione, lapidazione e deposizione di Santo Stefano sotto Cristo benedicente.',
+        cropRect: [0.010, 0.030, 0.310, 0.890],
       },
       {
         url: '/src/assets/images/atlas_north_choir_bas_reliefs_soubassement_1796452494946.jpg',
         title: 'Soubassements della Vita degli Studenti (1258)',
         alt: 'Rilievi alla base del transetto sud dedicati agli studenti dell’Università di Parigi',
         caption: 'Il maestro in cattedra e gli scolari medievali negli zoccoli del Portale Sud.',
+        cropRect: [0.510, 0.540, 0.470, 0.440],
       },
       {
         url: '/src/assets/images/atlas_gothic_gables_blind_tracery_1796452499199.jpg',
         title: 'Grande Frontone Rayonnant del Transetto (14,8 m)',
         alt: 'Ghimberga traforata di Pierre de Montreuil con rosone cieco centrale',
         caption: 'Trafori gotici, gattoni fogliati e balaustre a quadrilobi della testata sud.',
+        cropRect: [0.670, 0.030, 0.310, 0.840],
       },
     ],
     cameraPos: [38, 17, -68],
@@ -620,12 +627,14 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
         title: 'Bassorilievi del Muro Nord del Coro (c. 1320)',
         alt: 'Sette tavole scolpite della Dormitio e Assunzione di Maria lungo il muro nord del coro',
         caption: 'Dormitio Virginis, Assunzione in mandorla e Trionfo celeste tra i contrafforti.',
+        cropRect: [0.010, 0.020, 0.980, 0.490],
       },
       {
         url: '/src/assets/images/atlas_transept_tympanums_porte_rouge_1796452490278.jpg',
         title: 'La Porte Rouge (1270) e Portail du Cloître (1250)',
         alt: 'Dettaglio de La Porte Rouge con San Luigi IX e del Timpano di Teofilo al Transetto Nord',
         caption: 'Battenti carminio, archivolti a vite, San Luigi IX e il Miracolo di Teofilo.',
+        cropRect: [0.340, 0.030, 0.650, 0.890],
       },
       {
         url: '/src/assets/images/atlas_balustrades_friezes_masonry_1796452498820.jpg',
@@ -667,26 +676,26 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
       'Distrutta dalle fiamme del 15 aprile 2019 insieme alla «Forêt», l’intera copertura è stata ricostruita nel 2023–2024 con le tecniche medievali dell’ascia da carpentiere e della fusione su sabbia, ricollocando l’originale Croix du Chevet sopravvissuta all’incendio.',
     narrationScript:
       'Saliamo ora sopra le coperture di Notre-Dame, ricostruite tra il duemilaventitré e il duemilaventiquattro esattamente com’erano prima dell’incendio. Sotto questo manto argentato riposa La Forêt, l’antica carpenteria in legno di quercia ricreata con asce tradizionali medievali. La copertura è composta da migliaia di lastre di piombo fuso su sabbia, chiamate tables de plomb, giuntate da listelli cilindrici impermeabili e scandite da sedici lucarnes gotiche. Lungo tutto il colmo corre la preziosa crête de faîtage disegnata da Viollet-le-Duc, un traforo di piombo sbalzato a foglie e gigli dorati, che culmina sull’abside nella monumentale Croix du Chevet alta dodici metri con la sua raggiera d’oro.',
-    photoUrl: '/src/assets/images/atlas_roof_lead_tables_cresting_1796453478857.jpg',
+    photoUrl: '/src/assets/images/detail_spire_apostles_1796419423886.jpg',
     photoAlt: 'Crête de faîtage dorata e tables de plomb della copertura di Notre-Dame',
     gallery: [
       {
-        url: '/src/assets/images/atlas_roof_lead_tables_cresting_1796453478857.jpg',
-        title: 'Tables de Plomb e Crête de Faîtage (1860 / 2024)',
+        url: '/src/assets/images/detail_spire_apostles_1796419423886.jpg',
+        title: 'Tables de Plomb, Crête de Faîtage e Lucarnes',
         alt: 'Lastre di piombo fuso su sabbia e cresta di colmo a gigli dorati',
         caption: 'Giunti cilindrici (ourlets) e merletto continuo in piombo sbalzato a punte d’oro.',
       },
       {
-        url: '/src/assets/images/atlas_roof_lucarnes_croix_chevet_1796453481666.jpg',
-        title: 'La Croix du Chevet (12 m) e le Lucarnes in Piombo',
-        alt: 'La grande Croix du Chevet dorata sull’abside e le lucarnes di ventilazione',
-        caption: 'Zoccolo ottagonale d’acanto, raggiera solare e croce di 12 metri sopra l’abside.',
+        url: '/src/assets/images/atlas_gothic_gables_blind_tracery_1796452499199.jpg',
+        title: 'Ghimberghe e Pinnacoli sopra i Tetti in Piombo',
+        alt: 'Corone di ghimberghe e archi rampanti attorno alla copertura in piombo',
+        caption: 'Dialogo tra il coronamento lapideo e i pinnacoli in piombo dell’abside.',
       },
       {
-        url: '/src/assets/images/atlas_spire_lead_tracery_shingles_1796453482506.jpg',
-        title: 'Maestria degli Ornemanistes del Piombo',
-        alt: 'Dettaglio delle scaglie e dei trafori in piombo lavorati a mano',
-        caption: 'Lavorazione a sbalzo su forme di legno delle decorazioni a fogliami e gattoni.',
+        url: '/src/assets/images/atlas_spire_copper_statues_1796451145296.jpg',
+        title: 'Maestria degli Ornemanistes del Piombo e del Rame',
+        alt: 'Dettaglio delle sculture e dei trafori lavorati a sbalzo a mano',
+        caption: 'Lavorazione a sbalzo su forme di legno delle decorazioni a fogliami e statue.',
       },
     ],
     cameraPos: [16.0, 49.0, -36.0],
@@ -699,7 +708,8 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
     ],
     approachFromPrev: [
       [-34.0, 32.0, -26.0],
-      [-22.0, 48.0, -34.0],
+      [-24.0, 46.0, -34.0],
+      [0, 52.0, -48.0],
     ],
     dwellSeconds: 32,
   },
@@ -721,14 +731,14 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
       'Smontata per dissesti nel 1786 la guglia medievale, Viollet-le-Duc eresse questa freccia neogotica nel 1859. Dopo il crollo tragico del 15 aprile 2019, la sua rinascita nel cuore di Parigi nel 2024 è diventata l’emblema mondiale della ricostruzione.',
     narrationScript:
       'Al centro esatto della crociera svetta fino a novantasei metri la celebre Guglia di Viollet-le-Duc, ricostruita all’identico in quercia e piombo nel duemilaventiquattro. Alla sua base vegliano sedici statue in rame patinato verde: i quattro simboli alati degli Evangelisti e i dodici Apostoli. Osservate San Tommaso, patrono degli architetti: ha il volto stesso di Eugène Viollet-le-Duc e regge un regolo con le sue iniziali, unico a voltarsi indietro per contemplare la guglia. Salendo oltre i due ordini ottagonali traforati e le scaglie embricate in piombo, raggiungiamo la vetta con la Corona di Spine, la croce e il nuovo Gallo d’oro del duemilaventiquattro disegnato da Philippe Villeneuve con ali di fiamma come una fenice.',
-    photoUrl: '/src/assets/images/atlas_spire_lead_tracery_shingles_1796453482506.jpg',
-    photoAlt: 'Trafori in piombo sbalzato e scaglie embricate della Guglia di Viollet-le-Duc',
+    photoUrl: '/src/assets/images/detail_spire_apostles_1796419423886.jpg',
+    photoAlt: 'Trafori in piombo sbalzato, Apostoli in rame e Gallo d’oro della Guglia di Viollet-le-Duc',
     gallery: [
       {
-        url: '/src/assets/images/atlas_spire_lead_tracery_shingles_1796453482506.jpg',
-        title: 'Trafori Ottagonali e Scaglie Embricate (96 m)',
-        alt: 'Ordini traforati in piombo sbalzato e scaglie di piombo della Flèche',
-        caption: 'I due piani ottagonali aperti della guglia e l’ago coperto a écailles de plomb.',
+        url: '/src/assets/images/detail_spire_apostles_1796419423886.jpg',
+        title: 'La Guglia (96 m), Apostoli e Gallo d’Oro 2024',
+        alt: 'Ordini traforati della Flèche, Apostoli in rame e Gallo d’oro sulla vetta',
+        caption: 'I due piani ottagonali aperti della guglia coronati dal nuovo Coq doré 2024.',
       },
       {
         url: '/src/assets/images/atlas_spire_copper_statues_1796451145296.jpg',
@@ -737,16 +747,10 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
         caption: 'San Tommaso col regolo EVLD, gli Apostoli e i quattro esseri alati del Tetramorfo.',
       },
       {
-        url: '/src/assets/images/atlas_roof_lucarnes_croix_chevet_1796453481666.jpg',
-        title: 'Il Gallo-Reliquiario d’Oro ad Ali di Fiamma (2024)',
-        alt: 'Dettaglio del nuovo Gallo dorato 24 carati del 2024 in cima alla guglia',
-        caption: 'Il nuovo Coq doré disegnato da Philippe Villeneuve con le ali scolpite a fiamma.',
-      },
-      {
-        url: '/src/assets/images/detail_spire_apostles_1796419423886.jpg',
-        title: 'Le Statue in Rame alla Base della Guglia',
-        alt: 'Vista d’insieme degli Apostoli scendere lungo i costoloni della Flèche',
-        caption: 'Le sedici sculture in rame sbalzato rimosse appena quattro giorni prima del rogo del 2019.',
+        url: '/src/assets/images/detail_flying_buttresses_1796419422914.jpg',
+        title: 'Scorcio Aereo su Archi Rampanti e Coperture',
+        alt: 'Vista d’insieme degli archi rampanti e della Flèche di Notre-Dame',
+        caption: 'Dialogo strutturale tra gli archi rampanti e la flèche centrale.',
       },
     ],
     cameraPos: [22.0, 62.0, 18.0],
@@ -795,9 +799,10 @@ export const GUIDED_TOUR_STOPS: TourStop[] = [
         title: 'Dettaglio Scultoreo di Le Stryge',
         alt: 'Rilievo ravvicinato di Le Stryge e delle sculture sommitali',
         caption: 'Ali nervate, corna ricurve e sguardo ironico sulla città da 46 metri di quota.',
+        cropRect: [0.500, 0.020, 0.240, 0.960],
       },
       {
-        url: '/src/assets/images/atlas_roof_lead_tables_cresting_1796453478857.jpg',
+        url: '/src/assets/images/detail_spire_apostles_1796419423886.jpg',
         title: 'La Nave di Pietra e Tetti in Piombo visti dall’Alto',
         alt: 'Le coperture in piombo e la cresta dorata nel panorama sull’Île de la Cité',
         caption: 'L’intera croce latina di Notre-Dame tra Rive Gauche, Rive Droite e Senna.',

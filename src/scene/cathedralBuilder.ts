@@ -1211,6 +1211,7 @@ function scaleRadialUVs(geo: THREE.BufferGeometry, scaleU: number, scaleV: numbe
 
 /**
  * Ornate Viollet-le-Duc Repoussé Lead & Gilded Iron Roof Ridge Cresting (Crête Faîtière)
+ * Genuine 3D cast-lead ridge roll, pierced openwork trefoil arcade, and alternating fleur-de-lis finials.
  */
 function createRoofCresting(
   length: number,
@@ -1228,42 +1229,56 @@ function createRoofCresting(
   ridgeRoll.position.y = 0.08;
   g.add(ridgeRoll);
 
-  if (reliefMat) {
-    const repeats = Math.max(1, length / 5.2);
-    const panel = createRepeatedReliefPanel(length, 1.32, reliefMat, repeats, 1);
-    panel.castShadow = false;
-    panel.rotation.y = Math.PI / 2;
-    panel.position.set(0, 0.68, 0);
-    g.add(panel);
+  // Horizontal pierced lower & upper Gothic cresting rails
+  const lowRail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, length), mat);
+  lowRail.position.y = 0.28;
+  g.add(lowRail);
 
-    // Subtle vertical wrought-iron tie rods (tiges de fer) anchoring the cresting every ~2.6m
-    const rodGeo = new THREE.CylinderGeometry(0.032, 0.038, 1.24, 5);
-    const rodCount = Math.max(2, Math.floor(length / 2.6));
-    for (let i = 0; i <= rodCount; i++) {
-      const z = -length / 2 + (i / rodCount) * length;
-      const rod = new THREE.Mesh(rodGeo, mat);
-      rod.position.set(0, 0.64, z);
-      g.add(rod);
-    }
-  } else {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.48, length), mat);
-    rail.position.y = 0.2;
-    g.add(rail);
+  const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, length), mat);
+  midRail.position.y = 0.68;
+  g.add(midRail);
 
-    const spikeGeo = new THREE.ConeGeometry(0.14, 0.72, 4);
-    const count = Math.floor(length / 1.4);
-    for (let i = 0; i < count; i++) {
-      const z = -length / 2 + 0.7 + i * 1.4;
-      const spike = new THREE.Mesh(spikeGeo, mat);
-      spike.position.set(0, 0.72, z);
-      g.add(spike);
+  const finMat = reliefMat ?? mat;
+  const baySpacing = 0.9;
+  const count = Math.max(2, Math.floor(length / baySpacing));
+  const stemGeo = new THREE.CylinderGeometry(0.032, 0.048, 0.92, 6);
+  const archGeo = new THREE.TorusGeometry(0.28, 0.04, 6, 12, Math.PI);
+  const fleurShape = new THREE.Shape();
+  fleurShape.moveTo(0, -0.14);
+  fleurShape.quadraticCurveTo(0.22, -0.02, 0.16, 0.22);
+  fleurShape.quadraticCurveTo(0.06, 0.14, 0.04, 0.36);
+  fleurShape.lineTo(0, 0.52);
+  fleurShape.lineTo(-0.04, 0.36);
+  fleurShape.quadraticCurveTo(-0.06, 0.14, -0.16, 0.22);
+  fleurShape.quadraticCurveTo(-0.22, -0.02, 0, -0.14);
+  fleurShape.closePath();
+  const fleurGeo = new THREE.ExtrudeGeometry(fleurShape, { depth: 0.06, bevelEnabled: false });
+  fleurGeo.translate(0, 0, -0.03);
+  fleurGeo.rotateY(Math.PI / 2);
+
+  for (let i = 0; i <= count; i++) {
+    const z = -length * 0.48 + (i / Math.max(1, count)) * (length * 0.96);
+    const stem = new THREE.Mesh(stemGeo, mat);
+    stem.position.set(0, 0.68, z);
+    g.add(stem);
+
+    const fleur = new THREE.Mesh(fleurGeo, i % 2 === 0 ? finMat : mat);
+    fleur.position.set(0, 1.15, z);
+    fleur.scale.setScalar(i % 2 === 0 ? 1.0 : 0.72);
+    g.add(fleur);
+
+    if (i < count) {
+      const arch = new THREE.Mesh(archGeo, mat);
+      arch.position.set(0, 0.36, z + (length * 0.48) / count);
+      arch.rotation.y = Math.PI / 2;
+      g.add(arch);
     }
   }
   return g;
 }
 
 /**
- * Lead-clad Gothic Roof Dormer (Lucarne de Comble en Plomb) with crocketed gable & épi de faîtage
+ * Lead-clad Gothic Roof Dormer (Lucarne de Comble en Plomb) with 3D louvered lancet, colonnettes & épi de faîtage
  */
 function createLeadDormer(
   leadMat: THREE.Material,
@@ -1272,25 +1287,48 @@ function createLeadDormer(
   const g = new THREE.Group();
 
   // Rear lead-clad housing tucked strictly behind the pointed dormer gable (zero corner protrusion)
-  addBox(g, 1.48, 1.82, 2.15, 0, 0.92, -1.08, leadMat);
+  addBox(g, 1.54, 1.95, 2.25, 0, 0.98, -1.12, leadMat);
 
   // Steep pitched lead dormer roof aligned seamlessly with the gabled elevation
-  const dormerCap = createPointedGable(1.62, 1.48, 2.2, leadMat);
-  dormerCap.position.set(0, 1.82, -1.1);
+  const dormerCap = createPointedGable(1.74, 1.65, 2.35, leadMat);
+  dormerCap.position.set(0, 1.94, -1.16);
   g.add(dormerCap);
 
-  // Front orthographic high-relief Gothic dormer elevation (louvered trefoil lancet + crockets + finial needle)
-  const frontRelief = createRepeatedReliefPanel(2.35, 4.45, lucarneMat, 1, 1);
-  frontRelief.castShadow = false;
-  frontRelief.position.set(0, 2.18, 0.06);
-  g.add(frontRelief);
+  // Dark shadowed interior bay & angled wooden/lead ventilation louvers
+  const darkRecessMat = new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.9 });
+  addBox(g, 1.06, 1.68, 0.14, 0, 1.02, 0.02, darkRecessMat, false);
+  for (let l = 0; l < 6; l++) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.055, 0.16), lucarneMat);
+    slat.position.set(0, 0.35 + l * 0.24, 0.08);
+    slat.rotation.x = 0.45;
+    g.add(slat);
+  }
+
+  // Flanking molded lead colonnettes & central Gothic mullion dividing twin lancets
+  [-0.58, 0, 0.58].forEach((mx, idx) => {
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(idx === 1 ? 0.055 : 0.085, idx === 1 ? 0.065 : 0.095, 1.85, 8),
+      lucarneMat
+    );
+    shaft.position.set(mx, 0.96, 0.12);
+    g.add(shaft);
+  });
+
+  // Molded 3D crocketed front gablet + towering pointed épi de faîtage finial
+  const frontGable = createPointedGable(1.78, 1.72, 0.22, lucarneMat);
+  frontGable.position.set(0, 1.9, 0.12);
+  g.add(frontGable);
+
+  const finial = createPinnacle(1.25, 0.12, leadMat);
+  finial.position.set(0, 3.55, 0.12);
+  g.add(finial);
 
   return g;
 }
 
 /**
  * Full 3D Sculpted Repoussé Verdigris-Copper Apostle for the Viollet-le-Duc Spire Arêtiers
- * (Replaces flat rectangular green relief slabs with genuine 360-degree sculpted statuary)
+ * (Genuine 360-degree sculpted statuary with gothic mantle folds, sculpted shoulders, halo & attributes)
  */
 function createCopperSpireApostle(
   height: number,
@@ -1312,27 +1350,38 @@ function createCopperSpireApostle(
   // Draped Gothic tunic & pleated robe silhouette via LatheGeometry
   const robePts = [
     new THREE.Vector2(height * 0.135, height * 0.07),
-    new THREE.Vector2(height * 0.145, height * 0.22),
-    new THREE.Vector2(height * 0.118, height * 0.44),
-    new THREE.Vector2(height * 0.105, height * 0.62),
-    new THREE.Vector2(height * 0.138, height * 0.74),
-    new THREE.Vector2(height * 0.062, height * 0.8),
+    new THREE.Vector2(height * 0.148, height * 0.22),
+    new THREE.Vector2(height * 0.122, height * 0.44),
+    new THREE.Vector2(height * 0.108, height * 0.62),
+    new THREE.Vector2(height * 0.142, height * 0.74),
+    new THREE.Vector2(height * 0.065, height * 0.8),
   ];
-  const robe = new THREE.Mesh(new THREE.LatheGeometry(robePts, 12), copperMat);
+  const robe = new THREE.Mesh(new THREE.LatheGeometry(robePts, 14), copperMat);
   robe.castShadow = true;
   robe.receiveShadow = true;
   g.add(robe);
 
+  // Sculpted vertical Gothic cloak folds wrapping chest and back 360 degrees
+  for (let f = 0; f < 6; f++) {
+    const fa = (f / 6) * Math.PI * 2 + 0.35;
+    const pleat = new THREE.Mesh(
+      new THREE.CylinderGeometry(height * 0.022, height * 0.032, height * 0.56, 6),
+      copperMat
+    );
+    pleat.position.set(Math.sin(fa) * height * 0.115, height * 0.4, Math.cos(fa) * height * 0.115);
+    g.add(pleat);
+  }
+
   // Flowing diagonal outer mantle drape wrapping shoulders & torso
   const mantle = new THREE.Mesh(
-    new THREE.CylinderGeometry(height * 0.148, height * 0.125, height * 0.42, 10, 1, false, -0.5, Math.PI * 1.45),
+    new THREE.CylinderGeometry(height * 0.152, height * 0.128, height * 0.42, 10, 1, false, -0.5, Math.PI * 1.45),
     copperMat
   );
   mantle.position.set(0, height * 0.56, -height * 0.01);
   mantle.rotation.z = 0.08;
   g.add(mantle);
 
-  // Sculpted neck, head, beard & hair crown
+  // Sculpted neck, head, beard, hair crown & delicate copper halo disk
   const headR = height * 0.078;
   const headY = height * 0.865;
   const head = new THREE.Mesh(new THREE.SphereGeometry(headR, 10, 8), copperMat);
@@ -1340,6 +1389,13 @@ function createCopperSpireApostle(
   head.position.set(0, headY, height * 0.012);
   head.castShadow = true;
   g.add(head);
+
+  const halo = new THREE.Mesh(
+    new THREE.TorusGeometry(headR * 1.38, headR * 0.15, 6, 18),
+    bronzeAccentMat
+  );
+  halo.position.set(0, headY + headR * 0.12, -headR * 0.65);
+  g.add(halo);
 
   const beard = new THREE.Mesh(new THREE.ConeGeometry(headR * 0.68, headR * 1.15, 7), copperMat);
   beard.rotation.x = Math.PI;
@@ -3895,14 +3951,54 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
   addBox(spire, 0.16, 4.05, 0.16, 0, 52.32, 0, mats.goldMat);
   addBox(spire, 1.55, 0.16, 0.16, 0, 52.85, 0, mats.goldMat);
 
-  // 2024 Golden Flame-Winged Rooster (Coq doré de Philippe Villeneuve) mounted cleanly on the cross apex spindle
-  [0, Math.PI / 2].forEach((rotY) => {
-    const coqPanel = createRepeatedReliefPanel(1.85, 2.35, mats.coqDore2024Mat, 1, 1);
-    coqPanel.castShadow = false;
-    coqPanel.position.set(0, 55.15, 0);
-    coqPanel.rotation.y = rotY;
-    spire.add(coqPanel);
+  // 2024 Golden Flame-Winged Rooster (Coq doré de Philippe Villeneuve) in TRUE 3D gleaming gold
+  const coqGroup = new THREE.Group();
+  coqGroup.position.set(0, 54.45, 0);
+  spire.add(coqGroup);
+  const coqHub = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.45, 8), mats.goldMat);
+  coqHub.position.y = 0.1;
+  coqGroup.add(coqHub);
+  const coqBody = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), mats.goldMat);
+  coqBody.scale.set(0.68, 0.92, 1.38);
+  coqBody.position.set(0, 0.52, 0.04);
+  coqGroup.add(coqBody);
+  const coqNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.2, 0.52, 8), mats.goldMat);
+  coqNeck.position.set(0, 0.88, 0.34);
+  coqNeck.rotation.x = 0.38;
+  coqGroup.add(coqNeck);
+  const coqHead = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), mats.goldMat);
+  coqHead.position.set(0, 1.16, 0.46);
+  coqGroup.add(coqHead);
+  const coqBeak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.24, 6), mats.goldMat);
+  coqBeak.rotation.x = Math.PI * 0.52;
+  coqBeak.position.set(0, 1.15, 0.64);
+  coqGroup.add(coqBeak);
+  // Stylized phoenix-flame crest & fanned flame wings + upright tail plumes
+  const flameWingShape = new THREE.Shape();
+  flameWingShape.moveTo(0, 0);
+  flameWingShape.quadraticCurveTo(0.28, 0.58, 0.14, 1.18);
+  flameWingShape.quadraticCurveTo(0.42, 0.88, 0.48, 1.36);
+  flameWingShape.quadraticCurveTo(0.62, 0.68, 0.44, 0.08);
+  flameWingShape.closePath();
+  const flameWingGeo = new THREE.ExtrudeGeometry(flameWingShape, { depth: 0.06, bevelEnabled: false });
+  flameWingGeo.rotateY(Math.PI / 2);
+  [-1, 1].forEach((side) => {
+    const wing = new THREE.Mesh(flameWingGeo, mats.goldMat);
+    wing.position.set(side * 0.16, 0.52, -0.05);
+    wing.rotation.z = side * -0.28;
+    wing.rotation.y = side * 0.18;
+    coqGroup.add(wing);
   });
+  const tailGeo = new THREE.ExtrudeGeometry(flameWingShape, { depth: 0.08, bevelEnabled: false });
+  tailGeo.rotateY(Math.PI / 2);
+  const coqTail = new THREE.Mesh(tailGeo, mats.goldMat);
+  coqTail.position.set(-0.04, 0.58, -0.26);
+  coqTail.rotation.x = -0.35;
+  coqTail.scale.set(0.95, 1.05, 1.15);
+  coqGroup.add(coqTail);
+  const coqComb = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.28), mats.goldMat);
+  coqComb.position.set(0, 1.32, 0.44);
+  coqGroup.add(coqComb);
 
   // 5. Apse & Eastern Chevet with Sweeping Flying Buttresses & Radiating Vault Ribs
   const apse = new THREE.Group();
@@ -4070,7 +4166,7 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
     apse.add(rib);
   }
 
-  // Monumental 12-Meter Croix du Chevet & Poinçon en Plomb (1860 Viollet-le-Duc / 2024 Restoration)
+  // Monumental 12-Meter Croix du Chevet & Poinçon en Plomb (1860 Viollet-le-Duc / 2024 Restoration) in True 3D
   const chevetPedestal = new THREE.Mesh(
     new THREE.CylinderGeometry(1.15, 1.45, 1.85, 8),
     mats.spireLeadMat
@@ -4078,12 +4174,40 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
   chevetPedestal.position.y = 43.05;
   apse.add(chevetPedestal);
 
-  [0, Math.PI / 2].forEach((rotY) => {
-    const croixPanel = createRepeatedReliefPanel(3.65, 8.85, mats.croixChevetMat, 1, 1);
-    croixPanel.castShadow = false;
-    croixPanel.position.y = 47.4;
-    croixPanel.rotation.y = rotY;
-    apse.add(croixPanel);
+  const chevetCross = new THREE.Group();
+  chevetCross.position.y = 43.95;
+  apse.add(chevetCross);
+  // Tapering octagonal lead shaft & crossarm
+  const crossPost = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.28, 8.6, 8), mats.spireLeadMat);
+  crossPost.position.y = 4.3;
+  crossPost.castShadow = true;
+  chevetCross.add(crossPost);
+  const crossArm = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.65, 8), mats.spireLeadMat);
+  crossArm.rotation.z = Math.PI / 2;
+  crossArm.position.y = 6.2;
+  crossArm.castShadow = true;
+  chevetCross.add(crossArm);
+  // Pierced Gothic halo ring & diagonal gilded sunburst rays at the crossing
+  const crossHalo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 8, 24), mats.goldMat);
+  crossHalo.position.y = 6.2;
+  chevetCross.add(crossHalo);
+  [Math.PI / 4, (3 * Math.PI) / 4].forEach((ra) => {
+    const ray = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.55, 6), mats.goldMat);
+    ray.position.y = 6.2;
+    ray.rotation.z = ra;
+    chevetCross.add(ray);
+  });
+  // Gilded floriated fleur-de-lis terminals on top and both horizontal arms
+  [
+    [0, 8.75, 0],
+    [-1.95, 6.2, Math.PI / 2],
+    [1.95, 6.2, -Math.PI / 2],
+  ].forEach(([tx, ty, rz]) => {
+    const fin = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), mats.goldMat);
+    fin.position.set(tx, ty, 0);
+    fin.rotation.z = rz;
+    fin.scale.set(0.85, 1.4, 0.85);
+    chevetCross.add(fin);
   });
 
   const tribCone = new THREE.Mesh(

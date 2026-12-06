@@ -810,10 +810,69 @@ export function buildDuomoDiFirenze(mats: FirenzeMaterialLibrary): DuomoBuildRes
     facadeGroup.add(leaf);
   });
 
-  // Central Portal Gable (Ghimberga) + 3D Carrara Frame + Madonna del Fiore Tabernacle
-  const centralGable = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 10.2), mats.portalGableMat);
-  centralGable.position.set(0, 11.8, 0.72);
-  facadeGroup.add(centralGable);
+  // Sculpted 3D Polychrome Triangular Ghimberghe Helper for West Facade Portals
+  function buildFacadePortalGable(
+    width: number,
+    gableH: number,
+    baseY: number,
+    px: number,
+    pinnacleH: number
+  ) {
+    // Semicircular mosaic lunette tympanum backing the portal arch
+    const lunette = new THREE.Mesh(
+      new THREE.CircleGeometry(width * 0.34, 24, 0, Math.PI),
+      mats.chapelFrescoMatC
+    );
+    lunette.position.set(px, baseY - 0.15, 0.74);
+    facadeGroup.add(lunette);
+    const lunetteArch = new THREE.Mesh(
+      new THREE.TorusGeometry(width * 0.35, 0.18, 8, 24, Math.PI),
+      mats.carraraMarbleMat
+    );
+    lunetteArch.position.set(px, baseY - 0.15, 0.78);
+    facadeGroup.add(lunetteArch);
+
+    // Molded horizontal entablature cornice at gable base
+    addBox(facadeGroup, width + 0.5, 0.34, 0.56, px, baseY, 0.85, mats.carraraMarbleMat, true);
+
+    // Extruded triangular Verde di Prato gable backing + Carrara raking frame moldings
+    const tri = new THREE.Shape();
+    tri.moveTo(-width * 0.5, 0);
+    tri.lineTo(width * 0.5, 0);
+    tri.lineTo(0, gableH);
+    tri.closePath();
+    const triMesh = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(tri, { depth: 0.28, bevelEnabled: false }),
+      mats.verdePratoMat
+    );
+    triMesh.position.set(px, baseY + 0.16, 0.68);
+    facadeGroup.add(triMesh);
+
+    const sideLen = Math.hypot(width * 0.5, gableH);
+    const sideAng = Math.atan2(gableH, width * 0.5);
+    [-1, 1].forEach((s) => {
+      const rake = new THREE.Mesh(new THREE.BoxGeometry(sideLen + 0.3, 0.34, 0.44), mats.carraraMarbleMat);
+      rake.position.set(px + s * width * 0.25, baseY + 0.16 + gableH * 0.5, 0.84);
+      rake.rotation.z = -s * sideAng;
+      facadeGroup.add(rake);
+    });
+
+    // Flanking Carrara marble gable pinnacles & apex crocket spire
+    [-width * 0.5, width * 0.5].forEach((ox) => {
+      addBox(facadeGroup, 0.44, pinnacleH, 0.44, px + ox, baseY + pinnacleH * 0.5, 0.84, mats.carraraMarbleMat, true);
+      const pin = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.35, 4), mats.carraraMarbleMat);
+      pin.rotation.y = Math.PI / 4;
+      pin.position.set(px + ox, baseY + pinnacleH + 0.65, 0.84);
+      facadeGroup.add(pin);
+    });
+    const apexSpire = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.45, 4), mats.carraraMarbleMat);
+    apexSpire.rotation.y = Math.PI / 4;
+    apexSpire.position.set(px, baseY + 0.16 + gableH + 0.72, 0.84);
+    facadeGroup.add(apexSpire);
+  }
+
+  // Central Portal Sculpted 3D Gable (Ghimberga) + Madonna del Fiore Tabernacle
+  buildFacadePortalGable(6.8, 5.4, 10.25, 0, 5.4);
 
   const madonnaFacade = createVolumetricSculptureMesh(
     mats.statueMadonnaMat,
@@ -829,18 +888,19 @@ export function buildDuomoDiFirenze(mats: FirenzeMaterialLibrary): DuomoBuildRes
     },
     sculptureCache
   );
-  madonnaFacade.position.set(0, 7.35, 1.05);
+  madonnaFacade.position.set(0, 7.25, 1.02);
   facadeGroup.add(madonnaFacade);
 
-  // Side Portals (Left X = -14.8, Right X = +14.8) with Closed Bronze Doors, Gables & 3D Saints
+  // Side Portals (Left X = -14.8, Right X = +14.8) with Bronze Doors, 3D Gables & Flanking Saints
   [-14.8, 14.8].forEach((sx, idx) => {
     const sDoor = new THREE.Mesh(new THREE.BoxGeometry(3.15, 5.5, 0.24), mats.bronzeDoorMat);
     sDoor.position.set(sx, 3.4, 0.7);
     facadeGroup.add(sDoor);
+    [-1.78, 1.78].forEach((ox) => {
+      addBox(facadeGroup, 0.46, 5.8, 0.52, sx + ox, 3.5, 0.82, mats.carraraMarbleMat, true);
+    });
 
-    const sGable = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 8.2), mats.portalGableMat);
-    sGable.position.set(sx, 10.1, 0.72);
-    facadeGroup.add(sGable);
+    buildFacadePortalGable(5.2, 4.3, 6.45, sx, 4.2);
 
     // Side portal flanking 3D Carrara marble statues on projecting corbel pedestals
     const sStatue = createVolumetricSculptureMesh(
@@ -887,14 +947,30 @@ export function buildDuomoDiFirenze(mats: FirenzeMaterialLibrary): DuomoBuildRes
     facadeGroup.add(wingMesh);
   });
 
-  // Loggia degli Apostoli Gallery Band (Y = 17.5 .. 22.2 m across central bay) with 3D Sculpted Statues!
-  const loggiaStrip = new THREE.Mesh(new THREE.PlaneGeometry(18.2, 4.4), mats.apostleArcadeMat);
-  loggiaStrip.position.set(0, 19.8, 0.72);
-  facadeGroup.add(loggiaStrip);
+  // Loggia degli Apostoli Gallery Band (Y = 17.5 .. 22.2 m across central bay) with 7 Bespoke 3D Gothic Niches!
+  addBox(facadeGroup, 18.8, 0.42, 1.95, 0, 17.75, 0.25, mats.carraraMarbleMat, true);
   addBox(facadeGroup, 18.8, 0.55, 1.95, 0, 22.25, 0.25, mats.carraraMarbleMat, true);
+
+  const nicheGableShape = new THREE.Shape();
+  nicheGableShape.moveTo(-0.98, 0);
+  nicheGableShape.lineTo(0.98, 0);
+  nicheGableShape.lineTo(0, 1.25);
+  nicheGableShape.closePath();
+  const nicheGableGeo = new THREE.ExtrudeGeometry(nicheGableShape, { depth: 0.28, bevelEnabled: false });
 
   for (let a = 0; a < 7; a++) {
     const ax = -6.9 + a * 2.3;
+    // Recessed Verde di Prato Gothic niche panel + flanking Carrara colonnettes + pointed gablet behind Apostle
+    addBox(facadeGroup, 1.48, 2.95, 0.14, ax, 19.35, 0.72, mats.verdePratoMat, false);
+    [-0.84, 0.84].forEach((ox) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 2.85, 8), mats.carraraMarbleMat);
+      col.position.set(ax + ox, 19.35, 0.84);
+      facadeGroup.add(col);
+    });
+    const nGable = new THREE.Mesh(nicheGableGeo, mats.carraraMarbleMat);
+    nGable.position.set(ax, 20.68, 0.72);
+    facadeGroup.add(nGable);
+
     const matChoice =
       a === 3 ? mats.statueMadonnaMat : a % 2 === 0 ? mats.statueProphetMat : mats.statueSanZanobiMat;
     const apostolo = createVolumetricSculptureMesh(
@@ -911,7 +987,7 @@ export function buildDuomoDiFirenze(mats: FirenzeMaterialLibrary): DuomoBuildRes
       },
       sculptureCache
     );
-    apostolo.position.set(ax, 18.0, 0.92);
+    apostolo.position.set(ax, 17.98, 0.92);
     facadeGroup.add(apostolo);
   }
 
@@ -1126,6 +1202,57 @@ export function buildDuomoDiFirenze(mats: FirenzeMaterialLibrary): DuomoBuildRes
       aisleLancetIn.rotation.y = -side * (Math.PI / 2);
       aisleLancetIn.position.set(signX * (AISLE_OUTER_X - 0.8), 12.8, bz);
       group.add(aisleLancetIn);
+
+      // Sculpted Exterior Side Portals in bay b=2: Porta della Mandorla (North -X) & Porta dei Canonici (South +X)
+      if (b === 2) {
+        const sp = new THREE.Group();
+        sp.rotation.y = side * (Math.PI / 2);
+        sp.position.set(signX * (AISLE_OUTER_X + 0.74), 0, bz);
+        group.add(sp);
+
+        // Stepped marble threshold + recessed bronze portal doors + spiral Carrara jamb colonnettes
+        addBox(sp, 4.4, 0.28, 0.9, 0, 0.14, 0.28, mats.carraraMarbleMat, false);
+        const sideDoor = new THREE.Mesh(new THREE.BoxGeometry(2.45, 4.4, 0.18), mats.bronzeDoorMat);
+        sideDoor.position.set(0, 2.45, 0.08);
+        sp.add(sideDoor);
+        [-1.48, 1.48].forEach((ox) => {
+          const jCol = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 4.8, 10), mats.carraraMarbleMat);
+          jCol.position.set(ox, 2.6, 0.24);
+          sp.add(jCol);
+          addBox(sp, 0.38, 6.2, 0.38, ox * 1.25, 3.25, 0.2, mats.carraraMarbleMat, true);
+        });
+        addBox(sp, 3.85, 0.34, 0.55, 0, 4.85, 0.22, mats.carraraMarbleMat, true);
+
+        const sGableTri = new THREE.Shape();
+        sGableTri.moveTo(-1.95, 0);
+        sGableTri.lineTo(1.95, 0);
+        sGableTri.lineTo(0, 2.65);
+        sGableTri.closePath();
+        const sGable = new THREE.Mesh(
+          new THREE.ExtrudeGeometry(sGableTri, { depth: 0.28, bevelEnabled: false }),
+          mats.verdePratoMat
+        );
+        sGable.position.set(0, 5.02, 0.05);
+        sp.add(sGable);
+
+        // Flanking Carrara marble gable moldings + Porta della Mandorla/Canonici Madonna statue
+        const gMadonna = createVolumetricSculptureMesh(
+          mats.statueMadonnaMat,
+          {
+            width: 0.95,
+            height: 1.75,
+            depth: 0.36,
+            cols: 34,
+            rows: 60,
+            frontRatio: 0.55,
+            reliefStrength: 0.24,
+            draperyBack: true,
+          },
+          sculptureCache
+        );
+        gMadonna.position.set(0, 5.15, 0.36);
+        sp.add(gMadonna);
+      }
 
       // Side Aisle Interior Memorial Frescoes & Sculpted Polychrome Frames below each window (North Bay 3 holds Dante!)
       const isDanteBay = side < 0 && b === 2;
@@ -1424,6 +1551,14 @@ export function buildDuomoDiFirenze(mats: FirenzeMaterialLibrary): DuomoBuildRes
       addBox(cHolder, choirSideW + 0.15, 2.2, 0.46, 0, 1.45, choirR, mats.bandinelliChoirMat, true);
       addBox(cHolder, choirSideW + 0.3, 0.24, 0.65, 0, 2.62, choirR, mats.carraraMarbleMat, false);
     }
+
+    // Vertical fluted Carrara corner pilasters + Classical capitals framing each octagonal choir vertex
+    const postAng = (c + 0.5) * (Math.PI / 4);
+    const postGroup = new THREE.Group();
+    postGroup.rotation.y = postAng;
+    choirGroup.add(postGroup);
+    addBox(postGroup, 0.56, 2.74, 0.62, 0, 1.37, choirR / COS_PI_8, mats.carraraMarbleMat, true);
+    addBox(postGroup, 0.68, 0.24, 0.74, 0, 2.74, choirR / COS_PI_8, mats.carraraMarbleMat, false);
   }
 
   // High Altar (Altare Maggiore) inside Bandinelli's Choir
@@ -1448,10 +1583,21 @@ export function buildDuomoDiFirenze(mats: FirenzeMaterialLibrary): DuomoBuildRes
   addBox(choirGroup, 3.95, 0.34, 0.44, 0, 1.96, -2.24, mats.rossoMaremmaMat, true);
   addBox(choirGroup, 4.05, 0.07, 0.48, 0, 2.15, -2.24, mats.carraraMarbleMat, false);
 
-  // Central Gilded-Bronze & Marble Altar Tabernacle
-  addBox(choirGroup, 0.72, 0.68, 0.46, 0, 2.52, -2.22, mats.carraraMarbleMat, true);
-  addBox(choirGroup, 0.44, 0.52, 0.06, 0, 2.48, -1.97, mats.gildedBronzeMat, false);
-  addBox(choirGroup, 0.82, 0.1, 0.54, 0, 2.89, -2.22, mats.carraraMarbleMat, false);
+  // Central Gilded-Bronze & Marble Altar Tabernacle with Miniature Pediment & Domed Lantern Cupola
+  addBox(choirGroup, 0.72, 0.68, 0.46, 0, 2.52, -2.24, mats.carraraMarbleMat, true);
+  addBox(choirGroup, 0.44, 0.52, 0.06, 0, 2.48, -1.99, mats.gildedBronzeMat, false);
+  addBox(choirGroup, 0.84, 0.1, 0.56, 0, 2.89, -2.24, mats.carraraMarbleMat, false);
+  const tabDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.18, 8), mats.carraraMarbleMat);
+  tabDrum.position.set(0, 3.03, -2.24);
+  choirGroup.add(tabDrum);
+  const tabDome = new THREE.Mesh(
+    new THREE.SphereGeometry(0.24, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    mats.gildedBronzeMat
+  );
+  tabDome.position.set(0, 3.12, -2.24);
+  choirGroup.add(tabDome);
+  addBox(choirGroup, 0.03, 0.16, 0.03, 0, 3.4, -2.24, mats.gildedBronzeMat, false);
+  addBox(choirGroup, 0.1, 0.03, 0.03, 0, 3.43, -2.24, mats.gildedBronzeMat, false);
 
   // 6 Turned LatheGeometry Gilded-Bronze High Altar Candlesticks + Beeswax Candles
   const stickProfile = [
@@ -1481,9 +1627,9 @@ export function buildDuomoDiFirenze(mats: FirenzeMaterialLibrary): DuomoBuildRes
     choirGroup.add(flame);
   });
 
-  // True 3D Gilded-Bronze Liturgical Altar Crucifix rising above the Tabernacle
+  // True 3D Gilded-Bronze Liturgical Altar Crucifix seated cleanly on the mensa ahead of the Tabernacle
   const crucifixGroup = new THREE.Group();
-  crucifixGroup.position.set(0, 2.94, -2.22);
+  crucifixGroup.position.set(0, 1.79, -1.68);
   choirGroup.add(crucifixGroup);
 
   const crossPedestal = new THREE.Mesh(
@@ -1588,9 +1734,33 @@ export function buildDuomoDiFirenze(mats: FirenzeMaterialLibrary): DuomoBuildRes
 
     // Projecting Drum Cornice & Cantilevered Ballatoio Balcony Ring (Y = 53.6 .. 54.5 m)
     addBox(drumFace, octSideW_Out + 1.45, 0.95, 2.25, 0, DUOMO_DOME_BASE_Y - 0.35, DUOMO_OCT_APOTHEM_OUT + 0.35, mats.carraraMarbleMat, true);
-    // Baccio d'Agnolo's famous open marble gallery balustrade on the South-East drum face (d = 2, 3)
+    // Baccio d'Agnolo's famous open Carrara marble gallery balustrade with carved mensole on the South-East drum faces (d = 2, 3)
     if (d === 2 || d === 3) {
-      addBox(drumFace, octSideW_Out + 0.85, 1.35, 0.32, 0, DUOMO_DOME_BASE_Y + 0.62, DUOMO_OCT_APOTHEM_OUT + 1.15, mats.bandinelliChoirMat, true);
+      const balY = DUOMO_DOME_BASE_Y + 0.15;
+      const balZ = DUOMO_OCT_APOTHEM_OUT + 1.18;
+      // Molded lower plinth & upper continuous marble handrail
+      addBox(drumFace, octSideW_Out + 0.95, 0.24, 0.36, 0, balY + 0.08, balZ, mats.carraraMarbleMat, true);
+      addBox(drumFace, octSideW_Out + 1.05, 0.22, 0.42, 0, balY + 1.32, balZ, mats.carraraMarbleMat, true);
+      // 9 carved stone corbel brackets (mensole) supporting the cantilevered walkway
+      for (let m = -4; m <= 4; m++) {
+        addBox(drumFace, 0.42, 0.76, 1.35, m * 2.15, DUOMO_DOME_BASE_Y - 0.95, DUOMO_OCT_APOTHEM_OUT + 0.55, mats.carraraMarbleMat, true);
+      }
+      // Alternating square stone piers & turned Carrara balusters forming an open arcade!
+      const halfSpan = octSideW_Out * 0.48;
+      for (let bx = -halfSpan; bx <= halfSpan + 0.05; bx += 0.82) {
+        const isPier = Math.abs(Math.round(bx / 4.1) * 4.1 - bx) < 0.42;
+        if (isPier) {
+          addBox(drumFace, 0.34, 1.15, 0.34, bx, balY + 0.68, balZ, mats.carraraMarbleMat, true);
+        } else {
+          const baluster = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.08, 0.11, 1.08, 8),
+            mats.carraraMarbleMat
+          );
+          baluster.position.set(bx, balY + 0.68, balZ);
+          baluster.castShadow = true;
+          drumFace.add(baluster);
+        }
+      }
     }
 
     // Solid Drum Corner Pilaster Seal closing octagons cleanly

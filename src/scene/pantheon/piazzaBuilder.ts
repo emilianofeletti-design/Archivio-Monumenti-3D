@@ -480,6 +480,53 @@ export function buildPiazzaDellaRotonda(mats: PantheonMaterialLibrary): PiazzaEn
     { x: 24, z: -56, w: 32, h: 20.5, d: 14, rotY: 0, warm: true },
   ];
 
+  function createHippedRoofGeometry(w: number, d: number, h: number): THREE.BufferGeometry {
+    const hw = w * 0.5;
+    const hd = d * 0.5;
+    const ridgeHalf = Math.max(0.5, hw - hd * 0.65);
+
+    const positions: number[] = [];
+    const uvs: number[] = [];
+
+    const addTri = (
+      ax: number, ay: number, az: number,
+      bx: number, by: number, bz: number,
+      cx: number, cy: number, cz: number,
+      uScale: number, vScale: number
+    ) => {
+      positions.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+      uvs.push(0, 0, uScale, 0, uScale * 0.5, vScale);
+    };
+
+    const addQuad = (
+      ax: number, ay: number, az: number,
+      bx: number, by: number, bz: number,
+      cx: number, cy: number, cz: number,
+      dx: number, dy: number, dz: number,
+      u1: number, u2: number, vScale: number
+    ) => {
+      positions.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+      uvs.push(0, 0, u1, 0, (u1 + u2) * 0.5, vScale);
+      positions.push(ax, ay, az, cx, cy, cz, dx, dy, dz);
+      uvs.push(0, 0, (u1 + u2) * 0.5, vScale, (u1 - u2) * 0.5, vScale);
+    };
+
+    // Front (+Z) trapezoid slope
+    addQuad(-hw, 0, hd, hw, 0, hd, ridgeHalf, h, 0, -ridgeHalf, h, 0, w / 6, (ridgeHalf * 2) / 6, h / 3);
+    // Back (-Z) trapezoid slope
+    addQuad(hw, 0, -hd, -hw, 0, -hd, -ridgeHalf, h, 0, ridgeHalf, h, 0, w / 6, (ridgeHalf * 2) / 6, h / 3);
+    // West (-X) hipped triangle
+    addTri(-hw, 0, -hd, -hw, 0, hd, -ridgeHalf, h, 0, d / 6, h / 3);
+    // East (+X) hipped triangle
+    addTri(hw, 0, hd, hw, 0, -hd, ridgeHalf, h, 0, d / 6, h / 3);
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.computeVertexNormals();
+    return geo;
+  }
+
   palazzi.forEach((p) => {
     const pg = new THREE.Group();
     pg.position.set(p.x, -0.35, p.z);
@@ -500,15 +547,14 @@ export function buildPiazzaDellaRotonda(mats: PantheonMaterialLibrary): PiazzaEn
     cornice.position.y = p.h + 0.25;
     pg.add(cornice);
 
-    // Pitched Roman Terracotta Barrel-Tile Roof (Coppi Romani)
+    // Axis-aligned Hipped Roman Terracotta Barrel-Tile Roof (Coppi Romani)
     const roof = new THREE.Mesh(
-      new THREE.CylinderGeometry(p.d * 0.52, p.d * 0.72, p.w + 0.3, 4),
+      createHippedRoofGeometry(p.w + 0.6, p.d + 0.6, 3.6),
       mats.romanRoofTilesMat
     );
-    roof.rotation.z = Math.PI / 2;
-    roof.rotation.x = Math.PI / 4;
-    roof.scale.set(0.42, 1, 1);
-    roof.position.y = p.h + 2.3;
+    roof.position.y = p.h + 0.62;
+    roof.castShadow = true;
+    roof.receiveShadow = true;
     pg.add(roof);
 
     group.add(pg);

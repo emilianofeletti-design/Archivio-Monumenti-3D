@@ -9,6 +9,7 @@ export const PANTHEON_DETAILS: ArchitecturalDetail[] = [
     master: 'Imperatore Adriano · Apollodoro di Damasco (attr.)',
     dimension: 'Larghezza 34,2 m · 16 colonne alte 14,15 m',
     imageUrl: PANTHEON_ATLAS_URLS.pronaosMasonry,
+    cropRect: [0.004, 0.006, 0.490, 0.488],
     imageAlt:
       'Tavola ortografica del Pronao del Pantheon con iscrizione M·AGRIPPA·L·F·COS·TERTIVM·FECIT, laterizi romani, graniti egizi e capitello corinzio',
     summary:
@@ -30,6 +31,7 @@ export const PANTHEON_DETAILS: ArchitecturalDetail[] = [
     master: 'Fonditori imperiali dell’età di Adriano',
     dimension: 'Altezza 7,53 m · Larghezza 4,45 m · Bronzo fuso',
     imageUrl: PANTHEON_ATLAS_URLS.bronzeDoorsOculus,
+    cropRect: [0.004, 0.006, 0.490, 0.488],
     imageAlt:
       'Porte bronzee antiche del Pantheon, lastre di piombo della cupola, pavimento in opus sectile e sampietrini',
     summary:
@@ -51,6 +53,7 @@ export const PANTHEON_DETAILS: ArchitecturalDetail[] = [
     master: 'Ingegneri imperiali di Adriano',
     dimension: 'Diametro 43,30 m · Oculo 8,90 m · 5 ordini × 28 cassettoni',
     imageUrl: PANTHEON_ATLAS_URLS.interiorMarbles,
+    cropRect: [0.004, 0.506, 0.490, 0.488],
     imageAlt:
       'Interno marmoreo del Pantheon, ordine attico, cassettoni graduati della cupola ed edicole corinzie',
     summary:
@@ -72,6 +75,7 @@ export const PANTHEON_DETAILS: ArchitecturalDetail[] = [
     master: 'Marmorari imperiali di Roma',
     dimension: 'Superficie 1.470 m² · Pendenza convessa drenante',
     imageUrl: PANTHEON_ATLAS_URLS.bronzeDoorsOculus,
+    cropRect: [0.004, 0.506, 0.490, 0.488],
     imageAlt: 'Pavimento geometrico originale del Pantheon in porfido rosso, giallo antico e pavonazzetto',
     summary:
       'Il pavimento della Rotonda conserva lo schema geometrico originale dell’età adrianea: una scacchiera di grandi quadrati alternati a dischi (tondi) in porfido rosso egiziano, marmo giallo antico di Numidia, pavonazzetto frigio e granito grigio.',
@@ -92,6 +96,7 @@ export const PANTHEON_DETAILS: ArchitecturalDetail[] = [
     master: 'Alessandro Specchi · Icona bizantina del VII secolo',
     dimension: 'Abside meridionale · Gloria dorata e altare in marmi policromi',
     imageUrl: PANTHEON_ATLAS_URLS.altarRaphael,
+    cropRect: [0.004, 0.006, 0.492, 0.488],
     imageAlt:
       'Altare Maggiore del Pantheon con icona della Madonna del Pantheon, Tomba di Raffaello, Tomba Reale e statue classiche',
     summary:
@@ -113,6 +118,7 @@ export const PANTHEON_DETAILS: ArchitecturalDetail[] = [
     master: 'Lorenzetto (Lorenzo Lotti) · Raffaello da Urbino',
     dimension: 'Terza edicola a sinistra · Sarcofago antico in marmo bianco',
     imageUrl: PANTHEON_ATLAS_URLS.altarRaphael,
+    cropRect: [0.504, 0.006, 0.492, 0.488],
     imageAlt: 'Tomba di Raffaello Sanzio con sarcofago romano, statua della Madonna del Sasso ed epigrafe latina',
     summary:
       'Per sua espressa volontà, Raffaello Sanzio fu sepolto nel Pantheon il 6 aprile 1520. Sotto la statua marmorea della Madonna del Sasso scolpita dal discepolo Lorenzetto, un sarcofago romano accoglie le spoglie del maestro accanto all’epitaffio di Pietro Bembo: «Qui giace Raffaello: da lui, quando visse, la natura temette d’esser vinta, ora che è morto, teme di morire».',
@@ -133,6 +139,7 @@ export const PANTHEON_DETAILS: ArchitecturalDetail[] = [
     master: 'Melozzo da Forlì · Manfredo Manfredi · Giuseppe Sacconi',
     dimension: 'Esedre Est e Ovest · Bronzo scuro e marmi policromi',
     imageUrl: PANTHEON_ATLAS_URLS.frescoesDetails,
+    cropRect: [0.088, 0.006, 0.324, 0.488],
     imageAlt:
       'Affresco rinascimentale dell’Annunciazione di Melozzo da Forlì, fregio a ghirlande, volta del fornice e candelabri dorati',
     summary:
@@ -154,6 +161,7 @@ export const PANTHEON_DETAILS: ArchitecturalDetail[] = [
     master: 'Giacomo della Porta · Filippo Barigioni',
     dimension: 'Obelisco 6,34 m in granito rosso · Altezza totale 14,5 m',
     imageUrl: PANTHEON_ATLAS_URLS.fontanaSculptures,
+    cropRect: [0.004, 0.006, 0.492, 0.580],
     imageAlt:
       'Tavola scultorea della Fontana del Pantheon in marmo Porta Santa con mascheroni, delfini, stemma di Clemente XI, scogliera, geroglifici di Ramses II e stella papale',
     summary:

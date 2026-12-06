@@ -14,15 +14,15 @@ const MAP_H = 224;
 // just like Notre-Dame's Parvis at bottom -> Apse at top!
 function worldToMap(wx: number, wz: number) {
   return {
-    mx: MAP_W / 2 + wx * 1.45,
-    my: MAP_H * 0.36 + wz * 1.38,
+    mx: MAP_W / 2 + wx * 1.42,
+    my: MAP_H * 0.36 + wz * 1.42,
   };
 }
 
 function mapToWorld(mx: number, my: number) {
   return {
-    wx: (mx - MAP_W / 2) / 1.45,
-    wz: (my - MAP_H * 0.36) / 1.38,
+    wx: (mx - MAP_W / 2) / 1.42,
+    wz: (my - MAP_H * 0.36) / 1.42,
   };
 }
 

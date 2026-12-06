@@ -70,15 +70,20 @@ const BOXES: ObstacleBox[] = [
   { id: 'transept-wing-sw', minX: 7.1, maxX: 24.0, minY: 0, maxY: 33.5, minZ: 3.4, maxZ: 4.6 },
   { id: 'transept-wing-se', minX: 7.1, maxX: 24.0, minY: 0, maxY: 33.5, minZ: -10.6, maxZ: -9.4 },
 
-  // Vault Shell & Main Pitched Roofs (prevents camera clipping through ceiling/roof)
-  { id: 'main-roof-volume', minX: -6.9, maxX: 6.9, minY: 32.8, maxY: 43.4, minZ: -40.0, maxZ: 52.0 },
+  // Vault Shell & Main Pitched Roofs (prevents camera clipping through ceiling/roof including West Gable)
+  { id: 'main-roof-volume', minX: -6.9, maxX: 6.9, minY: 32.8, maxY: 43.4, minZ: -40.0, maxZ: 62.2 },
   { id: 'transept-roof-volume', minX: -24.0, maxX: 24.0, minY: 32.8, maxY: 43.4, minZ: -10.2, maxZ: 4.2 },
+  { id: 'aisle-roof-north-nave', minX: -21.8, maxX: -6.8, minY: 11.2, maxY: 17.8, minZ: 4.0, maxZ: 52.0 },
+  { id: 'aisle-roof-south-nave', minX: 6.8, maxX: 21.8, minY: 11.2, maxY: 17.8, minZ: 4.0, maxZ: 52.0 },
+  { id: 'aisle-roof-north-choir', minX: -21.8, maxX: -6.8, minY: 11.2, maxY: 17.8, minZ: -40.0, maxZ: -10.0 },
+  { id: 'aisle-roof-south-choir', minX: 6.8, maxX: 21.8, minY: 11.2, maxY: 17.8, minZ: -40.0, maxZ: -10.0 },
 
-  // Interior Furnishings (High Altar, Ambo, Cathedra, Pietà, Pews, Choir Stalls)
+  // Interior Furnishings (High Altar, Ambo, Cathedra, Pietà, Pews, Choir Stalls, Votive Stand)
   { id: 'high-altar-bardet', minX: -2.35, maxX: 2.35, minY: 0, maxY: 2.6, minZ: -18.0, maxZ: -14.9 },
   { id: 'ambo-lectern', minX: 2.8, maxX: 4.0, minY: 0, maxY: 2.4, minZ: -15.8, maxZ: -14.6 },
   { id: 'cathedra-throne', minX: -4.2, maxX: -2.9, minY: 0, maxY: 2.8, minZ: -16.1, maxZ: -14.8 },
   { id: 'pieta-glory-sanctuary', minX: -4.3, maxX: 4.3, minY: 0, maxY: 10.6, minZ: -43.3, maxZ: -39.9 },
+  { id: 'vierge-votive-stand', minX: 4.2, maxX: 5.65, minY: 0, maxY: 1.45, minZ: -9.05, maxZ: -8.05 },
   { id: 'nave-pews-north', minX: -5.75, maxX: -1.85, minY: 0, maxY: 1.4, minZ: 7.5, maxZ: 44.5 },
   { id: 'nave-pews-south', minX: 1.85, maxX: 5.75, minY: 0, maxY: 1.4, minZ: 7.5, maxZ: 44.5 },
   { id: 'choir-stalls-north', minX: -6.25, maxX: -4.95, minY: 0, maxY: 3.3, minZ: -37.2, maxZ: -14.8 },
@@ -104,6 +109,12 @@ const CYLINDERS: ObstacleCylinder[] = [
 
   // Spire Core Volume
   { id: 'spire-core', cx: 0, cz: -3.0, radius: 4.9, minY: 41.0, maxY: 96.5 },
+
+  // Interior Sculpted Monuments (Baptistery Font, Vierge de Paris, Jeanne d'Arc, Saint Denis)
+  { id: 'bardet-baptismal-font', cx: 0, cz: 48.2, radius: 1.65, minY: 0, maxY: 1.55 },
+  { id: 'vierge-de-paris-pillar', cx: 5.25, cz: -9.5, radius: 0.65, minY: 0, maxY: 4.4 },
+  { id: 'jeanne-d-arc-plinth', cx: 10.5, cz: -10.8, radius: 0.92, minY: 0, maxY: 3.8 },
+  { id: 'saint-denis-plinth', cx: -10.5, cz: -10.8, radius: 0.92, minY: 0, maxY: 3.8 },
 
   // Fontaine de la Vierge in Square Jean-XXIII
   { id: 'fontaine-vierge', cx: -2.0, cz: -99.0, radius: 4.5, minY: 0, maxY: 10.0 },
@@ -164,6 +175,16 @@ const ARC_WALLS: ObstacleArcWall[] = [
     outerR: 7.4,
     minY: 10.3,
     maxY: 33.5,
+    maxZ: -40,
+  },
+  {
+    id: 'apse-conical-roof',
+    cx: 0,
+    cz: -40,
+    innerR: 0,
+    outerR: 7.1,
+    minY: 32.8,
+    maxY: 43.8,
     maxZ: -40,
   },
 ];

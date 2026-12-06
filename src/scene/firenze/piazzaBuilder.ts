@@ -213,42 +213,80 @@ function buildCampanileDiGiotto(
   }
   addBox(g, towerW + 1.0, 0.85, towerW + 1.0, 0, 54.9, 0, mats.carraraMarbleMat, true);
 
-  // Story 5: Soaring Trifora Belfry Chamber (Y = 55.3 .. 77.4 m) + Projecting Marble Gables & Bronze Bell
-  addBox(g, towerW - 0.35, 22.1, towerW - 0.35, 0, 66.35, 0, mats.marbleWallMat, true);
+  // Story 5: True Open 3D Gothic Trifora Belfry Chamber (Y = 55.3 .. 77.4 m) + Stone Mullions & Hanging Campanone Bell
+  addBox(g, towerW - 0.4, 0.75, towerW - 0.4, 0, 55.45, 0, mats.carraraMarbleMat, true);
+  addBox(g, towerW - 0.4, 0.85, towerW - 0.4, 0, 77.0, 0, mats.carraraMarbleMat, true);
+  // Darkened stone belfry chamber floor & soffit to heighten open chamber silhouette contrast
+  addBox(g, towerW - 2.6, 0.14, towerW - 2.6, 0, 55.88, 0, mats.darkVoidMat, false, false);
+  addBox(g, towerW - 2.6, 0.14, towerW - 2.6, 0, 76.5, 0, mats.darkVoidMat, false, false);
+
   const bellGeo = new THREE.LatheGeometry(
     [
-      new THREE.Vector2(0.01, 1.3),
-      new THREE.Vector2(0.45, 1.2),
-      new THREE.Vector2(0.55, 0.75),
-      new THREE.Vector2(0.68, 0.3),
-      new THREE.Vector2(0.92, 0),
+      new THREE.Vector2(0.01, 2.25),
+      new THREE.Vector2(0.78, 2.05),
+      new THREE.Vector2(0.95, 1.3),
+      new THREE.Vector2(1.18, 0.52),
+      new THREE.Vector2(1.62, 0),
     ],
-    14
+    18
   );
+
+  // Heavy bronze belfry yoke beam & monumental Campanone bell suspended cleanly in center of open belfry chamber!
+  addBox(g, towerW - 2.8, 0.52, 0.58, 0, 71.2, 0, mats.antiqueBronzeMat, true);
+  const campanoneBell = new THREE.Mesh(bellGeo, mats.antiqueBronzeMat);
+  campanoneBell.position.set(0, 68.4, 0);
+  campanoneBell.castShadow = true;
+  g.add(campanoneBell);
+  const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), mats.gildedBronzeMat);
+  clapper.position.set(0, 68.25, 0);
+  g.add(clapper);
+
   for (let f = 0; f < 4; f++) {
     const fh = new THREE.Group();
     fh.rotation.y = f * (Math.PI / 2);
     g.add(fh);
-    const belfryPanel = new THREE.Mesh(new THREE.PlaneGeometry(towerW - 1.4, 21.2), mats.campanileUpperMat);
-    belfryPanel.position.set(0, 66.3, halfW - 0.08);
-    fh.add(belfryPanel);
 
-    // 3D projecting Carrara gable crowning the central Trifora & hanging bronze bell inside opening
-    const tGableShape = new THREE.Shape();
-    tGableShape.moveTo(-2.6, 0);
-    tGableShape.lineTo(2.6, 0);
-    tGableShape.lineTo(0, 2.4);
-    tGableShape.closePath();
-    const tGable = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(tGableShape, { depth: 0.32, bevelEnabled: false }),
+    // Corner masonry flank piers leaving wide 7.4 m central Trifora opening
+    [-5.3, 5.3].forEach((px) => {
+      addBox(fh, 3.45, 22.1, 1.55, px, 66.35, halfW - 0.82, mats.marbleWallMat, true);
+    });
+    // Lower spandrel sill apron (Y = 55.3 .. 59.5) & upper spandrel head (Y = 72.4 .. 77.4)
+    addBox(fh, 7.3, 4.2, 1.45, 0, 57.4, halfW - 0.82, mats.marbleWallMat, true);
+    addBox(fh, 7.3, 4.9, 1.45, 0, 74.9, halfW - 0.82, mats.marbleWallMat, true);
+
+    // Molded Carrara Trifora sill & twin slender octagonal mullions dividing the open window into 3 lancet lights
+    addBox(fh, 7.8, 0.42, 1.72, 0, 59.55, halfW - 0.72, mats.carraraMarbleMat, true);
+    [-1.42, 1.42].forEach((mx) => {
+      const mullion = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.17, 0.19, 12.6, 8),
+        mats.carraraMarbleMat
+      );
+      mullion.position.set(mx, 65.9, halfW - 0.35);
+      mullion.castShadow = true;
+      fh.add(mullion);
+    });
+
+    // Pointed Carrara marble arch ring framing the top of the open Trifora window
+    const triforaArch = new THREE.Mesh(
+      new THREE.TorusGeometry(3.65, 0.28, 8, 24, Math.PI),
       mats.carraraMarbleMat
     );
-    tGable.position.set(0, 72.8, halfW - 0.08);
-    fh.add(tGable);
+    triforaArch.scale.set(1, 1.15, 1);
+    triforaArch.position.set(0, 69.0, halfW - 0.14);
+    fh.add(triforaArch);
 
-    const bell = new THREE.Mesh(bellGeo, mats.antiqueBronzeMat);
-    bell.position.set(0, 68.5, halfW - 0.35);
-    fh.add(bell);
+    // 3D projecting Carrara triangular gable crowning the open Trifora
+    const tGableShape = new THREE.Shape();
+    tGableShape.moveTo(-3.9, 0);
+    tGableShape.lineTo(3.9, 0);
+    tGableShape.lineTo(0, 3.2);
+    tGableShape.closePath();
+    const tGable = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(tGableShape, { depth: 0.36, bevelEnabled: false }),
+      mats.carraraMarbleMat
+    );
+    tGable.position.set(0, 72.8, halfW - 0.12);
+    fh.add(tGable);
   }
 
   // 4 Polygonal Corner Buttress Shafts running cleanly up the full height of the tower (3D relief!)
@@ -321,7 +359,8 @@ function buildCampanileDiGiotto(
  */
 function buildBattisteroSanGiovanni(
   mats: FirenzeMaterialLibrary,
-  interiorLights: THREE.PointLight[]
+  interiorLights: THREE.PointLight[],
+  sculptureCache: Sculpture3DCache
 ): THREE.Group {
   const g = new THREE.Group();
   g.position.set(BAPTISTERY_CENTER_X, 0, BAPTISTERY_CENTER_Z);
@@ -371,10 +410,32 @@ function buildBattisteroSanGiovanni(
     const isWalkablePortal = s === 2 || s === 6;
 
     if (isWalkablePortal) {
-      // Lower portal jamb walls framing open 3.2 m entrance doorway (|x| <= 1.6, y <= 5.4)
+      // Lower portal jamb walls framing open 3.4 m entrance doorway (|x| <= 1.7, y <= 5.8)
       [-4.2, 4.2].forEach((px) => {
-        addBox(faceHolder, 5.2, 5.8, 1.85, px, 2.9, (apothemIn + apothemOut) * 0.5, mats.baptisteryWallMat, true);
+        addBox(faceHolder, 5.1, 5.8, 1.85, px, 2.9, (apothemIn + apothemOut) * 0.5, mats.baptisteryWallMat, true);
       });
+      // Sculpted Carrara marble portal jambs, Classical lintel pediment & swung-open bronze door leaves
+      [-1.82, 1.82].forEach((jx) => {
+        addBox(faceHolder, 0.42, 5.7, 2.05, jx, 2.85, (apothemIn + apothemOut) * 0.5, mats.carraraMarbleMat, true);
+        const dir = jx < 0 ? 1 : -1;
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.52, 5.35, 0.14), mats.bronzeDoorMat);
+        leaf.position.set(jx + dir * 0.36, 2.78, apothemIn + 0.18);
+        leaf.rotation.y = dir * 1.32;
+        faceHolder.add(leaf);
+      });
+      addBox(faceHolder, 4.35, 0.48, 2.15, 0, 5.9, (apothemIn + apothemOut) * 0.5 + 0.1, mats.carraraMarbleMat, true);
+      const pedShape = new THREE.Shape();
+      pedShape.moveTo(-2.25, 0);
+      pedShape.lineTo(2.25, 0);
+      pedShape.lineTo(0, 1.15);
+      pedShape.closePath();
+      const pedMesh = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(pedShape, { depth: 0.45, bevelEnabled: false }),
+        mats.carraraMarbleMat
+      );
+      pedMesh.position.set(0, 6.14, apothemOut - 0.15);
+      faceHolder.add(pedMesh);
+
       // Upper wall above portal
       addBox(
         faceHolder,
@@ -460,12 +521,41 @@ function buildBattisteroSanGiovanni(
       });
     }
 
-    // Lorenzo Ghiberti's Gleaming Golden Porta del Paradiso on the East face (-Z) facing the Duomo!
+    // Lorenzo Ghiberti's Gleaming Golden Porta del Paradiso on the East face (-Z) with carved colonnettes & Baptism triad!
     if (isEastParadiso) {
       addBox(faceHolder, 4.8, 6.4, 0.45, 0, 3.6, apothemOut + 0.1, mats.verdePratoMat, true);
       const paradiso = new THREE.Mesh(new THREE.PlaneGeometry(3.85, 5.45), mats.portaParadisoMat);
       paradiso.position.set(0, 3.45, apothemOut + 0.35);
       faceHolder.add(paradiso);
+
+      [-2.32, 2.32].forEach((cx) => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 5.9, 10), mats.carraraMarbleMat);
+        col.position.set(cx, 3.6, apothemOut + 0.35);
+        faceHolder.add(col);
+      });
+      addBox(faceHolder, 5.3, 0.45, 0.85, 0, 6.62, apothemOut + 0.32, mats.carraraMarbleMat, true);
+      [
+        [-1.08, mats.statueProphetMat, 0.92, 1.95],
+        [0, mats.statueSanZanobiMat, 1.02, 2.15],
+        [1.08, mats.statueMadonnaMat, 0.92, 1.9],
+      ].forEach(([sx, sMat, sw, sh]) => {
+        const fig = createVolumetricSculptureMesh(
+          sMat as THREE.Material,
+          {
+            width: sw as number,
+            height: sh as number,
+            depth: 0.42,
+            cols: 34,
+            rows: 64,
+            frontRatio: 0.55,
+            reliefStrength: 0.24,
+            draperyBack: true,
+          },
+          sculptureCache
+        );
+        fig.position.set(sx as number, 6.85, apothemOut + 0.35);
+        faceHolder.add(fig);
+      });
     }
 
     // 8 Solid Corner Verde di Prato Pilaster Columns sealing octagon vertices cleanly
@@ -563,7 +653,7 @@ export function buildPiazzaDelDuomo(mats: FirenzeMaterialLibrary): FirenzePiazza
 
   // 2. Giotto's Campanile & Baptistery of San Giovanni
   group.add(buildCampanileDiGiotto(mats, sculptureCache));
-  group.add(buildBattisteroSanGiovanni(mats, interiorLights));
+  group.add(buildBattisteroSanGiovanni(mats, interiorLights, sculptureCache));
 
   // 3. Pair of True 3D Volumetric Marzocco Heraldic Lions flanking the Cathedral-Baptistery Piazza axis
   [-15.2, 15.2].forEach((lx, idx) => {

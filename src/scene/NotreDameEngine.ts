@@ -781,10 +781,12 @@ export class NotreDameEngine {
     const safePos = new THREE.Vector3(clampedX, inside ? 2.8 : 9.0, clampedZ);
     resolveCameraCollision(safePos, 0.7);
 
+    const targetX = 0;
+    const targetZ = inside ? (safePos.z > -14 ? -16.5 : -40.0) : -3.0;
     this.focusCamera({
       mode: 'explore',
       pos: [safePos.x, safePos.y, safePos.z],
-      yaw: Math.atan2(safePos.x, safePos.z + 3),
+      yaw: Math.atan2(safePos.x - targetX, safePos.z - targetZ),
       pitch: inside ? 0.14 : 0.15,
       toastLabel: inside
         ? 'Teletrasporto interno alla cattedrale'

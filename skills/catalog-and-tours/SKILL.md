@@ -25,10 +25,11 @@ Questa skill definisce il flusso operativo standard per aggiungere nuovi monumen
    - `textures.ts`: materiali PBR, polar unwarping per eventuali cupole, `dispose()` completo.
    - `*Builder.ts`: architettura primaria, interni/cappelle complete, contesto urbano, statue 3D volumetriche, aperture vetrate sagomate.
    - `*Engine.ts`: camera `explore` + `orbit`, collisioni, `interiorLights` per giorno/tramonto/notte, luci solari/oculi.
-3. **Tour, Dettagli e Piantina (`src/data/` & `src/components/`):**
-   - `*Tour.ts`: tappe esterno/interno con `approachFromPrev` verificati affinché la camera non attraversi mai muri, porte o colonne durante le transizioni automatiche!
+3. **Tour, Dettagli, Foto Ritagliate e Piantina (`src/data/` & `src/components/`):**
+   - `*Tour.ts`: tappe esterno/interno con `approachFromPrev` verificati affinché la camera non attraversi mai muri, porte, recinti (es. Bandinelli) o colonne durante le transizioni automatiche!
+   - **Gallerie Fotografiche & Schede Dettagli senza collage multi-pannello:** Ogni voce `TourGalleryPhoto` o `ArchitecturalDetail` che punta a un atlante composito (`atlas_*.jpg`) deve specificare `cropRect: [sx, sy, sw, sh]` verificato visivamente (tagliando via anche eventuali bande testuali/didascalie) affinché `CroppedAtlasImage` estragga e inquadri il singolo soggetto (`object-contain` per ritagli stretti/panoramici, `object-cover object-top` per statue verticali, `object-cover` per scene orizzontali).
    - `*Details.ts`: schede fotografiche con target camera precisi e controllati.
-   - Piantina 2D interattiva sincronizzata con il sistema di coordinate `1:1`.
+   - Piantina 2D interattiva sincronizzata con il sistema di coordinate `1:1` a **scala uniforme X/Y** e limiti poligonali fedeli (`isInsideChapelPlan`).
 4. **Registrazione Catalogo:** Aggiornare `MONUMENTS_CATALOG` in `src/data/monuments.ts` (impostando `status: 'available'`, `featured: true` sul nuovo rilascio e `structures`) e collegare l'esperienza in `src/App.tsx`. La landing page si aggiornerà automaticamente.
 
 ---
@@ -39,11 +40,11 @@ Prima di considerare completato un monumento nuovo o una modifica profonda, veri
 
 1. **Vista aerea (360° dall'alto):** Nessun tetto sporgente a rombo, nessun oggetto volante, giunzioni sigillate tra navata, crociera e cappelle.
 2. **Coperture dall'interno:** Guardando verso l'alto in navata, navate laterali, esedre e tribune non deve mai vedersi il cielo da fessure; gli oculi e le lanterne devono risultare aperti verso la luce.
-3. **Volte e Cupole affrescate:** Verificare che gli affreschi curvi mostrino figure integre e orizzontalmente leggibili lungo tutte le vele (zero strisce radiali, zero capovolgimenti).
-4. **Cappelle laterali ed edifici secondari:** Ogni abside, cappella e battistero accessibile deve avere affreschi, altare completo e illuminazione propria.
-5. **Finestre e Nicchie esterne:** Verificare assenza totale di residui/angoli neri sulle vetrate e presenza delle ghimberghe con statue 3D ove previste.
-6. **Statue 3D da ogni angolo:** Controllare fronte, profilo e retro per verificare volumi chiusi senza bordi neri o piani sottili.
+3. **Volte e Cupole affrescate:** Verificare che gli affreschi curvi mostrino figure integre e orizzontalmente leggibili lungo tutte le vele (zero strisce radiali, zero capovolgimenti) e che eventuali semicupole absidali abbiano costoloni radiali allineati ai lati del poligono.
+4. **Cappelle laterali, livelli sovrapposti, torri ed edifici secondari:** Ogni abside, cappella e battistero accessibile deve avere affreschi, retablo/altare completo, illuminazione propria, clamp verticale in esplorazione, torri campanarie/trifore cave con campane 3D visibili, balaustre traforate e scale a chiocciola tangenti all'esterno con salita assistita.
+5. **Finestre, Crop UV e Gallerie Foto:** Controllare direttamente sugli atlanti che i crop UV 3D e i `cropRect` delle gallerie UI escludano bordi di ardesia/cornicioni, bande testuali, didascalie e griglie multi-pannello; verificare zero riferimenti `/src/assets/images/...` mancanti su disco e trafori puliti su creste e ghimberghe.
+6. **Statue 3D a 360° (Fronte, Profilo e Retro):** Controllare ogni statua davanti, di profilo e alle spalle per verificare volumi chiusi e retro armonizzato cromaticamente con il soggetto (mai retro grigi piatti), baldacchini completi e nessuna duplicazione tra pinnacoli e guglie sottostanti.
 7. **Altari, Tombe ed Epigrafi:** Controllare correttezza iconografica, altezza da terra e leggibilità.
-8. **Preset Giorno / Tramonto / Notte:** Verificare che nessuna luce interna resti spenta di notte o bruci i bianchi di giorno.
-9. **Verifica Tour Guidato:** Controllare che `cameraPos` e `approachFromPrev` non entrino dentro murature o statue.
+8. **Preset Giorno / Tramonto / Notte:** Verificare che nessuna luce interna resti spenta di notte, che i fari valorizzino le facciate e che `glassEmissive` e `oculusEmissive` notturni offrano un contrasto ricco e naturale rispetto al cielo scuro.
+9. **Collisioni, Balconi, Piantina 2D e Tour Guidato:** Controllare collider di piazza (palazzi, fontane, dissuasori), percorribilità di terrazze/logge, sovrapposizione delle zone interne (`>= 1,5 m`), scale a chiocciola assistite, scala uniforme `X/Y` della piantina 2D, `approachFromPrev` privi di urti e coerenza numerica negli script vocali (`narrationScript`).
 10. **Build & Type-check:** Eseguire sempre `compile_applet` e `lint_applet` (`tsc --noEmit`) insieme a fine turno.

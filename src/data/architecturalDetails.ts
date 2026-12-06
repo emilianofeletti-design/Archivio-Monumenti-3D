@@ -8,6 +8,7 @@ export interface ArchitecturalDetail {
   dimension: string;
   imageUrl: string;
   imageAlt: string;
+  cropRect?: [number, number, number, number];
   summary: string;
   craftNote: string;
   cameraFocus: CameraFocusTarget;
@@ -629,7 +630,8 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     era: 'XIII sec. · 1860 (Viollet-le-Duc) · Ricostruzione 2023–2024',
     master: 'Eugène Viollet-le-Duc · Philippe Villeneuve · Maestri Couvreurs-Ornemanistes',
     dimension: 'Tables de plomb fuso su sabbia · Crête alta 1,3 m · 16 Lucarnes in piombo',
-    imageUrl: '/src/assets/images/atlas_roof_lead_tables_cresting_1796453478857.jpg',
+    imageUrl: '/src/assets/images/atlas_gothic_gables_blind_tracery_1796452499199.jpg',
+    cropRect: [0.670, 0.030, 0.310, 0.840],
     imageAlt:
       'Atlante ortografico della crête de faîtage in piombo sbalzato con gigli e fogliami gotici dorati di Viollet-le-Duc e delle tables de plomb fuso su sabbia a giunti cilindrici (ourlets)',
     summary:
@@ -650,9 +652,9 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     era: '1859–1860 · Restauro e Ricostruzione 2023–2024',
     master: 'Eugène Viollet-le-Duc · Philippe Villeneuve',
     dimension: 'Croix du Chevet h 12 m · Guglia h 96 m con scaglie di piombo · Coq doré 2024',
-    imageUrl: '/src/assets/images/atlas_roof_lucarnes_croix_chevet_1796453481666.jpg',
+    imageUrl: '/src/assets/images/detail_spire_apostles_1796419423886.jpg',
     imageAlt:
-      'Atlante ortografico della grande lucarne in piombo, della Croix du Chevet alta 12 metri sull’abside con raggiera dorata e gigli, e del nuovo Gallo Reliquiario in oro 24 carati del 2024 ad ali di fiamma',
+      'La grande guglia gotica in piombo sbalzato e quercia di Viollet-le-Duc, con gli Apostoli in rame patinato alla base, i rosoni traforati e la silhouette della Croix du Chevet sull’abside orientale',
     summary:
       'Sulla punta orientale della copertura absidale svetta la monumentale «Croix du Chevet» (alta 12 metri sul suo grande zoccolo ottagonale in piombo sbalzato a colonnette e foglie d’acanto, con raggiera solare e punte gigliate in oro zecchino), miracolosamente sopravvissuta all’incendio del 2019 e ricollocata nel 2024.',
     craftNote:

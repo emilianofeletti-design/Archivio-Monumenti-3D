@@ -9,6 +9,7 @@ export const FIRENZE_DETAILS: ArchitecturalDetail[] = [
     master: 'Filippo Brunelleschi · Andrea del Verrocchio',
     dimension: 'Ø 45,5 m · Altezza totale 114,5 m · 8 costoloni in marmo',
     imageUrl: FIRENZE_ATLAS_URLS.marmiFacciata,
+    cropRect: [0.504, 0.506, 0.492, 0.488],
     imageAlt: 'Tegole a spina di pesce in cotto e costoloni in marmo di Carrara della Cupola del Brunelleschi',
     summary:
       'La più grande volta in muratura della storia fu voltata senza centine grazie alla doppia calotta autoportante e alla muratura a spina di pesce inventata da Filippo Brunelleschi, serrata dagli otto costoloni bianchi fino alla Lanterna e alla Palla d’oro del Verrocchio.',
@@ -30,6 +31,7 @@ export const FIRENZE_DETAILS: ArchitecturalDetail[] = [
     master: 'Giorgio Vasari · Federico Zuccari · Vincenzo Borghini',
     dimension: 'Superficie 3.600 m² · Oltre 700 figure sulle 8 vele',
     imageUrl: FIRENZE_ATLAS_URLS.cupolaInterna,
+    cropRect: [0.004, 0.006, 0.492, 0.488],
     imageAlt: 'Volta della cupola di Firenze affrescata con il Giudizio Universale di Vasari e Zuccari',
     summary:
       'Commissionato da Cosimo I de’ Medici, il gigantesco ciclo ad affresco ricopre interamente la calotta interna del Brunelleschi con cori angelici, Vegliardi, Cristo Giudice, Virtù e scene infernali disposte lungo i registri concentrici dell’ottagono.',
@@ -50,6 +52,7 @@ export const FIRENZE_DETAILS: ArchitecturalDetail[] = [
     master: 'Emilio De Fabris · Giovanni Duprè · Augusto Passaglia',
     dimension: 'Larghezza 41 m · Altezza 47,4 m · 3 portali scolpiti',
     imageUrl: FIRENZE_ATLAS_URLS.marmiFacciata,
+    cropRect: [0.004, 0.006, 0.490, 0.486],
     imageAlt: 'Facciata in marmo bianco, verde di Prato e rosso di Maremma con rosone e Apostoli',
     summary:
       'Completata alla fine dell’Ottocento in rigorosa coerenza cromatica con Giotto e il Battistero, la facciata accosta pannelli geometrici in marmo di Carrara, verde di Prato e rosso di Maremma attorno al grande rosone e alla galleria dei Dodici Apostoli.',
@@ -70,6 +73,7 @@ export const FIRENZE_DETAILS: ArchitecturalDetail[] = [
     master: 'Giotto · Andrea Pisano · Francesco Talenti · Donatello',
     dimension: 'Altezza 84,70 m · Pianta 14,45 m · 16 statue in nicchia',
     imageUrl: FIRENZE_ATLAS_URLS.campanileBattistero,
+    cropRect: [0.004, 0.006, 0.490, 0.488],
     imageAlt: 'Campanile di Giotto con trifore gotiche, rilievi esagonali e coronamento a beccatelli',
     summary:
       'Esempio supremo di architettura gotica toscana, il Campanile alterna al basamento le celebri formelle sulle Arti e le Scienze ai piani superiori traforati da bifore e grandi trifore sotto il maestoso cornicione aggettante a beccatelli.',
@@ -90,6 +94,7 @@ export const FIRENZE_DETAILS: ArchitecturalDetail[] = [
     master: 'Lorenzo Ghiberti · Coppo di Marcovaldo',
     dimension: 'Ottagono Ø 27,5 m · 10 formelle in bronzo dorato',
     imageUrl: FIRENZE_ATLAS_URLS.campanileBattistero,
+    cropRect: [0.504, 0.506, 0.242, 0.488],
     imageAlt: 'Battistero ottagonale di Firenze, Porta del Paradiso di Ghiberti e mosaici dorati',
     summary:
       'Di fronte al Duomo, il Battistero di San Giovanni custodisce sul fronte orientale la Porta del Paradiso di Lorenzo Ghiberti, capolavoro della fusione a cera persa e della prospettiva rinascimentale, oltre alla cupola interna interamente rivestita di mosaici d’oro.',
@@ -110,6 +115,7 @@ export const FIRENZE_DETAILS: ArchitecturalDetail[] = [
     master: 'Baccio Bandinelli · Donatello · Luca della Robbia',
     dimension: 'Coro Ø 16,8 m · 88 rilievi marmorei · 2 Cantorie pensili',
     imageUrl: FIRENZE_ATLAS_URLS.altareCoro,
+    cropRect: [0.004, 0.006, 0.492, 0.486],
     imageAlt: 'Coro ottagonale marmoreo del Bandinelli, Altare Maggiore e Cantoria del Duomo',
     summary:
       'Al centro dell’ottagono sorge il recinto marmoreo scolpito da Baccio Bandinelli attorno all’Altare Maggiore, mentre sulle pareti diagonali sopra le sagrestie si affacciano le celebri Cantorie quattrocentesche di Donatello e Luca della Robbia.',
@@ -130,6 +136,7 @@ export const FIRENZE_DETAILS: ArchitecturalDetail[] = [
     master: 'Paolo Uccello · Domenico di Michelino',
     dimension: 'Quadrante 4,6 m × 4,6 m · Tavola 2,32 m × 2,90 m',
     imageUrl: FIRENZE_ATLAS_URLS.altareCoro,
+    cropRect: [0.502, 0.006, 0.246, 0.486],
     imageAlt: 'Orologio liturgico di Paolo Uccello e affresco di Dante con la Divina Commedia',
     summary:
       'L’interno custodisce due straordinari monumenti della pittura civile e liturgica fiorentina: sulla controfacciata l’Orologio a 24 ore con movimento antiorario di Paolo Uccello e nella navata nord il celebre Dante che illumina Firenze di Domenico di Michelino.',
@@ -150,6 +157,7 @@ export const FIRENZE_DETAILS: ArchitecturalDetail[] = [
     master: 'Alberto Arnoldi · Maestranze fiorentine',
     dimension: 'Piazza lastricata in pietra forte · Loggia del Bigallo a sud-ovest',
     imageUrl: FIRENZE_ATLAS_URLS.piazzaPalazzi,
+    cropRect: [0.504, 0.006, 0.492, 0.488],
     imageAlt: 'Palazzi fiorentini, Loggia del Bigallo, pietra forte e cresta della Lanterna',
     summary:
       'Lo spazio urbano tra Battistero, Campanile e Duomo è incorniciato dai palazzi rinascimentali fiorentini con tetti in coppi toscani, dalla Loggia trecentesca del Bigallo e dai leoni araldici del Marzocco che custodiscono l’asse della piazza.',

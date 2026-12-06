@@ -14,9 +14,12 @@ Questa skill codifica tutte le soluzioni tecniche per l'uso corretto degli atlan
   1. **Geometrie sagomate reali, mai rettangoli per aperture curve:**
      - Rosoni e oculi: usare `THREE.CircleGeometry` dimensionata leggermente *dentro* la cornice marmorea `TorusGeometry`.
      - Lancette gotiche a sesto acuto: usare `ShapeGeometry` ad arco acuto (`createPointedLancetGlassGeometry`) con UV normalizzate nell'intervallo sicuro `[0.02 .. 0.98]`.
-  2. **Crop UV chirurgico dentro il soggetto:**
-     - Le coordinate `[sx, sy, sw, sh]` devono cadere **interamente dentro** l'area vetrata/marmorea (lasciando fuori lo sfondo scuro dell'atlante) e impostando `keyOutDarkHoles: false` sulle vetrate istoriate piombate.
-  3. **Nicchie scultoree reali invece di pannelli scuri:**
+  2. **Crop UV chirurgico dentro il soggetto (esclusi bordi, scritte, cornicioni e fasce scure):**
+     - Verificare visivamente ogni atlante prima di confermare `[sx, sy, sw, sh]`: escludere sempre cornicioni chiari sopra l'ardesia, capitelli/colonne in basso nelle foto di volte, davanzali di finestre sopra le zoccolature, fasce orizzontali scure tra registri vetrati e targhette/didascalie incise ai piedi delle statue (le sculture devono terminare esatte ai piedi per poggiare sul piedistallo 3D).
+     - Impostare `keyOutDarkHoles: false` sulle vetrate istoriate piombate per preservare i piombi.
+  3. **Mai duplicare corpi compositi nei pinnacoli:**
+     - Se una tavola dell'atlante mostra un'intera guglia con statua apicale, e la guglia principale è già costruita in 3D procedurale, ritagliare nel `createSculptureReliefMaterial` del pinnacolo **esclusivamente la statua/croce sommitale**, non l'intera torre.
+  4. **Nicchie scultoree reali invece di pannelli scuri:**
      - Dietro statue su campanili, portali o facciate (es. Profeti del Campanile di Giotto), costruire nicchie architettoniche chiare (recesso in `Pietra Serena`, cornice e ghimberga in `Marmo di Carrara`), mai fondi piatti scuri estratti dall'atlante.
 
 ---
@@ -28,24 +31,27 @@ Questa skill codifica tutte le soluzioni tecniche per l'uso corretto degli atlan
 - **Soluzione standard:**
   - Ogni fotografia zenithale/polare destinata a una cupola va **rettificata in canvas** (`createSeamlessVasariDomeMaterial`):
     - Individuare il centro ottico di fuga `(cx, cy)` della lanterna nella foto e gli angoli `theta` dei costoloni che delimitano una o due vele adiacenti.
-    - Campionare bilinearmente `(cx + r * sin(theta), cy + r * cos(theta))` variando `r` dal cornicione esterno (`v = 0`) all'anello della lanterna (`v = 1`), salvando un atlante ad alta risoluzione (`>= 1536×768`) dove ogni vela occupa una banda precisa (es. `u: 0..0.5` vela centrale, `u: 0.5..1.0` vela laterale).
+    - Campionare bilinearmente `(cx + r * sin(theta), cy + r * cos(theta))` variando `r` con precisione tra il cornicione esterno (`v = 0`) e il bordo esatto dell'anello della lanterna (`rInnerForTheta` per evitare stiramenti o anelli grigi all'apice `v = 1`), salvando un atlante ad alta risoluzione (`>= 1536×768`) dove ogni vela occupa una banda precisa (es. `u: 0..0.5` vela centrale, `u: 0.5..1.0` vela laterale) con continuità orizzontale tra gli 8 spicchi ottagonali.
     - Configurare la texture con **`repeatX = 1, repeatY = 1, flipY = true`** e `emissive` neutro (`0xffffff` a bassa intensità `~0.25–0.30`) per non alterare blu, ori e incarnati degli affreschi.
 
 ---
 
 ## 3. Statue e Sculture a Tutto Tondo Veramente 3D (`sculpted3D.ts`)
 
-- **Problema noto (Notre-Dame & Pantheon):**
+- **Problema noto (Notre-Dame, Pantheon & Sainte-Chapelle):**
   - Sagome bidimensionali o piani alpha-testati appaiono sottili come cartone se osservati di lato e lasciano aloni neri lungo i bordi di scontorno.
+  - Inoltre, applicare al guscio posteriore un materiale uniforme in pietra o colore grigio-tortora piatto rende il **retro delle statue** innaturale quando osservato in orbita o da dietro nel cortile/santuario.
 - **Soluzione standard:**
-  - Tutte le statue (interne, portali, contrafforti, guglie, fontane, finestre, campanili) devono essere generate come **mesh volumetriche chiuse 3D** (`createVolumetricSculptureMesh`) con:
-    - Rimozione rigorosa dei pixel di sfondo scuro lungo l'alpha mask + lieve erosione di bordo anti-alone;
-    - Mappa di profondità anatomica frontale e **pieghe posteriori scolpite (`draperyBack`)**, evitando piani piatti sul retro;
+  - Tutte le statue e i coronamenti traforati (interne, portali, contrafforti, creste metalliche, guglie, fontane, finestre, campanili) devono essere generate come **mesh volumetriche chiuse 3D** (`createVolumetricSculptureMesh`) con:
+    - Rimozione rigorosa sia dello sfondo scuro sia di eventuali sfondi chiari/crema da studio (`backdropTone: 'light'` per evitare residui su dorature, bronzi o calcare chiaro), calibrando anche `isStrictInteriorBg` così che **tutti gli occhielli e trafori chiusi** (es. riccioli delle creste in ferro battuto, spazi tra braccia e ali) vengano forati puliti;
+    - Mappa di profondità anatomica frontale e **pieghe posteriori scolpite (`draperyBack`)**;
+    - **Armonizzazione cromatica 360° del retro (`paintHarmonizedBackTextures`):** generare proceduralmente `backMap` e `backNormal` specchiando orizzontalmente il soggetto frontale estratto tramite `bgMask`, applicando *radial chromatic bleed* sui margini della silhouette, ombreggiatura verticale naturale su mantelli/capigliature/vesti e nervature verticali morbide sulla normal map, così che il retro delle statue risulti sempre materico e coerente con fronte e profilo (zero retro grigio/piatto);
     - Controllo sistematico della resa anche di profilo e dal retro.
 
 ---
 
-## 4. Memoria WebGL, Normal Map e Preload
+## 4. Memoria WebGL, Normal Map e Verifica Asset su Disco
 
 - Registrare sempre ogni `Texture` e `Material` creati negli helper `trackTex` / `trackMat` e invocarne il `dispose()` completo all'uscita dal monumento.
 - Precaricare tutte le URL degli atlanti (`preloadAtlasUrls`) prima dell'ingresso in scena per evitare flash grigi o texture mancanti al primo frame.
+- Prima di concludere qualsiasi modifica, verificare programmaticamente che **ogni percorso `/src/assets/images/...`** citato in texture, tour o schede dettagli esista realmente su disco (`0` collegamenti rotti).

@@ -406,15 +406,14 @@ export function buildPantheonMonument(mats: PantheonMaterialLibrary): PantheonBu
   exedraBackSeal.position.y = 11.1;
   group.add(exedraBackSeal);
 
-  // Continuous Coffered Marble Ceiling Ring sealing the top of ALL 7 Exedrae & Chapels (y = 12.18 m, R = 21.30 .. 27.65 m)
-  const exedraCeilingRing = new THREE.Mesh(
-    new THREE.RingGeometry(R_INNER - 0.35, R_OUTER, 64),
-    mats.vestibuleVaultMat
+  // UV-aligned rear drum seal ring & individual coffered bay vestibule soffits (zero stretched planar RingGeometry!)
+  const exedraCeilingRearSeal = new THREE.Mesh(
+    new THREE.RingGeometry(R_INNER + 2.35, R_OUTER, 64),
+    mats.domePlasterMat
   );
-  exedraCeilingRing.rotation.x = Math.PI / 2;
-  exedraCeilingRing.position.y = 12.18;
-  exedraCeilingRing.receiveShadow = true;
-  group.add(exedraCeilingRing);
+  exedraCeilingRearSeal.rotation.x = Math.PI / 2;
+  exedraCeilingRearSeal.position.y = 12.22;
+  group.add(exedraCeilingRearSeal);
 
   // 8 Massive Structural Piers between the 8 cardinal & diagonal bays (placed at 22.5°, 67.5°, ... 337.5°)
   const statueSpecs: Array<{ mat: THREE.Material; width: number }> = [
@@ -459,10 +458,15 @@ export function buildPantheonMonument(mats: PantheonMaterialLibrary): PantheonBu
     aedicula.rotation.y = Math.PI; // Face inward toward (0,0,0)
     pierHolder.add(aedicula);
 
-    // Subtle interior pier accent warm point light on alternating piers
-    if (i % 2 === 0) {
-      const pLight = new THREE.PointLight(0xffdfb0, 2.2, 24, 1.5);
-      pLight.position.set(sinA * (R_INNER - 3.5), 5.5, cosA * (R_INNER - 3.5));
+    // Warm interior accent lighting on alternating piers PLUS dedicated highlight on Raphael's Tomb (i === 1)
+    if (i % 2 === 0 || isRaphael) {
+      const pLight = new THREE.PointLight(
+        isRaphael ? 0xffe4ba : 0xffdfb0,
+        isRaphael ? 3.1 : 2.2,
+        24,
+        1.45
+      );
+      pLight.position.set(sinA * (R_INNER - 3.5), 5.6, cosA * (R_INNER - 3.5));
       group.add(pLight);
       interiorLights.push(pLight);
     }
@@ -499,6 +503,15 @@ export function buildPantheonMonument(mats: PantheonMaterialLibrary): PantheonBu
       col.position.set(cx, 0.02, R_INNER - 0.15);
       bayGroup.add(col);
     });
+
+    // Clean UV-aligned Coffered Marble Soffit crowning each exedra bay
+    const baySoffit = new THREE.Mesh(
+      new THREE.PlaneGeometry(isHighAltar ? 10.8 : 9.4, 3.1),
+      mats.vestibuleVaultMat
+    );
+    baySoffit.rotation.x = Math.PI / 2;
+    baySoffit.position.set(0, 12.16, R_INNER + 1.25);
+    bayGroup.add(baySoffit);
 
     if (isHighAltar) {
       // HIGH ALTAR APSE OF SANTA MARIA AD MARTYRES (South, -Z)
@@ -606,7 +619,7 @@ export function buildPantheonMonument(mats: PantheonMaterialLibrary): PantheonBu
         bayGroup.add(altarStatue);
       });
 
-      // Coffered golden apse triumphal arch ring & semicircular Roman apse conch rising above the High Altar
+      // Coffered golden apse triumphal arch ring & semicircular Roman apse conch with radial gilded ribs rising above the High Altar
       const apseArch = new THREE.Mesh(
         new THREE.TorusGeometry(4.95, 0.55, 10, 28, Math.PI),
         mats.travertineMat
@@ -616,26 +629,41 @@ export function buildPantheonMonument(mats: PantheonMaterialLibrary): PantheonBu
 
       const apseConch = new THREE.Mesh(
         new THREE.SphereGeometry(4.85, 24, 14, 0, Math.PI, 0, Math.PI / 2),
-        mats.domePlasterMat
+        mats.domeCofferMat
       );
       apseConch.position.set(0, 11.4, R_INNER - 0.1);
       bayGroup.add(apseConch);
 
+      // 5 gilded radial ribs + central golden keystone boss inside the High Altar apse conch
+      for (let r = 0; r <= 4; r++) {
+        const rib = new THREE.Mesh(
+          new THREE.TorusGeometry(4.78, 0.09, 6, 20, Math.PI / 2),
+          mats.gildedBronzeMat
+        );
+        rib.position.set(0, 11.4, R_INNER - 0.1);
+        rib.rotation.y = (r / 4) * Math.PI - Math.PI / 2;
+        bayGroup.add(rib);
+      }
+      const apseBoss = new THREE.Mesh(
+        new THREE.TorusGeometry(0.46, 0.09, 8, 20),
+        mats.gildedBronzeMat
+      );
+      apseBoss.position.set(0, 11.45, R_INNER + 0.15);
+      bayGroup.add(apseBoss);
+
       // Dedicated warm golden sanctuary highlight
-      const altarLight = new THREE.PointLight(0xffdca0, 4.2, 26, 1.3);
+      const altarLight = new THREE.PointLight(0xffdca0, 4.4, 28, 1.3);
       altarLight.position.set(0, 5.2, -R_INNER + 3.2);
       group.add(altarLight);
       interiorLights.push(altarLight);
-    } else if (isEastRoyalTomb || isWestRoyalTomb) {
-      // ROYAL TOMBS OF ITALY (King Vittorio Emanuele II & King Umberto I)
-      // Heroic photographic bronze royal mausoleum + projecting 3D patinated bronze sarcophagus & Savoy wreath
+    } else if (isEastRoyalTomb) {
+      // EAST ROYAL TOMB: KING VITTORIO EMANUELE II ("Padre della Patria", 1878)
       addBox(bayGroup, 8.2, 1.4, 0.32, 0, 0.7, R_INNER + 2.38, mats.pavonazzettoMat, false);
       const tombPanel = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 5.25), mats.royalTombMat);
       tombPanel.position.set(0, 4.02, R_INNER + 2.32);
       tombPanel.rotation.y = Math.PI;
       bayGroup.add(tombPanel);
 
-      // Stepped marble altar dais + projecting 3D patinated bronze sarcophagus & gilded Savoy wreath
       addBox(bayGroup, 5.4, 0.36, 1.55, 0, 0.18, R_INNER + 1.65, mats.travertineMat, true);
       addBox(bayGroup, 3.8, 1.05, 0.92, 0, 0.88, R_INNER + 1.85, mats.antiqueBronzeMat, true);
       addBox(bayGroup, 4.1, 0.18, 1.08, 0, 1.48, R_INNER + 1.85, mats.antiqueBronzeMat, true);
@@ -654,24 +682,140 @@ export function buildPantheonMonument(mats: PantheonMaterialLibrary): PantheonBu
         post.position.set(bx, 0.9, R_INNER + 1.15);
         bayGroup.add(post);
       });
+
+      const eastTombLight = new THREE.PointLight(0xffe0ad, 2.6, 22, 1.4);
+      eastTombLight.position.set(R_INNER - 3.2, 5.4, 0);
+      group.add(eastTombLight);
+      interiorLights.push(eastTombLight);
+    } else if (isWestRoyalTomb) {
+      // WEST ROYAL TOMB: KING UMBERTO I & QUEEN MARGHERITA DI SAVOIA (dark porphyry & Savoy crown crest)
+      addBox(bayGroup, 8.2, 6.8, 0.28, 0, 3.4, R_INNER + 2.42, mats.porphyryMat, false);
+      addBox(bayGroup, 6.2, 4.9, 0.16, 0, 3.9, R_INNER + 2.24, mats.pavonazzettoMat, false);
+      // Gilded Savoy epitaph fascia & royal laurel medallion
+      addBox(bayGroup, 4.8, 0.56, 0.12, 0, 6.25, R_INNER + 2.16, mats.gildedBronzeMat, false);
+      const royalCrownRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.48, 0.075, 10, 24),
+        mats.gildedBronzeMat
+      );
+      royalCrownRing.position.set(0, 4.1, R_INNER + 2.12);
+      bayGroup.add(royalCrownRing);
+
+      // Porphyry royal sarcophagus dais flanked by twin bronze candelabrum torches
+      addBox(bayGroup, 5.2, 0.34, 1.52, 0, 0.17, R_INNER + 1.65, mats.travertineMat, true);
+      addBox(bayGroup, 3.6, 1.0, 0.9, 0, 0.84, R_INNER + 1.85, mats.porphyryMat, true);
+      addBox(bayGroup, 3.9, 0.18, 1.06, 0, 1.42, R_INNER + 1.85, mats.gildedBronzeMat, true);
+      [-2.25, 2.25].forEach((bx) => {
+        const torchStem = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.06, 0.12, 1.38, 10),
+          mats.antiqueBronzeMat
+        );
+        torchStem.position.set(bx, 0.85, R_INNER + 1.25);
+        bayGroup.add(torchStem);
+        const flame = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), mats.candleGlowMat);
+        flame.scale.set(0.75, 1.45, 0.75);
+        flame.position.set(bx, 1.62, R_INNER + 1.25);
+        bayGroup.add(flame);
+      });
+
+      const westTombLight = new THREE.PointLight(0xffe0ad, 2.6, 22, 1.4);
+      westTombLight.position.set(-(R_INNER - 3.2), 5.4, 0);
+      group.add(westTombLight);
+      interiorLights.push(westTombLight);
     } else if (isMelozzoChapel) {
-      // CHAPEL OF THE ANNUNCIATION (Fresco by Melozzo da Forlì — exact 1.10:1 photographic proportion)
+      // b === 1: CHAPEL OF THE ANNUNCIATION (Fresco by Melozzo da Forlì)
       const frescoPanel = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 5.65), mats.melozzoFrescoMat);
       frescoPanel.position.set(0, 4.55, R_INNER + 2.32);
       frescoPanel.rotation.y = Math.PI;
       bayGroup.add(frescoPanel);
       addBox(bayGroup, 3.4, 1.08, 1.15, 0, 0.56, R_INNER + 1.55, mats.travertineMat, true);
-    } else {
-      // Classical Chapel Altar with Polychrome Marble Table & Renaissance Fresco/Niche
-      const isFrescoChapel = b % 2 === 1;
-      const chapelBack = new THREE.Mesh(
-        new THREE.PlaneGeometry(isFrescoChapel ? 6.2 : 5.8, isFrescoChapel ? 5.65 : 6.6),
-        isFrescoChapel ? mats.melozzoFrescoMat : mats.aediculaShrineMat
+    } else if (b === 3) {
+      // b === 3: CHAPEL OF THE CRUCIFIXION / SANTE RELIQUIE (3D Saint Sculpture in framed Pavonazzetto niche)
+      const nicheBack = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 6.2), mats.aediculaShrineMat);
+      nicheBack.position.set(0, 4.5, R_INNER + 2.34);
+      nicheBack.rotation.y = Math.PI;
+      bayGroup.add(nicheBack);
+      addBox(bayGroup, 3.4, 1.08, 1.16, 0, 0.54, R_INNER + 1.58, mats.travertineMat, true);
+      addBox(bayGroup, 3.6, 0.14, 1.28, 0, 1.12, R_INNER + 1.58, mats.porphyryMat, false);
+
+      const chapelSaint = createVolumetricSculptureMesh(
+        mats.statueSaintMat,
+        {
+          width: 1.52,
+          height: 2.95,
+          depth: 0.56,
+          cols: 48,
+          rows: 84,
+          frontRatio: 0.56,
+          reliefStrength: 0.24,
+          draperyBack: true,
+        },
+        sculptureCache
       );
-      chapelBack.position.set(0, 4.55, R_INNER + 2.32);
-      chapelBack.rotation.y = Math.PI;
-      bayGroup.add(chapelBack);
-      addBox(bayGroup, 3.2, 1.05, 1.1, 0, 0.54, R_INNER + 1.6, mats.travertineMat, true);
+      chapelSaint.position.set(0, 1.19, R_INNER + 1.72);
+      chapelSaint.rotation.y = Math.PI;
+      bayGroup.add(chapelSaint);
+    } else if (b === 5) {
+      // b === 5: CHAPEL OF SAN GIUSEPPE IN TERRA SANTA (Volumetric Gilded Crucifix & Porphyry Mensa)
+      addBox(bayGroup, 5.6, 6.1, 0.16, 0, 4.55, R_INNER + 2.38, mats.porphyryMat, false);
+      addBox(bayGroup, 4.8, 5.2, 0.14, 0, 4.55, R_INNER + 2.26, mats.pavonazzettoMat, false);
+      addBox(bayGroup, 3.4, 1.08, 1.16, 0, 0.54, R_INNER + 1.58, mats.travertineMat, true);
+
+      const chapelCrucifix = createVolumetricSculptureMesh(
+        mats.altarCrucifixMat,
+        {
+          width: 1.1,
+          height: 2.05,
+          depth: 0.22,
+          cols: 54,
+          rows: 86,
+          frontRatio: 0.5,
+          reliefStrength: 0.22,
+          draperyBack: false,
+          mirrorBackTexture: true,
+        },
+        sculptureCache
+      );
+      chapelCrucifix.position.set(0, 1.15, R_INNER + 1.62);
+      chapelCrucifix.rotation.y = Math.PI;
+      bayGroup.add(chapelCrucifix);
+    } else {
+      // b === 7: CHAPEL OF MADONNA DELLA CLEMENZA (3D Volumetric Madonna Statue & Twin Gilded Candlesticks)
+      const nicheBack = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 6.2), mats.aediculaShrineMat);
+      nicheBack.position.set(0, 4.5, R_INNER + 2.34);
+      nicheBack.rotation.y = Math.PI;
+      bayGroup.add(nicheBack);
+      addBox(bayGroup, 3.4, 1.08, 1.16, 0, 0.54, R_INNER + 1.58, mats.travertineMat, true);
+
+      const chapelMadonna = createVolumetricSculptureMesh(
+        mats.statueMadonnaMat,
+        {
+          width: 1.56,
+          height: 2.86,
+          depth: 0.56,
+          cols: 48,
+          rows: 84,
+          frontRatio: 0.56,
+          reliefStrength: 0.24,
+          draperyBack: true,
+        },
+        sculptureCache
+      );
+      chapelMadonna.position.set(0, 1.12, R_INNER + 1.7);
+      chapelMadonna.rotation.y = Math.PI;
+      bayGroup.add(chapelMadonna);
+
+      [-1.18, 1.18].forEach((cx) => {
+        const stick = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.04, 0.11, 0.72, 10),
+          mats.gildedBronzeMat
+        );
+        stick.position.set(cx, 1.46, R_INNER + 1.32);
+        bayGroup.add(stick);
+        const flame = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), mats.candleGlowMat);
+        flame.scale.set(0.75, 1.4, 0.75);
+        flame.position.set(cx, 1.88, R_INNER + 1.32);
+        bayGroup.add(flame);
+      });
     }
   }
 
@@ -854,12 +998,10 @@ export function buildPantheonMonument(mats: PantheonMaterialLibrary): PantheonBu
   oculusBronzeRing.position.y = oculusBaseY;
   group.add(oculusBronzeRing);
 
-  // Authentic solid dark-antique & gilded bronze inner oculus throat (clean metallic relief, zero curved-crop seams!)
-  const oculusThroatMat = mats.antiqueBronzeMat.clone();
-  oculusThroatMat.side = THREE.DoubleSide;
+  // Authentic bronze-lined Roman oculus throat cornice using photographic bronze cornice relief
   const oculusCollar = new THREE.Mesh(
     new THREE.CylinderGeometry(R_OCULUS + 0.06, R_OCULUS + 0.04, 1.25, 48, 1, true),
-    oculusThroatMat
+    mats.oculusBronzeCorniceMat
   );
   oculusCollar.position.y = oculusBaseY + 0.56;
   group.add(oculusCollar);
@@ -1374,7 +1516,6 @@ export function buildPantheonMonument(mats: PantheonMaterialLibrary): PantheonBu
     dispose: () => {
       sculptureCache.dispose();
       spotTex.dispose();
-      oculusThroatMat.dispose();
       oculusBeamMat.dispose();
       oculusFloorSpotMat.dispose();
       group.traverse((obj) => {

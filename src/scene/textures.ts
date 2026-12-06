@@ -575,9 +575,6 @@ const SCENE_TEXTURE_ASSET_URLS: readonly string[] = [
   '/src/assets/images/atlas_north_choir_bas_reliefs_soubassement_1796452494946.jpg',
   '/src/assets/images/atlas_gothic_gables_blind_tracery_1796452499199.jpg',
   '/src/assets/images/atlas_balustrades_friezes_masonry_1796452498820.jpg',
-  '/src/assets/images/atlas_roof_lead_tables_cresting_1796453478857.jpg',
-  '/src/assets/images/atlas_roof_lucarnes_croix_chevet_1796453481666.jpg',
-  '/src/assets/images/atlas_spire_lead_tracery_shingles_1796453482506.jpg',
   '/src/assets/images/atlas_altar_bardet_liturgical_1796461874402.jpg',
   '/src/assets/images/atlas_baroque_altar_glory_cross_1796461878262.jpg',
   '/src/assets/images/atlas_choir_stalls_sanctuary_grilles_1796461878514.jpg',
@@ -3234,9 +3231,7 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
 
   const glassLeadNormalTex = trackTex(createStainedGlassLeadNormalTexture(anisotropy));
 
-  const roofLeadTablesCrestingUrl =
-    '/src/assets/images/atlas_roof_lead_tables_cresting_1796453478857.jpg';
-  const leadSet = createLeadRoofPBRSet(anisotropy, roofLeadTablesCrestingUrl);
+  const leadSet = createLeadRoofPBRSet(anisotropy);
   trackTex(leadSet.map);
   trackTex(leadSet.normalMap);
   trackTex(leadSet.roughnessMap);
@@ -4064,183 +4059,145 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
     trackMat
   );
 
-  // Roof & Spire Orthographic Relief Materials (Viollet-le-Duc 1860 / 2024 Restoration)
-  const roofLucarnesCroixCoqUrl =
-    '/src/assets/images/atlas_roof_lucarnes_croix_chevet_1796453481666.jpg';
-  const spireLeadTraceryShinglesUrl =
-    '/src/assets/images/atlas_spire_lead_tracery_shingles_1796453482506.jpg';
+  // Procedural PBR Viollet-le-Duc Repoussé Lead Spire Tracery, Dormers, Cresting & Scalloped Shingles
+  const makeSpireLeadPBR = (
+    variant: 'drum' | 'arcade' | 'shingles' | 'crest' | 'gold',
+    w = 512,
+    h = 512
+  ): THREE.MeshStandardMaterial => {
+    const colCan = document.createElement('canvas');
+    colCan.width = w;
+    colCan.height = h;
+    const ctx = colCan.getContext('2d')!;
+    const hCan = document.createElement('canvas');
+    hCan.width = w;
+    hCan.height = h;
+    const hCtx = hCan.getContext('2d')!;
 
-  // Fallback blend if createMaterialLibrary was ever invoked without preloading first
-  if (!leadSet.hasPhotoBlend) {
-    loadCachedAtlasImage(roofLeadTablesCrestingUrl, (img) => {
-      const mapCan = leadSet.map.image as HTMLCanvasElement;
-      const ctx = mapCan.getContext('2d');
-      if (ctx) {
-        const sx = Math.round(0.05 * img.naturalWidth);
-        const sy = Math.round(0.52 * img.naturalHeight);
-        const sw = Math.round(0.82 * img.naturalWidth);
-        const sh = Math.round(0.46 * img.naturalHeight);
-        ctx.save();
-        ctx.globalAlpha = 0.78;
-        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, mapCan.width, mapCan.height);
-        ctx.restore();
-        leadSet.map.wrapS = THREE.MirroredRepeatWrapping;
-        leadSet.map.wrapT = THREE.MirroredRepeatWrapping;
-        leadSet.map.needsUpdate = true;
+    if (variant === 'gold') {
+      ctx.fillStyle = '#d4a644';
+      ctx.fillRect(0, 0, w, h);
+      hCtx.fillStyle = '#929292';
+      hCtx.fillRect(0, 0, w, h);
+    } else {
+      ctx.fillStyle = '#4e5b68';
+      ctx.fillRect(0, 0, w, h);
+      hCtx.fillStyle = '#6c6c6c';
+      hCtx.fillRect(0, 0, w, h);
+    }
 
-        const newLeadNormal = trackTex(
-          heightCanvasToNormalTexture(mapCan, 2.35, anisotropy, 4, 2)
-        );
-        newLeadNormal.wrapS = THREE.MirroredRepeatWrapping;
-        newLeadNormal.wrapT = THREE.MirroredRepeatWrapping;
-        leadMat.normalMap = newLeadNormal;
-        leadMat.normalScale.set(1.25, 1.25);
-        leadMat.needsUpdate = true;
+    for (let i = 0; i < 900; i++) {
+      const px = seededRand(i * 3.7) * w;
+      const py = seededRand(i * 6.9) * h;
+      const rad = 2 + seededRand(i * 2.3) * 8;
+      ctx.fillStyle =
+        variant === 'gold'
+          ? 'rgba(255,232,165,0.12)'
+          : seededRand(i * 9.1) > 0.5
+            ? 'rgba(148,164,178,0.08)'
+            : 'rgba(24,30,38,0.1)';
+      ctx.fillRect(px, py, rad, rad);
+    }
+
+    if (variant === 'shingles') {
+      const cols = 8;
+      const rows = 14;
+      const cw = w / cols;
+      const ch = h / rows;
+      for (let r = -1; r <= rows; r++) {
+        const offsetX = (r % 2) * (cw * 0.5);
+        for (let c = -1; c <= cols + 1; c++) {
+          const cx = c * cw + offsetX;
+          const cy = r * ch;
+          ctx.fillStyle = r % 2 === 0 ? '#556370' : '#4a5764';
+          ctx.beginPath();
+          ctx.moveTo(cx, cy + ch * 0.15);
+          ctx.lineTo(cx + cw * 0.5, cy);
+          ctx.lineTo(cx + cw, cy + ch * 0.15);
+          ctx.lineTo(cx + cw * 0.5, cy + ch);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(18,22,28,0.68)';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+
+          hCtx.fillStyle = '#a8a8a8';
+          hCtx.beginPath();
+          hCtx.moveTo(cx, cy + ch * 0.15);
+          hCtx.lineTo(cx + cw * 0.5, cy);
+          hCtx.lineTo(cx + cw, cy + ch * 0.15);
+          hCtx.lineTo(cx + cw * 0.5, cy + ch);
+          hCtx.closePath();
+          hCtx.fill();
+          hCtx.strokeStyle = '#383838';
+          hCtx.lineWidth = 2.5;
+          hCtx.stroke();
+        }
       }
-    });
-  }
+    } else if (variant === 'arcade' || variant === 'drum') {
+      const bays = variant === 'arcade' ? 2 : 3;
+      const bw = w / bays;
+      // Dark shadowed recessed belfry openings framed by sculpted lead tracery & quatrefoils
+      for (let b = 0; b < bays; b++) {
+        const bx = b * bw;
+        ctx.fillStyle = '#242b33';
+        hCtx.fillStyle = '#2c2c2c';
+        const mx = bx + bw * 0.5;
+        const topY = h * 0.12;
+        const botY = h * 0.92;
+        [ctx, hCtx].forEach((c2d) => {
+          c2d.beginPath();
+          c2d.moveTo(bx + bw * 0.16, botY);
+          c2d.lineTo(bx + bw * 0.16, h * 0.42);
+          c2d.quadraticCurveTo(bx + bw * 0.18, h * 0.18, mx, topY);
+          c2d.quadraticCurveTo(bx + bw * 0.82, h * 0.18, bx + bw * 0.84, h * 0.42);
+          c2d.lineTo(bx + bw * 0.84, botY);
+          c2d.closePath();
+          c2d.fill();
+        });
+        // Tracery mullion & arch mold
+        ctx.strokeStyle = '#6f7e8c';
+        ctx.lineWidth = 6;
+        hCtx.strokeStyle = '#dcdcdc';
+        hCtx.lineWidth = 6;
+        [ctx, hCtx].forEach((c2d) => {
+          c2d.stroke();
+          c2d.beginPath();
+          c2d.moveTo(mx, h * 0.25);
+          c2d.lineTo(mx, botY);
+          c2d.stroke();
+          c2d.beginPath();
+          c2d.arc(mx, h * 0.26, bw * 0.14, 0, Math.PI * 2);
+          c2d.stroke();
+        });
+      }
+    }
 
-  const roofCrestingMat = createExteriorArchitecturalReliefMaterial(
-    roofLeadTablesCrestingUrl,
-    [0.05, 0.025, 0.9, 0.425],
-    {
-      width: 1024,
-      height: 384,
-      tileable: true,
-      keyOutDarkHoles: true,
-      normalStrength: 3.1,
-    },
-    anisotropy,
-    trackTex,
-    trackMat
-  );
-  roofCrestingMat.metalness = 0.56;
-  roofCrestingMat.roughness = 0.42;
+    const mapTex = configureTexture(new THREE.CanvasTexture(colCan), anisotropy, true, 1, 1);
+    const normalTex = heightCanvasToNormalTexture(hCan, 2.2, anisotropy, 1, 1);
+    trackTex(mapTex);
+    trackTex(normalTex);
 
-  const roofLucarneMat = createExteriorArchitecturalReliefMaterial(
-    roofLucarnesCroixCoqUrl,
-    [0.035, 0.02, 0.285, 0.95],
-    {
-      width: 512,
-      height: 768,
-      keyOutDarkHoles: true,
-      borderKeyOnly: true,
-      normalStrength: 3.0,
-    },
-    anisotropy,
-    trackTex,
-    trackMat
-  );
-  roofLucarneMat.metalness = 0.52;
-  roofLucarneMat.roughness = 0.46;
+    return trackMat(
+      new THREE.MeshStandardMaterial({
+        map: mapTex,
+        normalMap: normalTex,
+        normalScale: new THREE.Vector2(1.25, 1.25),
+        metalness: variant === 'gold' ? 0.88 : 0.52,
+        roughness: variant === 'gold' ? 0.24 : 0.46,
+      })
+    );
+  };
 
-  const croixChevetMat = createExteriorArchitecturalReliefMaterial(
-    roofLucarnesCroixCoqUrl,
-    [0.37, 0.02, 0.26, 0.95],
-    {
-      width: 512,
-      height: 896,
-      keyOutDarkHoles: true,
-      normalStrength: 3.1,
-    },
-    anisotropy,
-    trackTex,
-    trackMat
-  );
-  croixChevetMat.metalness = 0.64;
-  croixChevetMat.roughness = 0.36;
+  const roofCrestingMat = makeSpireLeadPBR('crest', 256, 256);
+  const roofLucarneMat = makeSpireLeadPBR('drum', 256, 384);
+  const croixChevetMat = makeSpireLeadPBR('gold', 256, 256);
+  const coqDore2024Mat = makeSpireLeadPBR('gold', 256, 256);
 
-  const coqDore2024Mat = createExteriorArchitecturalReliefMaterial(
-    roofLucarnesCroixCoqUrl,
-    [0.665, 0.095, 0.28, 0.875],
-    {
-      width: 512,
-      height: 640,
-      keyOutDarkHoles: true,
-      borderKeyOnly: false,
-      darkBgLumMax: 0.14,
-      darkBgChromaLumMax: 0.24,
-      edgeFringeLumMax: 0.28,
-      normalStrength: 3.0,
-    },
-    anisotropy,
-    trackTex,
-    trackMat
-  );
-  coqDore2024Mat.metalness = 0.88;
-  coqDore2024Mat.roughness = 0.24;
-  coqDore2024Mat.emissive = new THREE.Color(0x3a2600);
-  coqDore2024Mat.emissiveIntensity = 0.22;
-
-  const spireBaseDrumMat = createExteriorArchitecturalReliefMaterial(
-    spireLeadTraceryShinglesUrl,
-    [0.375, 0.48, 0.25, 0.48],
-    {
-      width: 512,
-      height: 512,
-      tileable: true,
-      normalStrength: 3.3,
-    },
-    anisotropy,
-    trackTex,
-    trackMat
-  );
-  spireBaseDrumMat.color = new THREE.Color(0x52606f);
-  spireBaseDrumMat.metalness = 0.48;
-  spireBaseDrumMat.roughness = 0.52;
-
-  const spireStage1Mat = createExteriorArchitecturalReliefMaterial(
-    spireLeadTraceryShinglesUrl,
-    [0.055, 0.03, 0.252, 0.94],
-    {
-      width: 512,
-      height: 768,
-      tileable: true,
-      normalStrength: 3.4,
-    },
-    anisotropy,
-    trackTex,
-    trackMat
-  );
-  spireStage1Mat.color = new THREE.Color(0x546271);
-  spireStage1Mat.metalness = 0.48;
-  spireStage1Mat.roughness = 0.52;
-
-  const spireDrumStage2Mat = createExteriorArchitecturalReliefMaterial(
-    spireLeadTraceryShinglesUrl,
-    [0.382, 0.03, 0.236, 0.43],
-    {
-      width: 512,
-      height: 512,
-      tileable: true,
-      normalStrength: 3.4,
-    },
-    anisotropy,
-    trackTex,
-    trackMat
-  );
-  spireDrumStage2Mat.color = new THREE.Color(0x546271);
-  spireDrumStage2Mat.metalness = 0.48;
-  spireDrumStage2Mat.roughness = 0.52;
-
-  const spireShinglesMat = createExteriorArchitecturalReliefMaterial(
-    spireLeadTraceryShinglesUrl,
-    [0.792, 0.345, 0.08, 0.265],
-    {
-      width: 384,
-      height: 512,
-      tileable: true,
-      repeatX: 1,
-      repeatY: 1,
-      normalStrength: 3.4,
-    },
-    anisotropy,
-    trackTex,
-    trackMat
-  );
-  spireShinglesMat.color = new THREE.Color(0x465463);
-  spireShinglesMat.metalness = 0.46;
-  spireShinglesMat.roughness = 0.56;
+  const spireBaseDrumMat = makeSpireLeadPBR('drum', 512, 512);
+  const spireStage1Mat = makeSpireLeadPBR('arcade', 512, 768);
+  const spireDrumStage2Mat = makeSpireLeadPBR('arcade', 512, 512);
+  const spireShinglesMat = makeSpireLeadPBR('shingles', 384, 512);
 
   // High-Fidelity Sanctuary, 2024 Bardet High Altar, 1723 Baroque Vœu de Louis XIII,
   // Couturier Croix Glorieuse, Carved Oak Choir Stalls & Wrought-Iron Sanctuary Grilles

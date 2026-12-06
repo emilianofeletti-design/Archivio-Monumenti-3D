@@ -578,7 +578,8 @@ export function createSculptureReliefMaterial(
   anisotropy: number,
   trackTex: <T extends THREE.Texture>(t: T) => T,
   trackMat: <T extends THREE.Material>(m: T) => T,
-  resolution: [number, number] = [256, 512]
+  resolution: [number, number] = [256, 512],
+  backdropTone: 'dark' | 'light' = 'dark'
 ): THREE.MeshStandardMaterial {
   const [w, h] = resolution;
 
@@ -617,6 +618,8 @@ export function createSculptureReliefMaterial(
     let bgGSum = 0;
     let bgBSum = 0;
     let bgCount = 0;
+    const isLightBgMode = backdropTone === 'light';
+
     const sampleBorder = (px: number, py: number) => {
       const idx = (py * w + px) * 4;
       const r = data[idx];
@@ -624,11 +627,20 @@ export function createSculptureReliefMaterial(
       const b = data[idx + 2];
       const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
       const chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
-      if (lum < 0.45 && chroma < 0.07) {
-        bgRSum += r;
-        bgGSum += g;
-        bgBSum += b;
-        bgCount++;
+      if (isLightBgMode) {
+        if (lum > 0.72 && chroma < 0.11) {
+          bgRSum += r;
+          bgGSum += g;
+          bgBSum += b;
+          bgCount++;
+        }
+      } else {
+        if (lum < 0.45 && chroma < 0.07) {
+          bgRSum += r;
+          bgGSum += g;
+          bgBSum += b;
+          bgCount++;
+        }
       }
     };
     for (let x = 0; x < w; x += 2) {
@@ -639,9 +651,9 @@ export function createSculptureReliefMaterial(
       sampleBorder(0, y);
       sampleBorder(w - 1, y);
     }
-    const bgR = bgCount > 8 ? bgRSum / bgCount : 24;
-    const bgG = bgCount > 8 ? bgGSum / bgCount : 25;
-    const bgB = bgCount > 8 ? bgBSum / bgCount : 27;
+    const bgR = bgCount > 8 ? bgRSum / bgCount : isLightBgMode ? 234 : 24;
+    const bgG = bgCount > 8 ? bgGSum / bgCount : isLightBgMode ? 230 : 25;
+    const bgB = bgCount > 8 ? bgBSum / bgCount : isLightBgMode ? 222 : 27;
     const bgLum = (bgR * 0.299 + bgG * 0.587 + bgB * 0.114) / 255;
 
     const isBgPixel = (px: number, py: number): boolean => {
@@ -652,6 +664,11 @@ export function createSculptureReliefMaterial(
       const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
       const chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
       const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
+      if (isLightBgMode) {
+        if (lum > 0.94 && chroma < 0.05) return true;
+        if (dist < 28 && lum > Math.max(0.75, bgLum - 0.12) && chroma < 0.10) return true;
+        return false;
+      }
       if (lum < 0.15) return true;
       if (dist < 38 && chroma < 0.055 && r - b < 9) return true;
       if (lum < Math.max(0.28, bgLum + 0.09) && chroma < 0.042 && r - b < 7) return true;
@@ -666,6 +683,9 @@ export function createSculptureReliefMaterial(
       const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
       const chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
       const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
+      if (isLightBgMode) {
+        return dist < 38 && lum > Math.max(0.70, bgLum - 0.18) && chroma < 0.12;
+      }
       return (
         (dist < 52 && chroma < 0.068 && r - b < 11) ||
         (lum < Math.max(0.34, bgLum + 0.13) && chroma < 0.052 && r - b < 9)
@@ -701,7 +721,7 @@ export function createSculptureReliefMaterial(
       if (cy < h - 1) enqueue(cx, cy + 1);
     }
 
-    // Strict enclosed dark pocket cleanup
+    // Strict enclosed pocket cleanup (enclosed studio gaps between arms/crockets)
     const isStrictInteriorBg = (px: number, py: number) => {
       const idx = (py * w + px) * 4;
       const r = data[idx];
@@ -710,6 +730,9 @@ export function createSculptureReliefMaterial(
       const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
       const chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
       const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
+      if (isLightBgMode) {
+        return dist < 32 && chroma < 0.10 && lum > Math.max(0.75, bgLum - 0.12);
+      }
       return dist < 30 && chroma < 0.048 && r - b < 9 && lum < Math.max(0.36, bgLum + 0.11);
     };
     for (let y = 2; y < h - 2; y++) {
@@ -728,8 +751,9 @@ export function createSculptureReliefMaterial(
       }
     }
 
-    // 3-pass dark edge fringe erosion to strip dark anti-aliased charcoal rims completely
-    for (let erodePass = 0; erodePass < 3; erodePass++) {
+    // Edge fringe erosion to strip anti-aliased backdrop rims completely
+    const erodePasses = isLightBgMode ? 2 : 3;
+    for (let erodePass = 0; erodePass < erodePasses; erodePass++) {
       const fringeMask = new Uint8Array(w * h);
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
@@ -814,7 +838,7 @@ export function createSculptureReliefMaterial(
       ];
     }
 
-    // Seed RGB edge dilation strictly from clean interior pixels (strip 1px darkened border pixels from seed!)
+    // Seed RGB edge dilation strictly from clean interior pixels (strip 1px backdrop bleed from seed!)
     const valid = new Uint8Array(w * h);
     const minCleanSeedLum = materialKind === 'marble' ? 0.34 : materialKind === 'limestone' ? 0.28 : 0.14;
     for (let y = 0; y < h; y++) {
@@ -826,11 +850,21 @@ export function createSculptureReliefMaterial(
           (x < w - 1 && bgMask[i + 1] === 1) ||
           (y > 0 && bgMask[i - w] === 1) ||
           (y < h - 1 && bgMask[i + w] === 1);
-        // If outermost foreground pixel is darkened by charcoal AA bleed, let clean interior replace its RGB!
-        if (touchesBg && lumArr[i] < minCleanSeedLum) {
-          valid[i] = 0;
+        const idx = i * 4;
+        const chroma = (Math.max(data[idx], data[idx + 1], data[idx + 2]) - Math.min(data[idx], data[idx + 1], data[idx + 2])) / 255;
+        if (isLightBgMode) {
+          if (touchesBg && lumArr[i] > 0.76 && chroma < 0.11) {
+            valid[i] = 0;
+          } else {
+            valid[i] = 1;
+          }
         } else {
-          valid[i] = 1;
+          // If outermost foreground pixel is darkened by charcoal AA bleed, let clean interior replace its RGB!
+          if (touchesBg && lumArr[i] < minCleanSeedLum) {
+            valid[i] = 0;
+          } else {
+            valid[i] = 1;
+          }
         }
       }
     }

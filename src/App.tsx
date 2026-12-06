@@ -3,6 +3,7 @@ import { FirenzeExperience } from './components/FirenzeExperience';
 import { LandingPage } from './components/LandingPage';
 import { NotreDameExperience } from './components/NotreDameExperience';
 import { PantheonExperience } from './components/PantheonExperience';
+import { SainteChapelleExperience } from './components/SainteChapelleExperience';
 import { screenWakeLock } from './utils/screenWakeLock';
 import { tourNarrator } from './utils/tourSpeech';
 
@@ -33,6 +34,13 @@ export default function App() {
   }
 
   switch (activeSession.monumentId) {
+    case 'sainte-chapelle':
+      return (
+        <SainteChapelleExperience
+          autoStartTour={activeSession.autoStartTour}
+          onExitToCatalog={handleExitToCatalog}
+        />
+      );
     case 'santa-maria-del-fiore':
       return (
         <FirenzeExperience

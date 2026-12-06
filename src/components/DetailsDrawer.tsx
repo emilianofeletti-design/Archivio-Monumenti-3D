@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Eye, X } from 'lucide-react';
 import { ARCHITECTURAL_DETAILS, type ArchitecturalDetail } from '../data/architecturalDetails';
-import { resolveAssetUrl } from '../utils/assetUrl';
+import { CroppedAtlasImage } from './CroppedAtlasImage';
 
 interface DetailsDrawerProps {
   selectedDetailId: string;
@@ -62,10 +62,10 @@ export const DetailsDrawer: React.FC<DetailsDrawerProps> = ({
         {/* Documentary Photograph Frame */}
         <div className="relative aspect-[4/3] w-full rounded-lg overflow-hidden border border-[#e4c686]/24 bg-[#151b28] shrink-0">
           {!failedImages[current.id] ? (
-            <img
-              src={resolveAssetUrl(current.imageUrl)}
+            <CroppedAtlasImage
+              src={current.imageUrl}
               alt={current.imageAlt}
-              referrerPolicy="no-referrer"
+              cropRect={current.cropRect}
               onError={() => setFailedImages((prev) => ({ ...prev, [current.id]: true }))}
               className="w-full h-full object-cover"
             />
@@ -148,10 +148,10 @@ export const DetailsDrawer: React.FC<DetailsDrawerProps> = ({
                   }`}
                 >
                   {!failedImages[item.id] ? (
-                    <img
-                      src={resolveAssetUrl(item.imageUrl)}
+                    <CroppedAtlasImage
+                      src={item.imageUrl}
                       alt={`Anteprima ${index + 1}: ${item.title}`}
-                      referrerPolicy="no-referrer"
+                      cropRect={item.cropRect}
                       onError={() => setFailedImages((prev) => ({ ...prev, [item.id]: true }))}
                       className="w-full h-full object-cover"
                     />

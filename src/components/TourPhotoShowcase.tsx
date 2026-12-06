@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Camera, ChevronLeft, ChevronRight, Maximize2, Minimize2, X } from 'lucide-react';
 import { GUIDED_TOUR_STOPS, type TourGalleryPhoto, type TourStop } from '../data/guidedTour';
 import type { TourStatus } from '../scene/types';
-import { resolveAssetUrl } from '../utils/assetUrl';
+import { CroppedAtlasImage } from './CroppedAtlasImage';
 
 interface TourPhotoShowcaseProps {
   tourStatus: TourStatus;
@@ -107,10 +107,10 @@ export const TourPhotoShowcase: React.FC<TourPhotoShowcaseProps> = ({
             </div>
             <div className="relative aspect-[16/10] w-full rounded-lg overflow-hidden border border-[#e4c686]/25 bg-[#151b28]">
               {!failedUrls[activePhoto.url] && (
-                <img
-                  src={resolveAssetUrl(activePhoto.url)}
+                <CroppedAtlasImage
+                  src={activePhoto.url}
                   alt={activePhoto.alt}
-                  referrerPolicy="no-referrer"
+                  cropRect={activePhoto.cropRect}
                   onError={() => setFailedUrls((prev) => ({ ...prev, [activePhoto.url]: true }))}
                   className="w-full h-full object-cover"
                 />
@@ -147,10 +147,10 @@ export const TourPhotoShowcase: React.FC<TourPhotoShowcaseProps> = ({
               aria-label="Ingrandisci foto del tour"
             >
               {!failedUrls[activePhoto.url] && (
-                <img
-                  src={resolveAssetUrl(activePhoto.url)}
+                <CroppedAtlasImage
+                  src={activePhoto.url}
                   alt={activePhoto.alt}
-                  referrerPolicy="no-referrer"
+                  cropRect={activePhoto.cropRect}
                   onError={() => setFailedUrls((prev) => ({ ...prev, [activePhoto.url]: true }))}
                   className="w-full h-full object-cover"
                 />
@@ -238,11 +238,11 @@ export const TourPhotoShowcase: React.FC<TourPhotoShowcaseProps> = ({
       {/* Main Image Frame */}
       <div className="relative aspect-[16/10] w-full bg-[#151b28] overflow-hidden shrink-0">
         {!failedUrls[activePhoto.url] ? (
-          <img
-            key={activePhoto.url}
-            src={resolveAssetUrl(activePhoto.url)}
+          <CroppedAtlasImage
+            key={`${activePhoto.url}-${activePhotoIdx}`}
+            src={activePhoto.url}
             alt={activePhoto.alt}
-            referrerPolicy="no-referrer"
+            cropRect={activePhoto.cropRect}
             onError={() => setFailedUrls((prev) => ({ ...prev, [activePhoto.url]: true }))}
             className="w-full h-full object-cover transition-opacity duration-500"
           />
@@ -308,10 +308,10 @@ export const TourPhotoShowcase: React.FC<TourPhotoShowcaseProps> = ({
                   }`}
                 >
                   {!failedUrls[photo.url] ? (
-                    <img
-                      src={resolveAssetUrl(photo.url)}
+                    <CroppedAtlasImage
+                      src={photo.url}
                       alt={photo.title}
-                      referrerPolicy="no-referrer"
+                      cropRect={photo.cropRect}
                       onError={() => setFailedUrls((prev) => ({ ...prev, [photo.url]: true }))}
                       className="w-full h-full object-cover"
                     />

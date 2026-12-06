@@ -210,9 +210,9 @@ function createSeamlessVasariDomeMaterial(
 
     const rInnerForTheta = (theta: number): number => {
       const absT = Math.abs(theta);
-      if (absT <= 0.22) return 0.056;
+      if (absT <= 0.22) return 0.064;
       const k = Math.min(1, (absT - 0.22) / 0.356);
-      return 0.056 - 0.008 * k;
+      return 0.064 - 0.006 * k;
     };
 
     const rOuterForTheta = (theta: number): number => {
@@ -333,6 +333,147 @@ function createSeamlessVasariDomeMaterial(
       paintFresco(img);
       mapTex.needsUpdate = true;
       const updatedNorm = heightCanvasToNormalTexture(lumCan, 1.35, anisotropy, 1, 1, true);
+      normTex.image = updatedNorm.image;
+      normTex.needsUpdate = true;
+      updatedNorm.dispose();
+    });
+  }
+
+  return mat;
+}
+
+/**
+ * Polar-rectifies an upright arched Renaissance fresco sector from atlas_firenze_cupola_interna
+ * onto a flat orthogonal canvas for side aisle shrines, Tribune chapels & the Baptistery Scarsella
+ * so figures and architectural borders stand 100% upright with zero curved dome-sector distortion.
+ */
+function createRectifiedVasariChapelMaterial(
+  url: string,
+  thetaMin: number,
+  thetaMax: number,
+  rIn: number,
+  rOut: number,
+  emissiveHex: number,
+  fallbackHex: string,
+  anisotropy: number,
+  trackTex: <T extends THREE.Texture>(t: T) => T,
+  trackMat: <T extends THREE.Material>(m: T) => T
+): THREE.MeshStandardMaterial {
+  const w = 768;
+  const h = 512;
+
+  const colCan = document.createElement('canvas');
+  colCan.width = w;
+  colCan.height = h;
+  const colCtx = colCan.getContext('2d')!;
+
+  const lumCan = document.createElement('canvas');
+  lumCan.width = w;
+  lumCan.height = h;
+  const lumCtx = lumCan.getContext('2d')!;
+
+  const paintChapel = (img: HTMLImageElement) => {
+    const iw = img.naturalWidth;
+    const ih = img.naturalHeight;
+    if (iw <= 0 || ih <= 0) return;
+
+    const srcCan = document.createElement('canvas');
+    srcCan.width = iw;
+    srcCan.height = ih;
+    const srcCtx = srcCan.getContext('2d')!;
+    srcCtx.drawImage(img, 0, 0, iw, ih);
+    const srcData = srcCtx.getImageData(0, 0, iw, ih).data;
+
+    const outImg = colCtx.createImageData(w, h);
+    const lumImg = lumCtx.createImageData(w, h);
+    const outData = outImg.data;
+    const lumData = lumImg.data;
+
+    const cx = 0.2455;
+    const cy = -0.001;
+
+    for (let py = 0; py < h; py++) {
+      const vNorm = 1 - py / (h - 1);
+      const r = THREE.MathUtils.lerp(rOut, rIn, vNorm);
+      for (let px = 0; px < w; px++) {
+        const u = px / (w - 1);
+        const theta = THREE.MathUtils.lerp(thetaMin, thetaMax, u);
+        const nx = THREE.MathUtils.clamp(cx + r * Math.sin(theta), 0.008, 0.488);
+        const ny = THREE.MathUtils.clamp(cy + r * Math.cos(theta), 0.008, 0.488);
+
+        const fx = nx * (iw - 1);
+        const fy = ny * (ih - 1);
+        const x0 = Math.floor(fx);
+        const y0 = Math.floor(fy);
+        const x1 = Math.min(iw - 1, x0 + 1);
+        const y1 = Math.min(ih - 1, y0 + 1);
+        const tx = fx - x0;
+        const ty = fy - y0;
+
+        const i00 = (y0 * iw + x0) * 4;
+        const i10 = (y0 * iw + x1) * 4;
+        const i01 = (y1 * iw + x0) * 4;
+        const i11 = (y1 * iw + x1) * 4;
+
+        const w00 = (1 - tx) * (1 - ty);
+        const w10 = tx * (1 - ty);
+        const w01 = (1 - tx) * ty;
+        const w11 = tx * ty;
+
+        const rVal = Math.round(srcData[i00] * w00 + srcData[i10] * w10 + srcData[i01] * w01 + srcData[i11] * w11);
+        const gVal = Math.round(srcData[i00 + 1] * w00 + srcData[i10 + 1] * w10 + srcData[i01 + 1] * w01 + srcData[i11 + 1] * w11);
+        const bVal = Math.round(srcData[i00 + 2] * w00 + srcData[i10 + 2] * w10 + srcData[i01 + 2] * w01 + srcData[i11 + 2] * w11);
+
+        const outIdx = (py * w + px) * 4;
+        outData[outIdx] = rVal;
+        outData[outIdx + 1] = gVal;
+        outData[outIdx + 2] = bVal;
+        outData[outIdx + 3] = 255;
+
+        const lum = Math.round(rVal * 0.299 + gVal * 0.587 + bVal * 0.114);
+        lumData[outIdx] = lum;
+        lumData[outIdx + 1] = lum;
+        lumData[outIdx + 2] = lum;
+        lumData[outIdx + 3] = 255;
+      }
+    }
+
+    colCtx.putImageData(outImg, 0, 0);
+    lumCtx.putImageData(lumImg, 0, 0);
+  };
+
+  const preloaded = getCachedAtlasImage(url);
+  if (preloaded) {
+    paintChapel(preloaded);
+  } else {
+    colCtx.fillStyle = fallbackHex;
+    colCtx.fillRect(0, 0, w, h);
+    lumCtx.fillStyle = '#808080';
+    lumCtx.fillRect(0, 0, w, h);
+  }
+
+  const mapTex = trackTex(configureTexture(new THREE.CanvasTexture(colCan), anisotropy, true, 1, 1, true));
+  const normTex = trackTex(heightCanvasToNormalTexture(lumCan, 1.45, anisotropy, 1, 1, true));
+
+  const mat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: mapTex,
+      normalMap: normTex,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughness: 0.62,
+      metalness: 0.06,
+      emissive: new THREE.Color(emissiveHex),
+      emissiveMap: mapTex,
+      emissiveIntensity: 0.26,
+      side: THREE.DoubleSide,
+    })
+  );
+
+  if (!preloaded) {
+    loadCachedAtlasImage(url, (img) => {
+      paintChapel(img);
+      mapTex.needsUpdate = true;
+      const updatedNorm = heightCanvasToNormalTexture(lumCan, 1.45, anisotropy, 1, 1, true);
       normTex.image = updatedNorm.image;
       normTex.needsUpdate = true;
       updatedNorm.dispose();
@@ -673,46 +814,32 @@ export function createFirenzeMaterialLibrary(anisotropy: number): FirenzeMateria
   danteFrescoMat.emissiveMap = danteFrescoMat.map;
   danteFrescoMat.emissiveIntensity = 0.18;
 
-  // Vivid Renaissance Fresco Cycles for Interior Tribune Chapels, Side Aisles & Baptistery Scarsella
-  const chapelFrescoMatA = createArchitecturalReliefMaterial(
+  // Vivid Rectified Renaissance Fresco Cycles for Interior Tribune Chapels, Side Aisles & Baptistery Scarsella
+  const chapelFrescoMatA = createRectifiedVasariChapelMaterial(
     FIRENZE_ATLAS_URLS.cupolaInterna,
-    [0.018, 0.248, 0.448, 0.212],
-    {
-      width: 768,
-      height: 512,
-      normalStrength: 1.6,
-      roughness: 0.62,
-      metalness: 0.06,
-      side: THREE.DoubleSide,
-      fallbackColor: '#c89b5c',
-    },
+    -0.19,
+    0.19,
+    0.145,
+    0.355,
+    0x3c2b14,
+    '#c89b5c',
     anisotropy,
     trackTex,
     trackMat
   );
-  chapelFrescoMatA.emissive = new THREE.Color(0x3c2b14);
-  chapelFrescoMatA.emissiveMap = chapelFrescoMatA.map;
-  chapelFrescoMatA.emissiveIntensity = 0.26;
 
-  const chapelFrescoMatB = createArchitecturalReliefMaterial(
+  const chapelFrescoMatB = createRectifiedVasariChapelMaterial(
     FIRENZE_ATLAS_URLS.cupolaInterna,
-    [0.118, 0.072, 0.265, 0.205],
-    {
-      width: 768,
-      height: 512,
-      normalStrength: 1.6,
-      roughness: 0.62,
-      metalness: 0.06,
-      side: THREE.DoubleSide,
-      fallbackColor: '#cfa66c',
-    },
+    0.225,
+    0.545,
+    0.14,
+    0.345,
+    0x3c2b14,
+    '#cfa66c',
     anisotropy,
     trackTex,
     trackMat
   );
-  chapelFrescoMatB.emissive = new THREE.Color(0x3c2b14);
-  chapelFrescoMatB.emissiveMap = chapelFrescoMatB.map;
-  chapelFrescoMatB.emissiveIntensity = 0.26;
 
   const chapelFrescoMatC = createArchitecturalReliefMaterial(
     FIRENZE_ATLAS_URLS.campanileBattistero,

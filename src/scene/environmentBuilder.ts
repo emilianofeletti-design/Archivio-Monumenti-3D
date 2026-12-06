@@ -826,15 +826,38 @@ export function buildParisEnvironment(mats: MaterialLibrary): EnvironmentObjects
       cornice.position.set(bx, hVar + 0.15, bz);
       group.add(cornice);
 
-      // Sloped zinc/slate Mansard roof seated cleanly onto the cornice (zero air gap)
+      // Sloped axis-aligned Parisian zinc/slate Mansard roof seated flush onto the cornice (zero chamfer skew)
       const mansardH = 4.6;
-      const mansard = new THREE.Mesh(
-        new THREE.CylinderGeometry(16.8, 21.4, mansardH, 4),
-        mats.parisRoofMat
-      );
-      mansard.rotation.y = Math.PI / 4;
-      mansard.scale.set(0.94, 1, 1.28);
-      mansard.position.set(bx, hVar + 0.35 + mansardH / 2, bz);
+      const bw = 28.6;
+      const bd = 38.6;
+      const tw = 22.0;
+      const td = 32.0;
+      const mPos = [
+        // Four sloped mansard trapezoids + flat upper deck
+        -bw * 0.5, 0, bd * 0.5,   bw * 0.5, 0, bd * 0.5,   tw * 0.5, mansardH, td * 0.5,
+        -bw * 0.5, 0, bd * 0.5,   tw * 0.5, mansardH, td * 0.5,  -tw * 0.5, mansardH, td * 0.5,
+         bw * 0.5, 0, bd * 0.5,   bw * 0.5, 0, -bd * 0.5,  tw * 0.5, mansardH, -td * 0.5,
+         bw * 0.5, 0, bd * 0.5,   tw * 0.5, mansardH, -td * 0.5,  tw * 0.5, mansardH, td * 0.5,
+         bw * 0.5, 0, -bd * 0.5, -bw * 0.5, 0, -bd * 0.5, -tw * 0.5, mansardH, -td * 0.5,
+         bw * 0.5, 0, -bd * 0.5, -tw * 0.5, mansardH, -td * 0.5,  tw * 0.5, mansardH, -td * 0.5,
+        -bw * 0.5, 0, -bd * 0.5, -bw * 0.5, 0, bd * 0.5,  -tw * 0.5, mansardH, td * 0.5,
+        -bw * 0.5, 0, -bd * 0.5, -tw * 0.5, mansardH, td * 0.5, -tw * 0.5, mansardH, -td * 0.5,
+        -tw * 0.5, mansardH, td * 0.5, tw * 0.5, mansardH, td * 0.5, tw * 0.5, mansardH, -td * 0.5,
+        -tw * 0.5, mansardH, td * 0.5, tw * 0.5, mansardH, -td * 0.5, -tw * 0.5, mansardH, -td * 0.5,
+      ];
+      const mUvs = [
+        0, 0, 3, 0, 2.6, 1, 0, 0, 2.6, 1, 0.4, 1,
+        0, 0, 4, 0, 3.6, 1, 0, 0, 3.6, 1, 0.4, 1,
+        0, 0, 3, 0, 2.6, 1, 0, 0, 2.6, 1, 0.4, 1,
+        0, 0, 4, 0, 3.6, 1, 0, 0, 3.6, 1, 0.4, 1,
+        0, 0, 2, 0, 2, 2, 0, 0, 2, 2, 0, 2,
+      ];
+      const mGeo = new THREE.BufferGeometry();
+      mGeo.setAttribute('position', new THREE.Float32BufferAttribute(mPos, 3));
+      mGeo.setAttribute('uv', new THREE.Float32BufferAttribute(mUvs, 2));
+      mGeo.computeVertexNormals();
+      const mansard = new THREE.Mesh(mGeo, mats.parisRoofMat);
+      mansard.position.set(bx, hVar + 0.45, bz);
       group.add(mansard);
 
       // Classic Parisian terracotta/stone chimney stacks on the mansard ridge

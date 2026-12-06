@@ -116,6 +116,24 @@ export function resolveFirenzeCollision(pos: THREE.Vector3): void {
     pushOutsideBox(pos, 36.0, 82.0, 6.8, 10.0);
   }
 
+  // 2b. Florentine Renaissance Palazzi enclosing Piazza del Duomo & Piazza San Giovanni
+  if (pos.y <= 22.0) {
+    const palazziBoxes: Array<[number, number, number, number]> = [
+      [-24, 130, 19.2, 7.2],
+      [20, 130, 20.2, 7.2],
+      [-48, 72, 7.2, 23.2],
+      [-48, 18, 7.2, 24.2],
+      [-48, -38, 7.2, 26.2],
+      [52, 22, 7.2, 23.2],
+      [52, -34, 7.2, 26.2],
+      [-28, -120, 23.2, 7.2],
+      [26, -120, 23.2, 7.2],
+    ];
+    for (const [px, pz, hw, hd] of palazziBoxes) {
+      pushOutsideBox(pos, px, pz, hw, hd);
+    }
+  }
+
   // 3. Colonna di San Zanobi (-18.5, 74.5) & Pair of Marzocco Lions (±15.2, 64.5)
   if (pos.y <= 9.2) {
     const dxZ = pos.x + 18.5;
@@ -140,23 +158,23 @@ export function resolveFirenzeCollision(pos: THREE.Vector3): void {
   const inBaptNorthDoor = pos.x >= -17.0 && pos.x <= -12.4 && Math.abs(dzB) <= 1.25 && pos.y <= 5.2;
   const inBaptSouthDoor = pos.x >= 12.4 && pos.x <= 17.0 && Math.abs(dzB) <= 1.25 && pos.y <= 5.2;
 
-  if (bDist < 12.8 && pos.y <= 27.5) {
-    // Inside Baptistery: keep above marble floor and clear of central Baptismal Font
-    pos.y = Math.max(pos.y, 2.2);
-    const rFont = Math.hypot(dxB, dzB);
+  if (bDist < 13.4 && pos.y <= 30.2) {
+    // Inside Baptistery: keep above marble floor, smoothly clamped below golden mosaic dome ceiling, and clear of central Font
+    pos.y = THREE.MathUtils.clamp(pos.y, 2.2, 27.6);
+    if (bDist > 12.7) {
+      const clampScale = 12.7 / Math.max(0.01, bDist);
+      pos.x = BAPTISTERY_CENTER_X + dxB * clampScale;
+      pos.z = BAPTISTERY_CENTER_Z + dzB * clampScale;
+    }
+    const rFont = Math.hypot(pos.x - BAPTISTERY_CENTER_X, pos.z - BAPTISTERY_CENTER_Z);
     if (rFont < 3.1 && pos.y < 3.4) {
       const s = 3.1 / Math.max(0.01, rFont);
-      pos.x = BAPTISTERY_CENTER_X + dxB * s;
-      pos.z = BAPTISTERY_CENTER_Z + dzB * s;
+      pos.x = BAPTISTERY_CENTER_X + (pos.x - BAPTISTERY_CENTER_X) * s;
+      pos.z = BAPTISTERY_CENTER_Z + (pos.z - BAPTISTERY_CENTER_Z) * s;
     }
   } else if (pos.y <= 34.0 && bDist <= 16.9 && !inBaptNorthDoor && !inBaptSouthDoor) {
     const rRadial = Math.hypot(dxB, dzB);
-    if (bDist < 14.7 && pos.y <= 24.0) {
-      // Keep inside
-      const scale = 12.7 / Math.max(0.01, bDist);
-      pos.x = BAPTISTERY_CENTER_X + dxB * scale;
-      pos.z = BAPTISTERY_CENTER_Z + dzB * scale;
-    } else if (rRadial > 0.01) {
+    if (rRadial > 0.01) {
       // Push smoothly outside exterior marble octagon
       const scale = 17.1 / Math.max(0.01, bDist);
       pos.x = BAPTISTERY_CENTER_X + dxB * scale;
@@ -222,8 +240,8 @@ export function resolveFirenzeCollision(pos: THREE.Vector3): void {
       pos.z <= DUOMO_FACADE_Z + 2.2 &&
       pos.y <= 6.0;
 
-    if (!inWestDoorway && pos.z >= -35.0 && pos.z <= DUOMO_FACADE_Z + 2.2 && Math.abs(pos.x) <= 21.8) {
-      pushOutsideBox(pos, 0, 5.6, 22.0, 42.8);
+    if (!inWestDoorway && pos.z >= -35.0 && pos.z <= DUOMO_FACADE_Z + 2.2 && Math.abs(pos.x) <= 21.3) {
+      pushOutsideBox(pos, 0, 5.6, 21.25, 42.8);
     }
 
     // Exterior Octagon + Tribunes perimeter pushout (R_out = 26.2 + Tribune lobes)

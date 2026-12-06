@@ -43,6 +43,8 @@ interface CachedSculptureAsset {
   geometry: THREE.BufferGeometry;
   frontMat: THREE.MeshStandardMaterial;
   backMat: THREE.MeshStandardMaterial;
+  backMap?: THREE.CanvasTexture;
+  backNormalMap?: THREE.CanvasTexture;
 }
 
 /**
@@ -90,9 +92,9 @@ export class Sculpture3DCache {
     frontMat.normalScale = new THREE.Vector2(1.22, 1.22);
     frontMat.needsUpdate = true;
 
-    const backMat = createHarmonizedBackMaterial(src);
+    const backBundle = createHarmonizedBackMaterial(stdMat, src, draperyBack);
 
-    // If atlas loads asynchronously after first build, rebuild the shared geometry & rear tint in place
+    // If atlas loads asynchronously after first build, rebuild the shared geometry & rear textures in place
     src.listeners.push(() => {
       populateVolumetricSculptureGeometry(geometry, src, {
         cols,
@@ -101,10 +103,23 @@ export class Sculpture3DCache {
         reliefStrength,
         draperyBack,
       });
-      syncBackMaterialColor(backMat, src);
+      paintHarmonizedBackTextures(
+        stdMat,
+        src,
+        draperyBack,
+        backBundle.backMap,
+        backBundle.backNormalMap,
+        backBundle.backMat
+      );
     });
 
-    const asset: CachedSculptureAsset = { geometry, frontMat, backMat };
+    const asset: CachedSculptureAsset = {
+      geometry,
+      frontMat,
+      backMat: backBundle.backMat,
+      backMap: backBundle.backMap,
+      backNormalMap: backBundle.backNormalMap,
+    };
     this.entries.set(key, asset);
     return asset;
   }
@@ -118,6 +133,8 @@ export class Sculpture3DCache {
       asset.geometry.dispose();
       asset.frontMat.dispose();
       asset.backMat.dispose();
+      asset.backMap?.dispose();
+      asset.backNormalMap?.dispose();
     }
     this.entries.clear();
     for (const m of this.extraMaterials) {
@@ -153,40 +170,288 @@ export function getSculptureVolumeSource(
   return mat.userData.sculptureVolume as SculptureVolumeSource | undefined;
 }
 
-function syncBackMaterialColor(
-  backMat: THREE.MeshStandardMaterial,
-  src: SculptureVolumeSource
+/**
+ * Synthesizes a 360-degree sculpted rear color texture and Sobel normal map directly from the
+ * front sculpture's silhouette contours & dilated RGB edges so the cloak, veil, hair, bronze,
+ * gold, and limestone pedestal wrap seamlessly around the back of every statue without any
+ * flat gray slab or harsh vertical seam at z = 0.
+ */
+function paintHarmonizedBackTextures(
+  frontStdMat: THREE.MeshStandardMaterial,
+  src: SculptureVolumeSource,
+  draperyBack: boolean,
+  backMap: THREE.CanvasTexture,
+  backNormalMap: THREE.CanvasTexture,
+  backMat: THREE.MeshStandardMaterial
 ): void {
-  const [r, g, b] = src.avgRgb;
-  // Slightly brighten sampled midtone so rear drapery matches lit front sculpture tone naturally
-  const boost = src.kind === 'bronze' ? 1.04 : src.kind === 'copper' ? 1.08 : 1.06;
-  backMat.color.setRGB(
-    Math.min(1, (r / 255) * boost),
-    Math.min(1, (g / 255) * boost),
-    Math.min(1, (b / 255) * boost),
-    THREE.SRGBColorSpace
-  );
+  const w = Math.max(8, src.width);
+  const h = Math.max(8, src.height);
+  const colCan = backMap.image as HTMLCanvasElement;
+  const normCan = backNormalMap.image as HTMLCanvasElement;
+  if (colCan.width !== w || colCan.height !== h) {
+    colCan.width = w;
+    colCan.height = h;
+    normCan.width = w;
+    normCan.height = h;
+  }
+
+  const colCtx = colCan.getContext('2d')!;
+  const normCtx = normCan.getContext('2d')!;
+
+  // Sample dilated RGB pixels directly from frontStdMat.map (guaranteed clean interior pigments!)
+  let frontPixels: Uint8ClampedArray | null = null;
+  const fImg = frontStdMat.map?.image as CanvasImageSource | undefined;
+  if (fImg) {
+    try {
+      const sampleCan = document.createElement('canvas');
+      sampleCan.width = w;
+      sampleCan.height = h;
+      const sCtx = sampleCan.getContext('2d')!;
+      sCtx.drawImage(fImg, 0, 0, w, h);
+      frontPixels = sCtx.getImageData(0, 0, w, h).data;
+    } catch {
+      frontPixels = null;
+    }
+  }
+
+  const [avgR, avgG, avgB] = src.avgRgb;
+  const mask = src.insideMask;
+
+  // Locate horizontal silhouette spans per row & sample left/right rim colors strictly inside clean flesh/robe edges
+  const rowLeftX = new Int32Array(h).fill(-1);
+  const rowRightX = new Int32Array(h).fill(-1);
+  const leftRgb = new Float32Array(h * 3);
+  const rightRgb = new Float32Array(h * 3);
+  const midCloakRgb = new Float32Array(h * 3);
+
+  for (let y = 0; y < h; y++) {
+    const rowOff = y * w;
+    let lx = -1;
+    let rx = -1;
+    for (let x = 0; x < w; x++) {
+      if (mask[rowOff + x] > 0) {
+        if (lx < 0) lx = x;
+        rx = x;
+      }
+    }
+    rowLeftX[y] = lx;
+    rowRightX[y] = rx;
+
+    if (lx >= 0 && rx >= lx && frontPixels) {
+      const span = rx - lx + 1;
+      const inset = Math.min(8, Math.max(1, Math.floor(span * 0.08)));
+      const slx = Math.min(rx, lx + inset);
+      const srx = Math.max(lx, rx - inset);
+      // Sample deeper outer sleeve/cloak tones (~15% in from rims) while skipping face/book center
+      const clx = Math.min(rx, lx + Math.max(inset, Math.floor(span * 0.16)));
+      const crx = Math.max(lx, rx - Math.max(inset, Math.floor(span * 0.16)));
+
+      const iL = (rowOff + slx) * 4;
+      const iR = (rowOff + srx) * 4;
+      const iCL = (rowOff + clx) * 4;
+      const iCR = (rowOff + crx) * 4;
+
+      leftRgb[y * 3] = frontPixels[iL];
+      leftRgb[y * 3 + 1] = frontPixels[iL + 1];
+      leftRgb[y * 3 + 2] = frontPixels[iL + 2];
+
+      rightRgb[y * 3] = frontPixels[iR];
+      rightRgb[y * 3 + 1] = frontPixels[iR + 1];
+      rightRgb[y * 3 + 2] = frontPixels[iR + 2];
+
+      midCloakRgb[y * 3] = (frontPixels[iCL] + frontPixels[iCR]) * 0.5;
+      midCloakRgb[y * 3 + 1] = (frontPixels[iCL + 1] + frontPixels[iCR + 1]) * 0.5;
+      midCloakRgb[y * 3 + 2] = (frontPixels[iCL + 2] + frontPixels[iCR + 2]) * 0.5;
+    } else {
+      leftRgb[y * 3] = avgR;
+      leftRgb[y * 3 + 1] = avgG;
+      leftRgb[y * 3 + 2] = avgB;
+      rightRgb[y * 3] = avgR;
+      rightRgb[y * 3 + 1] = avgG;
+      rightRgb[y * 3 + 2] = avgB;
+      midCloakRgb[y * 3] = avgR;
+      midCloakRgb[y * 3 + 1] = avgG;
+      midCloakRgb[y * 3 + 2] = avgB;
+    }
+  }
+
+  // Smooth rim colors gently vertically (±3px) to remove per-row pixel jitter while keeping crisp hood/cloak transitions
+  const smoothRgb = (arr: Float32Array) => {
+    const tmp = new Float32Array(arr);
+    for (let y = 0; y < h; y++) {
+      let rS = 0;
+      let gS = 0;
+      let bS = 0;
+      let wS = 0;
+      for (let dy = -3; dy <= 3; dy++) {
+        const yy = Math.max(0, Math.min(h - 1, y + dy));
+        if (rowLeftX[yy] < 0) continue;
+        const weight = 4 - Math.abs(dy);
+        rS += tmp[yy * 3] * weight;
+        gS += tmp[yy * 3 + 1] * weight;
+        bS += tmp[yy * 3 + 2] * weight;
+        wS += weight;
+      }
+      if (wS > 0) {
+        arr[y * 3] = rS / wS;
+        arr[y * 3 + 1] = gS / wS;
+        arr[y * 3 + 2] = bS / wS;
+      }
+    }
+  };
+  smoothRgb(leftRgb);
+  smoothRgb(rightRgb);
+  smoothRgb(midCloakRgb);
+
+  const outImg = colCtx.createImageData(w, h);
+  const out = outImg.data;
+  const backHeight = new Float32Array(w * h);
+
+  // Fast deterministic spatial noise for natural stone/bronze chisel micro-grain
+  const hashGrain = (x: number, y: number): number => {
+    const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+    return n - Math.floor(n) - 0.5;
+  };
+
+  for (let y = 0; y < h; y++) {
+    const v = 1 - y / Math.max(1, h - 1);
+    const lx = rowLeftX[y];
+    const rx = rowRightX[y];
+    const span = rx > lx ? rx - lx : w;
+
+    const lR = leftRgb[y * 3];
+    const lG = leftRgb[y * 3 + 1];
+    const lB = leftRgb[y * 3 + 2];
+    const rR = rightRgb[y * 3];
+    const rG = rightRgb[y * 3 + 1];
+    const rB = rightRgb[y * 3 + 2];
+    const mR = midCloakRgb[y * 3];
+    const mG = midCloakRgb[y * 3 + 1];
+    const mB = midCloakRgb[y * 3 + 2];
+
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const idx = i * 4;
+      const t = lx >= 0 ? Math.max(0, Math.min(1, (x - lx) / Math.max(1, span))) : x / Math.max(1, w - 1);
+      // Smoothstep across back ensures tangent continuity right at left & right seams (t=0 & t=1)
+      const smoothT = t * t * (3 - 2 * t);
+      const seamFade = Math.sin(t * Math.PI);
+
+      // Base pigment matches exact left/right silhouette rim at seamFade=0, blending outer mantle inward
+      let baseR = lR + (rR - lR) * smoothT;
+      let baseG = lG + (rG - lG) * smoothT;
+      let baseB = lB + (rB - lB) * smoothT;
+      const cloakMix = 0.28 * seamFade;
+      baseR = baseR * (1 - cloakMix) + mR * cloakMix;
+      baseG = baseG * (1 - cloakMix) + mG * cloakMix;
+      baseB = baseB * (1 - cloakMix) + mB * cloakMix;
+
+      let relief = 0;
+      if (draperyBack) {
+        if (v < 0.085) {
+          // Architectural pedestal / plinth block: subtle masonry grain without drapery ripples
+          relief = hashGrain(x * 0.5, y * 0.5) * 0.05;
+        } else if (v > 0.78) {
+          // Back of head: carved hair strands / veil / stone hood folds
+          const tc = t - 0.5;
+          relief =
+            0.38 * Math.sin(tc * Math.PI * 11.0 + v * 3.2) +
+            0.22 * Math.cos(tc * Math.PI * 18.0 - v * 4.5);
+        } else {
+          // Torso & legs: sculpted vertical Gothic/Renaissance cloak folds matching populateVolumetricSculptureGeometry
+          const tc = t - 0.5;
+          const vTaper = Math.sin(((v - 0.08) / 0.72) * Math.PI);
+          relief =
+            (0.58 * Math.sin(tc * Math.PI * 5.2 + v * 1.4) +
+              0.28 * Math.cos(tc * Math.PI * 9.5 - v * 2.2) +
+              0.14 * Math.sin(tc * Math.PI * 14.0 + v * 0.9)) *
+            (0.55 + 0.45 * vTaper);
+        }
+      }
+
+      const grain = hashGrain(x, y) * 0.06;
+      // Preserve exact front pixel RGB along the boundary (seamFade -> 0) and apply sculptural chiaroscuro inside back shell
+      const shadeMul = 1.0 + (relief * 0.14 + grain) * seamFade;
+      // Subtle warm mid-back ambient lift prevents rear faces looking darker than sides under directional sun
+      const liftMul = (src.kind === 'bronze' ? 1.02 : 1.04) * shadeMul;
+
+      out[idx] = Math.max(0, Math.min(255, Math.round(baseR * liftMul)));
+      out[idx + 1] = Math.max(0, Math.min(255, Math.round(baseG * liftMul)));
+      out[idx + 2] = Math.max(0, Math.min(255, Math.round(baseB * liftMul)));
+      out[idx + 3] = 255;
+
+      backHeight[i] = 0.5 + (relief * 0.34 + grain * 0.5) * seamFade;
+    }
+  }
+
+  colCtx.putImageData(outImg, 0, 0);
+
+  // Sobel normal map aligned smoothly to flat (128, 128, 255) along the seam contour
+  const normImg = normCtx.createImageData(w, h);
+  const sampleH = (px: number, py: number) =>
+    backHeight[Math.max(0, Math.min(h - 1, py)) * w + Math.max(0, Math.min(w - 1, px))];
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dX = (sampleH(x + 1, y) - sampleH(x - 1, y)) * 2.4;
+      const dY = (sampleH(x, y + 1) - sampleH(x, y - 1)) * 2.4;
+      const inv = 1 / Math.hypot(dX, dY, 1);
+      const idx = (y * w + x) * 4;
+      normImg.data[idx] = Math.round((-dX * inv * 0.5 + 0.5) * 255);
+      normImg.data[idx + 1] = Math.round((-dY * inv * 0.5 + 0.5) * 255);
+      normImg.data[idx + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+      normImg.data[idx + 3] = 255;
+    }
+  }
+  normCtx.putImageData(normImg, 0, 0);
+
+  backMap.needsUpdate = true;
+  backNormalMap.needsUpdate = true;
+  backMat.roughness = frontStdMat.roughness;
+  backMat.metalness = frontStdMat.metalness;
+  backMat.color.setHex(0xffffff);
   backMat.needsUpdate = true;
 }
 
 function createHarmonizedBackMaterial(
-  src: SculptureVolumeSource
-): THREE.MeshStandardMaterial {
-  const mat = new THREE.MeshStandardMaterial({
-    roughness:
-      src.kind === 'bronze'
-        ? 0.3
-        : src.kind === 'marble'
-          ? 0.36
-          : src.kind === 'copper'
-            ? 0.58
-            : 0.82,
-    metalness:
-      src.kind === 'bronze' ? 0.8 : src.kind === 'copper' ? 0.44 : 0.04,
+  frontStdMat: THREE.MeshStandardMaterial,
+  src: SculptureVolumeSource,
+  draperyBack: boolean
+): {
+  backMat: THREE.MeshStandardMaterial;
+  backMap: THREE.CanvasTexture;
+  backNormalMap: THREE.CanvasTexture;
+} {
+  const colCan = document.createElement('canvas');
+  colCan.width = Math.max(8, src.width);
+  colCan.height = Math.max(8, src.height);
+  const normCan = document.createElement('canvas');
+  normCan.width = colCan.width;
+  normCan.height = colCan.height;
+
+  const anisotropy = frontStdMat.map?.anisotropy ?? 4;
+  const backMap = new THREE.CanvasTexture(colCan);
+  backMap.wrapS = THREE.ClampToEdgeWrapping;
+  backMap.wrapT = THREE.ClampToEdgeWrapping;
+  backMap.colorSpace = THREE.SRGBColorSpace;
+  backMap.anisotropy = anisotropy;
+
+  const backNormalMap = new THREE.CanvasTexture(normCan);
+  backNormalMap.wrapS = THREE.ClampToEdgeWrapping;
+  backNormalMap.wrapT = THREE.ClampToEdgeWrapping;
+  backNormalMap.anisotropy = anisotropy;
+
+  const backMat = new THREE.MeshStandardMaterial({
+    map: backMap,
+    normalMap: backNormalMap,
+    normalScale: new THREE.Vector2(1.15, 1.15),
+    roughness: frontStdMat.roughness,
+    metalness: frontStdMat.metalness,
     side: THREE.FrontSide,
   });
-  syncBackMaterialColor(mat, src);
-  return mat;
+
+  paintHarmonizedBackTextures(frontStdMat, src, draperyBack, backMap, backNormalMap, backMat);
+  return { backMat, backMap, backNormalMap };
 }
 
 /**
@@ -481,12 +746,12 @@ function populateVolumetricSculptureGeometry(
         zF = 0;
         zB = 0;
       } else {
-        // Blend global circular inflation with local row-radius inflation so both torsos AND limbs are plump
+        // Blend global circular inflation with local row-radius inflation so torsos, robes, and heads stay plump from every 360-deg angle
         const normGlobal = s / globalMaxDist;
         const normLocal = Math.min(1, s / rowRef);
         const circularProfile =
-          Math.pow(normGlobal, 0.54) * 0.62 +
-          Math.pow(normLocal, 0.52) * Math.min(1, rowRef / globalMaxDist + 0.28) * 0.38;
+          Math.pow(normGlobal, 0.48) * 0.6 +
+          Math.pow(normLocal, 0.46) * Math.min(1, rowRef / globalMaxDist + 0.3) * 0.4;
 
         // Smooth edge taper for photographic carving relief so edges never pinch
         const edgeFade = Math.min(1, s / 1.75);
@@ -497,11 +762,12 @@ function populateVolumetricSculptureGeometry(
 
         const uRaw = (cx - 1) * invCols;
         const vRaw = 1 - (cy - 1) * invRows;
-        const backFolds = draperyBack
-          ? (Math.sin(uRaw * Math.PI * 7.0 + vRaw * 1.3) * 0.032 +
-              Math.cos(uRaw * Math.PI * 13.0 - vRaw * 2.1) * 0.014) *
-            edgeFade
-          : 0;
+        const backFolds =
+          draperyBack && vRaw > 0.085
+            ? (Math.sin((uRaw - 0.5) * Math.PI * 5.2 + vRaw * 1.4) * 0.032 +
+                Math.cos((uRaw - 0.5) * Math.PI * 9.5 - vRaw * 2.2) * 0.014) *
+              edgeFade
+            : 0;
         zB = -Math.max(0.008 * edgeFade, circularProfile * backRatio + backFolds);
       }
 

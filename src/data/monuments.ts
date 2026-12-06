@@ -4,6 +4,8 @@ import { FIRENZE_TOUR_STOPS } from './firenzeTour';
 import { GUIDED_TOUR_STOPS } from './guidedTour';
 import { PANTHEON_DETAILS } from './pantheonDetails';
 import { PANTHEON_TOUR_STOPS } from './pantheonTour';
+import { SAINTE_CHAPELLE_DETAILS } from './sainteChapelleDetails';
+import { SAINTE_CHAPELLE_TOUR_STOPS } from './sainteChapelleTour';
 
 export type MonumentStatus = 'available' | 'upcoming';
 
@@ -87,38 +89,37 @@ export const MONUMENTS_CATALOG: MonumentEntry[] = [
     subtitle: 'Cappella Palatina di Luigi IX sul Palais de la Cité',
     city: 'Parigi',
     country: 'Francia',
-    era: '1242 – 1248',
+    era: '1242 – 1248 · Guglia 1853',
     style: 'Gotico Rayonnant',
-    status: 'upcoming',
+    status: 'available',
+    featured: true,
     scaleLabel: 'Scala reale 1:1',
+    tourStopsCount: SAINTE_CHAPELLE_TOUR_STOPS.length,
+    detailPlatesCount: SAINTE_CHAPELLE_DETAILS.length,
     structures: [
-      'Cappella Inferiore voltata',
-      'Cappella Superiore a 15 lancette',
-      'Tribuna delle Reliquie & Rosone Apocalisse',
-      'Guglia in legno e piombo (75 m)',
+      'Cappella Inferiore voltata & Scala a Chiocciola',
+      'Cappella Superiore (15 vetrate da 15,4 m)',
+      'Tribuna delle Reliquie, Grande Châsse & 12 Apostoli 3D',
+      'Rosone dell’Apocalisse, Guglia (75 m) & Palais de la Cité',
     ],
     summary:
-      'Reliquiario architettonico in vetro e pietra progettato per custodire la Corona di Spine. Quindici vetrate alte 15 metri dissolvono le pareti in 1.113 scene bibliche di luce cobalto e rubino.',
+      'Ricostruzione tridimensionale integrale in scala 1:1 della cappella palatina di Re Luigi IX sul Palais de la Cité: Cappella Inferiore con volte blu gigliate, torretta scalare elicoidale percorribile tra i due piani, Cappella Superiore con le 15 grandi lancette bibliche alte 15,4 metri, statue policrome a tutto tondo 3D dei 12 Apostoli, Rosone Fiammeggiante dell’Apocalisse, Tribuna delle Reliquie con la Grande Châsse della Corona di Spine, cresta dorata e guglia di Lassus alta 75 metri.',
     curatorialNote:
-      'La prossima edizione della collezione ricostruirà entrambi i livelli (Cappella Inferiore e Cappella Superiore) con tracciati luminosi direzionali attraverso le 15 lancette e il rosone dell’Apocalisse.',
+      `Ogni vetrata, arcata policroma e scultura è stata ricostruita da cinque atlanti ortografici ad alta risoluzione con mappe normali PBR e sculture volumetriche 3D. Include esplorazione libera sui due livelli e sulla scala a chiocciola, tre condizioni luminose (giorno, tramonto sul rosone, notte), ${SAINTE_CHAPELLE_DETAILS.length} schede fotografiche e un tour guidato in ${SAINTE_CHAPELLE_TOUR_STOPS.length} tappe con voce narrante italiana.`,
     imageUrl: '/src/assets/images/monument_sainte_chapelle_1796458840686.jpg',
     imageAlt: 'Interno della Cappella Superiore della Sainte-Chapelle con le alte vetrate gotiche blu e rosse',
-    imageCaption: 'Fig. 2 — Cappella Superiore della Sainte-Chapelle e volte stellate.',
+    imageCaption: 'Fig. 2 — Cappella Superiore della Sainte-Chapelle, vetrate e volte stellate.',
     specs: [
-      { label: 'Altezza vetrate', value: '15,4 m' },
+      { label: 'Altezza vetrate', value: '15,4 m · 15 lancette' },
       { label: 'Superficie vetrata', value: '618 m² · 1.113 scene' },
-      { label: 'Lunghezza interna', value: '36 m' },
-      { label: 'Altezza guglia', value: '75 m' },
+      { label: 'Altezza guglia', value: '75 m · Lunghezza 36 m' },
+      { label: 'Tappe tour guidato', value: `${SAINTE_CHAPELLE_TOUR_STOPS.length} tappe · Audioguida IT` },
     ],
     highlights: [
-      'Ricostruzione integrale delle 15 grandi lancette narrative',
-      'Policromia originale di colonne, basamenti e volte stellate',
-      'Tribuna delle Reliquie e statue dei dodici Apostoli',
-    ],
-    plannedMilestones: [
-      'Acquisizione ortografica dei 15 cicli vetrati biblici',
-      'Modellazione 1:1 di Cappella Inferiore, scala a chiocciola e Cappella Superiore',
-      'Tour guidato narrato con lettura iconografica delle vetrate',
+      'Cappella Inferiore e Cappella Superiore collegate dalla torretta con scala a chiocciola percorribile',
+      '15 grandi vetrate istoriate alte 15,4 metri e Rosone Fiammeggiante dell’Apocalisse da 8,7 m',
+      '12 statue a tutto tondo 3D degli Apostoli, Tribuna delle Reliquie e Grande Châsse dorata',
+      'Cour du Mai del Palais de la Cité, statua di San Luigi IX, cresta dorata e Guglia di Lassus',
     ],
   },
   {
@@ -214,7 +215,6 @@ export const MONUMENTS_CATALOG: MonumentEntry[] = [
     era: '1296 – 1436 · Facciata 1887',
     style: 'Gotico Toscano e Primo Rinascimento',
     status: 'available',
-    featured: true,
     scaleLabel: 'Scala reale 1:1',
     tourStopsCount: FIRENZE_TOUR_STOPS.length,
     detailPlatesCount: FIRENZE_DETAILS.length,
