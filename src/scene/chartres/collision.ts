@@ -142,6 +142,23 @@ export function resolveChartresCollision(pos: THREE.Vector3): void {
         }
       }
 
+      // Choir & Double Ambulatory Piers at Z = [-11.8, -21.0, -30.2, -39.4]
+      const choirPierZs = [-11.8, -21.0, -30.2, -39.4];
+      for (const cpz of choirPierZs) {
+        if (Math.abs(pos.z - cpz) < 1.35) {
+          pushOutsideCylinder(pos, -8.2, cpz, 1.05);
+          pushOutsideCylinder(pos, 8.2, cpz, 1.05);
+          pushOutsideCylinder(pos, -14.8, cpz, 0.92);
+          pushOutsideCylinder(pos, 14.8, cpz, 0.92);
+        }
+      }
+
+      // Westernmost Compound Piers separating Nave from Narthex Side Aisles (X = ±8.2, Z = 59.8)
+      if (Math.abs(pos.z - TOWERS_Z) < 1.45) {
+        pushOutsideCylinder(pos, -8.2, TOWERS_Z, 1.15);
+        pushOutsideCylinder(pos, 8.2, TOWERS_Z, 1.15);
+      }
+
       // Vierge du Pilier Shrine in North-West Ambulatory (-10.8, -11.5)
       pushOutsideBox(pos, -10.8, -11.5, 1.35, 1.35);
 
@@ -181,10 +198,6 @@ export function resolveChartresCollision(pos: THREE.Vector3): void {
         }
       }
     }
-
-    // Western Internal Tower Piers inside Narthex (Z = 56..64.5, X = ±14.0)
-    pushOutsideBox(pos, NORTH_TOWER_X, TOWERS_Z, 2.8, 3.8);
-    pushOutsideBox(pos, SOUTH_TOWER_X, TOWERS_Z, 2.8, 3.8);
 
     return;
   }

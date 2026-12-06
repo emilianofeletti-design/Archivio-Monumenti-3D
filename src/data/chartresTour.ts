@@ -383,8 +383,8 @@ export const CHARTRES_TOUR_STOPS: TourStop[] = [
       },
       {
         label: 'Fuga del Doppio Deambulatorio e della Clôture Scolpita',
-        cameraPos: [15.5, 3.0, -21.5],
-        lookAt: [12.0, 5.0, -12.0],
+        cameraPos: [17.8, 3.1, -23.5],
+        lookAt: [12.0, 4.6, -12.0],
       },
     ],
     gallery: [

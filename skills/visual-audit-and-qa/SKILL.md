@@ -55,3 +55,18 @@ Lo script verifica automaticamente:
 6. Che le impostazioni `night` negli Engine 3D mantengano gli emissivi delle vetrate calibrati (`<= 0.55`) e che ogni `*Minimap.tsx` adotti una scala 1:1 isotropica X/Z.
 
 Dopo lo script QA e la verifica spline `CatmullRomCurve3` vs `resolve*Collision`, co-eseguire sempre **`compile_applet`** e **`lint_applet` (`tsc --noEmit`)**.
+---
+
+## 7. Protocollo Obbligatorio dei 10 Giri di Audit 3D Automatizzato (`THREE.Raycaster` + `CatmullRomCurve3`)
+
+Oltre all'ispezione visiva nel browser, ogni nuovo monumento deve superare uno script di audit 3D in 10 giri (`npx tsx`) che istanzia il grafo `THREE.Group` reale e verifica matematicamente con `THREE.Raycaster`:
+1. **Giro 1 (Tour Stops & Dwell Angles):** Raggio `cameraPos -> lookAt` per tutte le tappe del tour e tutti i `dwellAngles` (`hitDistance / targetDistance >= 0.72`, `0` viste ostruite).
+2. **Giro 2 (Architectural Details & Presets):** Raggio lungo `(yaw, pitch)` da ogni `cameraFocus` dei dettagli architettonici e dei preset (`hit` sul materiale esatto del soggetto).
+3. **Giro 3 (Scansione Orizzontale Facciata Principale):** Scansione a più quote (`Y = 2.5, 6.0, 16.5, 28.0, 36.0 m`) per verificare che tutti i timpani, i portali, le lancette e i rosoni non siano coperti da cornicioni o muri pieni.
+4. **Giro 4 (Visibilità Individuale Statue-Colonna / Sculture di Facciata):** Raggio individuale dal sagrato verso ciascuna statua (`12/12` visibili, nessuna sepolta negli stipiti).
+5. **Giro 5 (Corridoi di Camminamento Interno):** Raggi longitudinali lungo la navata centrale (`X = 0`) e le navate laterali (`X = ±12`) da ovest a est per garantire l'apertura degli archi del nartece e del transetto.
+6. **Giro 6 (Scansione Verticale `+Y` Soffitti e Volte):** Raggi verso `+Y` ogni `6 m` lungo l'intero asse centrale per verificare che l'altezza della volta sia `>= 30 m` ovunque e che non esistano `SKY_LEAK` o dischi del deambulatorio che tagliano il coro.
+7. **Giro 7 (Scansione 360° Orizzontale Anti-Gap):** Raggi radiali a 360° dall'interno per verificare l'assenza di fessure tra campate.
+8. **Giro 8 (Facciate del Transetto, Portici e Lancette):** Raggi frontali verso i portali centrali/laterali e le 5 lancette sopra i frontoni dei portici.
+9. **Giro 9 (Chevet Semicircolare, Cappelle Radiali e Clôture):** Raggi dall'esterno e dal deambulatorio verso le vetrate e la recinzione scolpita del coro.
+10. **Giro 10 (Volo Aereo, Archi Rampanti a Ruota, Oculi del Cleristorio e Collisioni Spline):** Verifica che i tetti in rame coprano interamente le volte (`0` `quadVaultMat` esposti dall'alto), che tutti gli oculi del cleristorio siano liberi e che `resolveCollision` dia `0` collisioni su tutte le tappe e le traiettorie.

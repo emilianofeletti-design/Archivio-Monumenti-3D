@@ -582,8 +582,52 @@ function createSpokedWheelFlyingButtress(
 }
 
 /**
- * Watertight pointed Gothic rib vault bay extruded cleanly along Z (zero sky leaks),
- * including transverse pointed arch ribs (arcs doubleaux), diagonal quadripartite ribs, and floral boss.
+ * Stepped concentric pointed-arch voussures (archivolts above springY only, plus stepped jamb reveals
+ * that stay behind the Jamb Statue-Columns so all 12 statue-columns are 100% visible from the Parvis!).
+ */
+function createPointedArchVoussures(
+  openW: number,
+  openH: number,
+  springY: number,
+  depth: number,
+  layers: number,
+  mat: THREE.Material
+): THREE.Group {
+  const group = new THREE.Group();
+  for (let i = 0; i < layers; i++) {
+    const t = i * 0.24;
+    const wOut = openW + 0.45 + t * 1.15;
+    const hOut = openH + 0.42 + t * 0.72;
+    const wIn = openW + t * 0.85;
+    const hIn = openH + t * 0.52;
+
+    const s = new THREE.Shape();
+    s.moveTo(-wOut / 2, springY);
+    s.quadraticCurveTo(-wOut / 2, hOut - 0.45, 0, hOut);
+    s.quadraticCurveTo(wOut / 2, hOut - 0.45, wOut / 2, springY);
+    s.lineTo(wIn / 2, springY);
+    s.quadraticCurveTo(wIn / 2, hIn - 0.35, 0, hIn);
+    s.quadraticCurveTo(-wIn / 2, hIn - 0.35, -wIn / 2, springY);
+    s.closePath();
+
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth: depth / layers,
+      bevelEnabled: false,
+      curveSegments: 14,
+    });
+    scaleExtrudeUVs(geo, 0.09);
+    const m = new THREE.Mesh(geo, mat);
+    m.position.z = i * (depth / layers) * 0.85;
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  return group;
+}
+
+/**
+ * Watertight pointed Gothic rib vault bay extruded cleanly along Z with a pointed-arch extrados
+ * (so the vault shell stays 100% inside the clerestory walls and underneath the pitched copper roofs!).
  */
 function buildVaultedBayZ(
   spanW: number,
@@ -594,25 +638,25 @@ function buildVaultedBayZ(
   ribMat: THREE.Material
 ): THREE.Group {
   const g = new THREE.Group();
-  const hw = spanW * 0.5 + 0.15;
+  const hw = spanW * 0.5;
   const archH = crownY - springY;
+  const thick = 0.26;
 
   const shape = new THREE.Shape();
   shape.moveTo(-hw, 0);
   shape.quadraticCurveTo(-hw * 0.52, archH * 0.92, 0, archH);
   shape.quadraticCurveTo(hw * 0.52, archH * 0.92, hw, 0);
-  shape.lineTo(hw + 0.45, 0);
-  shape.lineTo(hw + 0.45, archH + 0.55);
-  shape.lineTo(-hw - 0.45, archH + 0.55);
-  shape.lineTo(-hw - 0.45, 0);
+  shape.lineTo(hw + thick, 0);
+  shape.quadraticCurveTo((hw + thick) * 0.52, (archH + thick) * 0.92, 0, archH + thick);
+  shape.quadraticCurveTo(-(hw + thick) * 0.52, (archH + thick) * 0.92, -(hw + thick), 0);
   shape.closePath();
 
   const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
-    depth: lengthZ + 0.16,
+    depth: lengthZ + 0.12,
     bevelEnabled: false,
     curveSegments: 16,
   });
-  extrudeGeo.translate(0, springY, -(lengthZ + 0.16) * 0.5);
+  extrudeGeo.translate(0, springY, -(lengthZ + 0.12) * 0.5);
 
   const pos = extrudeGeo.attributes.position as THREE.BufferAttribute;
   const uvs = new Float32Array(pos.count * 2);
@@ -658,6 +702,75 @@ function buildVaultedBayZ(
   }
   const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.36, 12), ribMat);
   boss.position.set(0, crownY - 0.25, 0);
+  g.add(boss);
+
+  return g;
+}
+
+/**
+ * True 4-Way Gothic Crossing Vault (Voûte de la Croisée du Transept):
+ * Completely open on all 4 cardinal sides (±X towards North/South Transept Rose Windows,
+ * ±Z towards Nave/Choir) up to Y = 37.0 m, with 4 perimeter pointed arch ribs,
+ * an upper quadripartite vault canopy, 2 diagonal ribs, and a central floral keystone boss.
+ */
+function buildFourWayCrossingVault(
+  spanX: number,
+  spanZ: number,
+  springY: number,
+  crownY: number,
+  vaultMat: THREE.Material,
+  ribMat: THREE.Material
+): THREE.Group {
+  const g = new THREE.Group();
+  const hx = spanX * 0.5;
+  const hz = spanZ * 0.5;
+  const archH = crownY - springY;
+
+  // Upper quadripartite vault canopy sealing the Crossing at Y = crownY - 0.25 m
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(spanX + 0.5, 0.45, spanZ + 0.5), vaultMat);
+  canopy.position.set(0, crownY - 0.1, 0);
+  canopy.receiveShadow = true;
+  g.add(canopy);
+
+  // 4 Perimeter Pointed Arch Ribs (arcs doubleaux) framing N, S, E, W of the Crossing
+  const makeArchRib = (span: number) => {
+    const hw = span * 0.5;
+    const s = new THREE.Shape();
+    s.moveTo(-hw, 0);
+    s.quadraticCurveTo(-hw * 0.52, archH * 0.92, 0, archH);
+    s.quadraticCurveTo(hw * 0.52, archH * 0.92, hw, 0);
+    s.lineTo(hw - 0.42, 0);
+    s.quadraticCurveTo((hw - 0.42) * 0.52, (archH - 0.44) * 0.92, 0, archH - 0.44);
+    s.quadraticCurveTo(-(hw - 0.42) * 0.52, (archH - 0.44) * 0.92, -(hw - 0.42), 0);
+    s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, { depth: 0.48, bevelEnabled: false, curveSegments: 16 });
+    geo.translate(0, springY, -0.24);
+    return new THREE.Mesh(geo, ribMat);
+  };
+
+  for (const sz of [-hz, hz]) {
+    const ribZ = makeArchRib(spanX);
+    ribZ.position.z = sz;
+    g.add(ribZ);
+  }
+  for (const sx of [-hx, hx]) {
+    const ribX = makeArchRib(spanZ);
+    ribX.rotation.y = Math.PI * 0.5;
+    ribX.position.x = sx;
+    g.add(ribX);
+  }
+
+  // Diagonal quadripartite ribs & central carved boss
+  const diagLen = Math.hypot(spanX * 0.98, spanZ * 0.98);
+  const diagAngle = Math.atan2(spanX * 0.98, spanZ * 0.98);
+  for (const s of [-1, 1]) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.4, diagLen), ribMat);
+    rib.position.set(0, crownY - 0.36, 0);
+    rib.rotation.y = s * diagAngle;
+    g.add(rib);
+  }
+  const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.44, 14), ribMat);
+  boss.position.set(0, crownY - 0.28, 0);
   g.add(boss);
 
   return g;
@@ -841,56 +954,58 @@ export function buildChartresCathedral(
       }
 
       // 4. Pair of Chartres Blue Clerestory Lancets (Y = 23.4 m) + Plate-Tracery Oculus Rose (Y = 30.8 m)
-      // Rendered on BOTH interior (X = ±7.98) and exterior (X = ±8.84) with 3D stone frames!
-      const clGlassMat = b % 2 === 0 ? mats.chartresLancetMat : mats.belleVerriereMat;
-      for (const lz of [-1.65, 1.65]) {
-        const clIn = new THREE.Mesh(lancetGeoTall, clGlassMat);
-        clIn.position.set(side * 7.98, 23.4, bz + lz);
-        clIn.rotation.y = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
-        group.add(clIn);
+      // Rendered on BOTH interior (X = ±7.98) and exterior (X = ±8.84) on the 5 open Nave bays east of the Western Towers (b > 0)!
+      if (b > 0) {
+        const clGlassMat = b % 2 === 0 ? mats.chartresLancetMat : mats.belleVerriereMat;
+        for (const lz of [-1.65, 1.65]) {
+          const clIn = new THREE.Mesh(lancetGeoTall, clGlassMat);
+          clIn.position.set(side * 7.98, 23.4, bz + lz);
+          clIn.rotation.y = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+          group.add(clIn);
 
-        const clOut = new THREE.Mesh(lancetGeoTall, clGlassMat);
-        clOut.position.set(side * 8.84, 23.4, bz + lz);
-        clOut.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
-        group.add(clOut);
+          const clOut = new THREE.Mesh(lancetGeoTall, clGlassMat);
+          clOut.position.set(side * 8.84, 23.4, bz + lz);
+          clOut.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+          group.add(clOut);
+        }
+
+        const oculusRoseMat = b % 2 === 0 ? mats.westRoseMat : mats.transeptRoseMat;
+        const ocIn = new THREE.Mesh(clerestoryOculusGeo, oculusRoseMat);
+        ocIn.position.set(side * 7.98, 30.6, bz);
+        ocIn.rotation.y = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        group.add(ocIn);
+
+        const ocOut = new THREE.Mesh(clerestoryOculusGeo, oculusRoseMat);
+        ocOut.position.set(side * 8.84, 30.6, bz);
+        ocOut.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+        group.add(ocOut);
+
+        const ocFrameOut = new THREE.Mesh(
+          new THREE.TorusGeometry(1.82, 0.18, 8, 24),
+          mats.beauceStoneMat
+        );
+        ocFrameOut.position.set(side * 8.88, 30.6, bz);
+        ocFrameOut.rotation.y = Math.PI * 0.5;
+        group.add(ocFrameOut);
+
+        // 5. Outer Side Aisle Wall (X = ±16.2) with Dual-Sided Aisle Lancet & 3D Stone Archivolt
+        addBox(group, 0.9, 15.2, 8.0, side * 16.2, 7.6, bz, mats.beauceAshlarMat);
+        const aisleMat = (b + (side > 0 ? 1 : 0)) % 2 === 0 ? mats.chartresLancetMat : mats.belleVerriereMat;
+        const aisleGlassIn = new THREE.Mesh(lancetGeoAisle, aisleMat);
+        aisleGlassIn.position.set(side * 15.71, 6.8, bz);
+        aisleGlassIn.rotation.y = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        group.add(aisleGlassIn);
+
+        const aisleGlassOut = new THREE.Mesh(lancetGeoAisle, aisleMat);
+        aisleGlassOut.position.set(side * 16.69, 6.8, bz);
+        aisleGlassOut.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+        group.add(aisleGlassOut);
+
+        const aisleArchFrame = createGothicArchPortalFrame(2.3, 6.9, 5.2, 0.45, 2, mats.beauceStoneMat);
+        aisleArchFrame.position.set(side * 16.68, 3.35, bz);
+        aisleArchFrame.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+        group.add(aisleArchFrame);
       }
-
-      const oculusRoseMat = b % 2 === 0 ? mats.westRoseMat : mats.transeptRoseMat;
-      const ocIn = new THREE.Mesh(clerestoryOculusGeo, oculusRoseMat);
-      ocIn.position.set(side * 7.98, 30.6, bz);
-      ocIn.rotation.y = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
-      group.add(ocIn);
-
-      const ocOut = new THREE.Mesh(clerestoryOculusGeo, oculusRoseMat);
-      ocOut.position.set(side * 8.84, 30.6, bz);
-      ocOut.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
-      group.add(ocOut);
-
-      const ocFrameOut = new THREE.Mesh(
-        new THREE.TorusGeometry(1.82, 0.18, 8, 24),
-        mats.beauceStoneMat
-      );
-      ocFrameOut.position.set(side * 8.88, 30.6, bz);
-      ocFrameOut.rotation.y = Math.PI * 0.5;
-      group.add(ocFrameOut);
-
-      // 5. Outer Side Aisle Wall (X = ±16.2) with Dual-Sided Aisle Lancet & 3D Stone Archivolt
-      addBox(group, 0.9, 15.2, 8.0, side * 16.2, 7.6, bz, mats.beauceAshlarMat);
-      const aisleMat = (b + (side > 0 ? 1 : 0)) % 2 === 0 ? mats.chartresLancetMat : mats.belleVerriereMat;
-      const aisleGlassIn = new THREE.Mesh(lancetGeoAisle, aisleMat);
-      aisleGlassIn.position.set(side * 15.71, 6.8, bz);
-      aisleGlassIn.rotation.y = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
-      group.add(aisleGlassIn);
-
-      const aisleGlassOut = new THREE.Mesh(lancetGeoAisle, aisleMat);
-      aisleGlassOut.position.set(side * 16.69, 6.8, bz);
-      aisleGlassOut.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
-      group.add(aisleGlassOut);
-
-      const aisleArchFrame = createGothicArchPortalFrame(2.3, 6.9, 5.2, 0.45, 2, mats.beauceStoneMat);
-      aisleArchFrame.position.set(side * 16.68, 3.35, bz);
-      aisleArchFrame.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
-      group.add(aisleArchFrame);
     }
   }
 
@@ -926,12 +1041,12 @@ export function buildChartresCathedral(
   //    GALLERY OF KINGS, WEST GABLE & ASYMMETRICAL SPIRES (105 m & 113 m)
   // =========================================================================
   // 3A. Lower Royal Portal Wall (Y = 0 .. 11.6 m, X = -8.6 .. +8.6)
-  // Central bay (X = -2.9 .. +2.9) has a true pointed-arch portal opening (openW = 4.6, openH = 8.4, springY = 4.8)
+  // Central bay (X = -2.85 .. +2.85) has a true pointed-arch portal opening (openW = 3.8, openH = 8.4, springY = 4.8)
   const royalCenterWall = createWallWithPointedArch(
-    5.8,
+    5.7,
     11.6,
     2.0,
-    4.6,
+    3.8,
     8.4,
     4.8,
     mats.beauceAshlarMat
@@ -939,55 +1054,76 @@ export function buildChartresCathedral(
   royalCenterWall.position.set(0, 0, WEST_FACADE_Z);
   group.add(royalCenterWall);
 
-  // Central Portal Stepped 3D Archivolts, Pointed Tympanum of Christ in Majesty & Carved Lintel
-  const centralArchivolts = createGothicArchPortalFrame(4.6, 8.4, 4.8, 1.9, 5, mats.beauceStoneMat);
-  centralArchivolts.position.set(0, 0, WEST_FACADE_Z + 0.55);
-  group.add(centralArchivolts);
+  // Central Portal Stepped 3D Pointed-Arch Voussures (above springY = 4.8 m), Pointed Tympanum & Carved Lintel
+  const centralVoussures = createPointedArchVoussures(3.8, 8.4, 4.8, 1.5, 4, mats.beauceStoneMat);
+  centralVoussures.position.set(0, 0, WEST_FACADE_Z + 0.65);
+  group.add(centralVoussures);
 
-  const centralTympanum = createPointedTympanum(4.65, 8.38, 4.8, mats.royalPortalTympanumMat);
-  centralTympanum.position.set(0, 0, WEST_FACADE_Z + 0.92);
+  const centralTympanum = createPointedTympanum(3.84, 8.38, 4.8, mats.royalPortalTympanumMat);
+  centralTympanum.position.set(0, 0, WEST_FACADE_Z + 0.55);
   group.add(centralTympanum);
   // Carved Apostles Lintel beam at Y = 4.8 m
-  addBox(group, 4.75, 0.52, 0.95, 0, 4.8, WEST_FACADE_Z + 0.95, mats.beauceStoneMat);
+  addBox(group, 3.9, 0.48, 0.85, 0, 4.8, WEST_FACADE_Z + 0.62, mats.beauceStoneMat);
 
   // Open central portal oak door leaves swung back into the portal reveal
   for (const side of [-1, 1]) {
-    const openLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.75, 2.15), mats.portalOakDoorMat);
-    openLeaf.position.set(side * 2.22, 2.38, WEST_FACADE_Z - 0.15);
+    const openLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.65, 2.0), mats.portalOakDoorMat);
+    openLeaf.position.set(side * 1.82, 2.33, WEST_FACADE_Z - 0.15);
     group.add(openLeaf);
   }
 
-  // North (X = -5.75) & South (X = +5.75) Lateral Portals of the Royal Portal (Ascension & Incarnation)
+  // North (X = -5.7) & South (X = +5.7) Lateral Portals of the Royal Portal (Ascension & Incarnation)
+  // Both lateral portals also use createWallWithPointedArch so their tympana and oak doors sit in a true 3D recessed embrasure!
   for (const side of [-1, 1]) {
-    const px = side * 5.75;
-    addBox(group, 5.7, 11.6, 2.0, px, 5.8, WEST_FACADE_Z, mats.beauceAshlarMat);
+    const px = side * 5.7;
+    const lateralPortalWall = createWallWithPointedArch(
+      5.8,
+      11.6,
+      2.0,
+      2.7,
+      7.4,
+      4.3,
+      mats.beauceAshlarMat
+    );
+    lateralPortalWall.position.set(px, 0, WEST_FACADE_Z);
+    group.add(lateralPortalWall);
 
-    // Stepped 3D Gothic archivolts projecting forward around each lateral portal
-    const sideArchivolts = createGothicArchPortalFrame(3.1, 7.4, 4.3, 1.65, 4, mats.beauceStoneMat);
-    sideArchivolts.position.set(px, 0, WEST_FACADE_Z + 0.58);
-    group.add(sideArchivolts);
+    // Stepped 3D Pointed-Arch Voussures above springY = 4.3 m (zero overlap with Central Portal or Jamb Statues!)
+    const sideVoussures = createPointedArchVoussures(2.7, 7.4, 4.3, 1.35, 3, mats.beauceStoneMat);
+    sideVoussures.position.set(px, 0, WEST_FACADE_Z + 0.62);
+    group.add(sideVoussures);
 
-    // True pointed-arch sculpted tympanum & double register lintel
-    const sideTympanum = createPointedTympanum(3.14, 7.36, 4.3, mats.royalPortalTympanumMat);
-    sideTympanum.position.set(px, 0, WEST_FACADE_Z + 0.98);
+    // True pointed-arch sculpted tympanum & double register lintel inside the recessed arch opening
+    const sideTympanum = createPointedTympanum(2.74, 7.36, 4.3, mats.royalPortalTympanumMat);
+    sideTympanum.position.set(px, 0, WEST_FACADE_Z + 0.55);
     group.add(sideTympanum);
-    addBox(group, 3.25, 0.48, 0.85, px, 4.3, WEST_FACADE_Z + 1.0, mats.beauceStoneMat);
+    addBox(group, 2.8, 0.44, 0.8, px, 4.3, WEST_FACADE_Z + 0.62, mats.beauceStoneMat);
 
     // Recessed medieval oak double doors with wrought-iron scrollwork & central battement mullion
-    const sideDoor = new THREE.Mesh(new THREE.PlaneGeometry(3.05, 4.25), mats.portalOakDoorMat);
-    sideDoor.position.set(px, 2.12, WEST_FACADE_Z + 1.03);
+    const sideDoor = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 4.15), mats.portalOakDoorMat);
+    sideDoor.position.set(px, 2.08, WEST_FACADE_Z + 0.48);
     group.add(sideDoor);
-    addBox(group, 0.14, 4.25, 0.18, px, 2.12, WEST_FACADE_Z + 1.08, mats.darkOakWoodMat);
+    // Solid backing slab behind lateral door so interior light doesn't leak through closed lateral doors
+    addBox(group, 2.75, 4.2, 0.35, px, 2.1, WEST_FACADE_Z + 0.25, mats.darkOakWoodMat);
+    addBox(group, 0.14, 4.15, 0.18, px, 2.08, WEST_FACADE_Z + 0.54, mats.darkOakWoodMat);
   }
 
-  // Piers between the 3 Royal Portal bays & 12 True 3D Volumetric Jamb Statue-Columns
-  // (with colonnette shafts below, continuous sculpted capital frieze, and Gothic canopies above!)
+  // Stepped Portal Embrasure Piers & 12 True 3D Volumetric Jamb Statue-Columns
+  // Standing proudly in front of the stepped jambs at Z = WEST_FACADE_Z + 1.25 .. 1.42 (12/12 visible from Parvis!)
   const royalJambXs = [
-    -7.65, -7.05, -4.45, -3.85, -3.05, -2.5,
-    2.5, 3.05, 3.85, 4.45, 7.05, 7.65,
+    -7.65, -7.15, -4.25, -3.75, -2.65, -2.15,
+    2.15, 2.65, 3.75, 4.25, 7.15, 7.65,
   ];
   royalJambXs.forEach((jx, idx) => {
-    const zOffset = idx % 2 === 0 ? 1.38 : 1.12;
+    const zOffset = idx % 2 === 0 ? 1.38 : 1.18;
+    // Backing jamb colonnette shaft behind each statue-column
+    const backShaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.24, 4.5, 10),
+      mats.beauceStoneMat
+    );
+    backShaft.position.set(jx, NAVE_FLOOR_Y + 2.25, WEST_FACADE_Z + zOffset - 0.26);
+    group.add(backShaft);
+
     const pedestal = new THREE.Mesh(
       new THREE.CylinderGeometry(0.24, 0.28, 1.35, 10),
       mats.beauceStoneMat
@@ -998,7 +1134,7 @@ export function buildChartresCathedral(
     const statueColumn = createVolumetricSculptureMesh(
       mats.jambStatueColumnMat,
       {
-        width: 0.64,
+        width: 0.62,
         height: 2.75,
         depth: 0.44,
         draperyBack: true,
@@ -1006,7 +1142,7 @@ export function buildChartresCathedral(
       },
       sculptureCache
     );
-    statueColumn.position.set(jx, NAVE_FLOOR_Y + 1.35, WEST_FACADE_Z + zOffset + 0.04);
+    statueColumn.position.set(jx, NAVE_FLOOR_Y + 1.35, WEST_FACADE_Z + zOffset + 0.06);
     group.add(statueColumn);
 
     // Carved Gothic canopy above each Jamb Statue-Column
@@ -1020,7 +1156,7 @@ export function buildChartresCathedral(
   addBox(group, 17.4, 0.65, 2.6, 0, 11.6, WEST_FACADE_Z + 0.4, mats.beauceStoneMat);
 
   // 3B. Middle West Facade (Y = 11.6 .. 33.8 m):
-  //     Three 12th-Century Lancets (Y = 12.2 .. 21.8 m) & Grand Plate-Tracery West Rose (Y = 27.6 m)
+  //     Three 12th-Century Lancets (Y = 12.2 .. 21.8 m) & Grand Plate-Tracery West Rose (Y = 28.0 m)
   addBox(group, 17.2, 22.2, 1.9, 0, 22.7, WEST_FACADE_Z, mats.beauceAshlarMat);
 
   // Three deeply-framed 12th-century West Lancets:
@@ -1066,22 +1202,19 @@ export function buildChartresCathedral(
     group.add(intFrame);
   }
 
-  // Molded horizontal stone stringcourse cornice between the 3 West Lancets and the West Rose at Y = 21.6 m
-  addBox(group, 17.4, 0.52, 2.4, 0, 21.6, WEST_FACADE_Z + 0.3, mats.beauceStoneMat);
-
-  // Grand Plate-Tracery West Rose Window (Ø 13.0 m, R = 6.5 m) at Y = 27.6 m
-  const westRoseGroup = createPlateTraceryRoseWindow(6.1, mats.westRoseMat, mats.beauceStoneMat);
-  westRoseGroup.position.set(0, 27.6, WEST_FACADE_Z + 0.95);
+  // Grand Plate-Tracery West Rose Window (Ø 13.0 m, R = 6.0 m) at Y = 28.0 m
+  const westRoseGroup = createPlateTraceryRoseWindow(5.9, mats.westRoseMat, mats.beauceStoneMat);
+  westRoseGroup.position.set(0, 28.0, WEST_FACADE_Z + 0.95);
   group.add(westRoseGroup);
 
-  const westRoseInterior = createPlateTraceryRoseWindow(6.1, mats.westRoseMat, mats.beauceStoneMat);
+  const westRoseInterior = createPlateTraceryRoseWindow(5.9, mats.westRoseMat, mats.beauceStoneMat);
   westRoseInterior.rotation.y = Math.PI;
-  westRoseInterior.position.set(0, 27.6, WEST_FACADE_Z - 0.95);
+  westRoseInterior.position.set(0, 28.0, WEST_FACADE_Z - 0.95);
   group.add(westRoseInterior);
 
-  // 3C. Upper West Facade: 16-Niche Gallery of Kings (Y = 34.0 .. 38.2 m) & Pointed West Gable (Y = 38.4 .. 50.5 m)
-  addBox(group, 17.6, 0.65, 2.7, 0, 34.0, WEST_FACADE_Z + 0.45, mats.beauceStoneMat);
-  addBox(group, 16.8, 3.8, 1.5, 0, 36.1, WEST_FACADE_Z + 0.1, mats.beauceAshlarMat);
+  // 3C. Upper West Facade: 16-Niche Gallery of Kings (Y = 34.2 .. 38.2 m) & Pointed West Gable (Y = 38.4 .. 50.5 m)
+  addBox(group, 17.6, 0.65, 2.7, 0, 34.2, WEST_FACADE_Z + 0.45, mats.beauceStoneMat);
+  addBox(group, 16.8, 3.8, 1.5, 0, 36.2, WEST_FACADE_Z + 0.1, mats.beauceAshlarMat);
 
   // 16 Gothic Pointed-Arch Niches with 17 colonnettes, crocketed gables & 16 3D Royal Statues
   const kingCount = 16;
@@ -1092,13 +1225,13 @@ export function buildChartresCathedral(
       new THREE.CylinderGeometry(0.12, 0.14, 3.6, 8),
       mats.beauceStoneMat
     );
-    col.position.set(kx, 36.0, WEST_FACADE_Z + 1.05);
+    col.position.set(kx, 36.1, WEST_FACADE_Z + 1.05);
     group.add(col);
 
     if (k < kingCount) {
       const nicheX = kx + (gallerySpanX / kingCount) * 0.5;
       const gable = new THREE.Mesh(new THREE.ConeGeometry(0.48, 0.95, 4), mats.beauceStoneMat);
-      gable.position.set(nicheX, 37.95, WEST_FACADE_Z + 1.08);
+      gable.position.set(nicheX, 38.0, WEST_FACADE_Z + 1.08);
       gable.rotation.y = Math.PI * 0.25;
       group.add(gable);
 
@@ -1113,7 +1246,7 @@ export function buildChartresCathedral(
         },
         sculptureCache
       );
-      kingStatue.position.set(nicheX, 34.35, WEST_FACADE_Z + 0.86);
+      kingStatue.position.set(nicheX, 34.45, WEST_FACADE_Z + 0.86);
       group.add(kingStatue);
     }
   }
@@ -1148,112 +1281,252 @@ export function buildChartresCathedral(
   addBox(group, 1.35, 0.32, 0.32, 0, 51.8, WEST_FACADE_Z - 0.1, mats.beauceStoneMat);
 
   // -------------------------------------------------------------------------
-  // 3D. TWO WESTERN TOWER SHAFTS WITH STEPPED BUTTRESSES & BELFRY LANCETS
-  //     (South Clocher Vieux X = +14.0, North Clocher Neuf X = -14.0, width = 10.8 m -> |X| = 8.6 .. 19.4)
+  // 3D. TWO DIFFERENTIATED WESTERN TOWER SHAFTS (Hollow Ground-Floor Aisle Bays!)
+  //     North Clocher Neuf (X = -14.0, square shaft to Y = 51.0 m)
+  //     South Clocher Vieux (X = +14.0, square shaft to Y = 45.0 m)
   // -------------------------------------------------------------------------
   for (const side of [-1, 1]) {
     const tx = side < 0 ? NORTH_TOWER_X : SOUTH_TOWER_X;
-    const towerH = side < 0 ? 49.0 : 47.0;
+    const isNorth = side < 0;
+    const towerH = isNorth ? 51.0 : 45.0;
 
-    // Main square tower shaft (width 10.8 m spanning |X| = 8.6 .. 19.4, depth 10.8 m at Z = 59.8 -> Z = 54.4 .. 65.2)
-    addBox(group, 10.8, towerH, 10.8, tx, towerH * 0.5, TOWERS_Z, mats.beauceAshlarMat);
+    // Ground Floor (Y = 0 .. 15.0 m): Hollow on the interior so the North & South Side Aisles
+    // (|X| = 8.6 .. 15.8, Z = 54.4 .. 64.2) are 100% open walkthrough vaulted bays!
+    // West front wall of tower at Z = 64.6 (thickness 1.2 m -> Z = 64.0 .. 65.2)
+    addBox(group, 10.8, 15.2, 1.2, tx, 7.6, WEST_FACADE_Z - 0.4, mats.beauceAshlarMat);
+    // Outer flank wall of tower at |X| = 17.6 (thickness 3.6 m -> |X| = 15.8 .. 19.4)
+    addBox(group, 3.6, 15.2, 10.8, side * 17.6, 7.6, TOWERS_Z, mats.beauceAshlarMat);
+    // Westernmost Compound Pier at X = ±8.2, Z = 59.8 separating Nave from Narthex Side Aisles
+    const narthexPier = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.84, 0.92, 14.5, 16),
+      mats.beauceStoneMat
+    );
+    narthexPier.position.set(side * 8.2, NAVE_FLOOR_Y + 7.25, TOWERS_Z);
+    group.add(narthexPier);
 
-    // 3 Massive Stepped Vertical Buttresses on the West Face (Z = 65.2) & Outer Flank Face
-    for (const bx of [-4.75, 0, 4.75]) {
-      // Lower buttress stage (Y = 0 .. 22 m)
-      addBox(group, 1.25, 22.0, 1.35, tx + bx, 11.0, WEST_FACADE_Z + 0.85, mats.beauceStoneMat);
-      // Middle buttress stage (Y = 22 .. 36 m)
-      addBox(group, 1.05, 14.0, 1.0, tx + bx, 29.0, WEST_FACADE_Z + 0.68, mats.beauceStoneMat);
-      // Upper buttress stage (Y = 36 .. towerH)
-      addBox(group, 0.88, towerH - 36.0, 0.72, tx + bx, 36.0 + (towerH - 36.0) * 0.5, WEST_FACADE_Z + 0.54, mats.beauceStoneMat);
+    // Upper solid square tower shaft above side-aisle vault level (Y = 15.0 .. towerH)
+    const upperShaftH = towerH - 15.0;
+    addBox(
+      group,
+      10.8,
+      upperShaftH,
+      10.8,
+      tx,
+      15.0 + upperShaftH * 0.5,
+      TOWERS_Z,
+      mats.beauceAshlarMat
+    );
+
+    // Massive Stepped Corner Buttresses at bx = -4.75 and +4.75 (leaving center bx = 0 open for central lancets & belfry arches!)
+    for (const bx of [-4.75, 4.75]) {
+      addBox(group, 1.35, 22.0, 1.35, tx + bx, 11.0, WEST_FACADE_Z + 0.85, mats.beauceStoneMat);
+      addBox(group, 1.12, 14.0, 1.0, tx + bx, 29.0, WEST_FACADE_Z + 0.68, mats.beauceStoneMat);
+      addBox(
+        group,
+        0.92,
+        towerH - 36.0,
+        0.74,
+        tx + bx,
+        36.0 + (towerH - 36.0) * 0.5,
+        WEST_FACADE_Z + 0.54,
+        mats.beauceStoneMat
+      );
+    }
+    // Central pilaster strip between twin lancet stories (only between Y = 11.6 and 33.8 on North, or Y = 0 and 43.0 on South)
+    if (isNorth) {
+      addBox(group, 0.75, 10.0, 0.85, tx, 16.6, WEST_FACADE_Z + 0.62, mats.beauceStoneMat);
+      addBox(group, 0.72, 10.0, 0.7, tx, 34.0, WEST_FACADE_Z + 0.55, mats.beauceStoneMat);
+    } else {
+      addBox(group, 0.95, 22.0, 1.1, tx, 11.0, WEST_FACADE_Z + 0.72, mats.beauceStoneMat);
+      addBox(group, 0.82, 21.0, 0.85, tx, 32.5, WEST_FACADE_Z + 0.58, mats.beauceStoneMat);
     }
 
     // Outer North/South flank buttresses
     for (const bz of [-4.5, 0, 4.5]) {
       addBox(group, 1.2, 28.0, 1.25, tx + side * 5.65, 14.0, TOWERS_Z + bz, mats.beauceStoneMat);
-      addBox(group, 0.9, towerH - 28.0, 0.95, tx + side * 5.5, 28.0 + (towerH - 28.0) * 0.5, TOWERS_Z + bz, mats.beauceStoneMat);
+      addBox(
+        group,
+        0.9,
+        towerH - 28.0,
+        0.95,
+        tx + side * 5.5,
+        28.0 + (towerH - 28.0) * 0.5,
+        TOWERS_Z + bz,
+        mats.beauceStoneMat
+      );
     }
 
-    // 4 Molded Horizontal Stringcourse Cornices wrapping each tower at Y = 11.6, 21.6, 33.8, and towerH
-    for (const cy of [11.6, 21.6, 33.8, towerH]) {
-      addBox(group, 11.8, 0.55, 11.8, tx, cy, TOWERS_Z, mats.beauceStoneMat);
+    // Molded Horizontal Stringcourse Cornices wrapping each tower
+    const corniceYs = isNorth ? [11.6, 21.6, 29.2, 39.2, towerH] : [11.6, 21.6, 32.8, towerH];
+    for (const cy of corniceYs) {
+      addBox(group, 11.8, 0.52, 11.8, tx, cy, TOWERS_Z, mats.beauceStoneMat);
     }
 
-    // Twin Arched Windows & Acoustic Louver Belfry Lancets on the West Face (Z = 65.25) & Outer Face
-    const bayOffsets = [-2.35, 2.35];
-    for (const ox of bayOffsets) {
-      // Story 1 (Y = 4.2 .. 9.6 m): Deeply framed Romanesque-Gothic lancet window
-      const lowerBay = createTowerBelfryLancetBay(
-        1.65,
+    if (isNorth) {
+      // NORTH TOWER (Clocher Neuf) Authentic Window & Belfry Elevation matching reference photo:
+      // Story 1 (Y = 3.2 .. 8.8 m): Single central arched lancet at ox = 0
+      const nLowerCenter = createTowerBelfryLancetBay(
+        1.7,
+        5.4,
+        3.8,
+        mats.wroughtIronMat,
+        mats.darkOakWoodMat,
+        mats.beauceStoneMat
+      );
+      nLowerCenter.position.set(tx, 3.2, WEST_FACADE_Z + 0.25);
+      group.add(nLowerCenter);
+
+      // Story 2 (Y = 12.6 .. 19.6 m): Twin arched windows at ox = ±2.35
+      for (const ox of [-2.35, 2.35]) {
+        const nMid = createTowerBelfryLancetBay(
+          1.95,
+          6.8,
+          4.8,
+          mats.wroughtIronMat,
+          mats.darkOakWoodMat,
+          mats.beauceStoneMat
+        );
+        nMid.position.set(tx + ox, 12.6, WEST_FACADE_Z + 0.25);
+        group.add(nMid);
+      }
+
+      // Story 3A (Y = 22.4 .. 28.0 m): Single narrow central lancet at ox = 0
+      const nSlit = createTowerBelfryLancetBay(
+        1.45,
         5.2,
         3.6,
         mats.wroughtIronMat,
         mats.darkOakWoodMat,
         mats.beauceStoneMat
       );
-      lowerBay.position.set(tx + ox, 4.2, WEST_FACADE_Z + 0.25);
-      group.add(lowerBay);
+      nSlit.position.set(tx, 22.4, WEST_FACADE_Z + 0.25);
+      group.add(nSlit);
 
-      // Story 2 (Y = 13.0 .. 19.8 m): Arched gallery lancet with abat-son louvers
-      const midBay = createTowerBelfryLancetBay(
-        2.0,
-        6.8,
-        4.8,
+      // Story 3B (Y = 29.8 .. 38.6 m, aligned with Gallery of Kings!): Twin tall deeply-recessed belfry lancets
+      for (const ox of [-2.35, 2.35]) {
+        const nBelfryLower = createTowerBelfryLancetBay(
+          2.15,
+          8.6,
+          6.0,
+          mats.wroughtIronMat,
+          mats.darkOakWoodMat,
+          mats.beauceStoneMat
+        );
+        nBelfryLower.position.set(tx + ox, 29.8, WEST_FACADE_Z + 0.25);
+        group.add(nBelfryLower);
+
+        const flankBelfry = createTowerBelfryLancetBay(
+          2.1,
+          8.4,
+          5.8,
+          mats.wroughtIronMat,
+          mats.darkOakWoodMat,
+          mats.beauceStoneMat
+        );
+        flankBelfry.position.set(tx + side * 5.42, 29.8, TOWERS_Z + ox);
+        flankBelfry.rotation.y = -Math.PI * 0.5;
+        group.add(flankBelfry);
+      }
+
+      // Story 4 (Y = 39.8 .. 50.2 m, rising ABOVE the West Gable!):
+      // 13th-Century Square Gothic Belfry Stage with huge central twin-lancet pointed arch
+      const nUpperBelfry = createTowerBelfryLancetBay(
+        4.2,
+        9.8,
+        6.4,
         mats.wroughtIronMat,
         mats.darkOakWoodMat,
         mats.beauceStoneMat
       );
-      midBay.position.set(tx + ox, 13.0, WEST_FACADE_Z + 0.25);
-      group.add(midBay);
+      nUpperBelfry.position.set(tx, 39.8, WEST_FACADE_Z + 0.28);
+      group.add(nUpperBelfry);
 
-      // Story 3 (Y = 23.0 .. 31.8 m): Tall belfry lancet with acoustic louvers
-      const upperBay = createTowerBelfryLancetBay(
-        2.15,
-        8.6,
-        6.0,
+      const nFlankUpperBelfry = createTowerBelfryLancetBay(
+        4.0,
+        9.6,
+        6.2,
         mats.wroughtIronMat,
         mats.darkOakWoodMat,
         mats.beauceStoneMat
       );
-      upperBay.position.set(tx + ox, 23.0, WEST_FACADE_Z + 0.25);
-      group.add(upperBay);
+      nFlankUpperBelfry.position.set(tx + side * 5.42, 39.8, TOWERS_Z);
+      nFlankUpperBelfry.rotation.y = -Math.PI * 0.5;
+      group.add(nFlankUpperBelfry);
+    } else {
+      // SOUTH TOWER (Clocher Vieux) Authentic Romanesque-Gothic Elevation matching reference photo:
+      for (const ox of [-2.35, 2.35]) {
+        // Story 1 (Y = 3.6 .. 9.6 m): Twin tall blind/windowed arches
+        const sLower = createTowerBelfryLancetBay(
+          1.75,
+          5.6,
+          3.9,
+          mats.wroughtIronMat,
+          mats.darkOakWoodMat,
+          mats.beauceStoneMat
+        );
+        sLower.position.set(tx + ox, 3.6, WEST_FACADE_Z + 0.25);
+        group.add(sLower);
 
-      // Story 4 (Y = 35.2 .. 44.6 m): High belfry lancet
-      const topBay = createTowerBelfryLancetBay(
-        2.15,
-        9.2,
-        6.5,
-        mats.wroughtIronMat,
-        mats.darkOakWoodMat,
-        mats.beauceStoneMat
-      );
-      topBay.position.set(tx + ox, 35.2, WEST_FACADE_Z + 0.25);
-      group.add(topBay);
+        // Story 2 (Y = 12.6 .. 19.8 m): Twin arched gallery lancets
+        const sMid = createTowerBelfryLancetBay(
+          2.05,
+          6.8,
+          4.8,
+          mats.wroughtIronMat,
+          mats.darkOakWoodMat,
+          mats.beauceStoneMat
+        );
+        sMid.position.set(tx + ox, 12.6, WEST_FACADE_Z + 0.25);
+        group.add(sMid);
 
-      // Matching belfry lancets on the outer North/South faces of the towers
-      const flankUpper = createTowerBelfryLancetBay(
-        2.1,
-        8.4,
-        5.8,
-        mats.wroughtIronMat,
-        mats.darkOakWoodMat,
-        mats.beauceStoneMat
-      );
-      flankUpper.position.set(tx + side * 5.42, 23.0, TOWERS_Z + ox);
-      flankUpper.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
-      group.add(flankUpper);
+        // Story 3 (Y = 22.4 .. 31.6 m): Twin Romanesque-Gothic belfry lancets with colonnette mullions
+        const sUpper = createTowerBelfryLancetBay(
+          2.2,
+          8.8,
+          6.2,
+          mats.wroughtIronMat,
+          mats.darkOakWoodMat,
+          mats.beauceStoneMat
+        );
+        sUpper.position.set(tx + ox, 22.4, WEST_FACADE_Z + 0.25);
+        group.add(sUpper);
 
-      const flankTop = createTowerBelfryLancetBay(
-        2.1,
-        9.0,
-        6.3,
-        mats.wroughtIronMat,
-        mats.darkOakWoodMat,
-        mats.beauceStoneMat
-      );
-      flankTop.position.set(tx + side * 5.42, 35.2, TOWERS_Z + ox);
-      flankTop.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
-      group.add(flankTop);
+        // Story 4 (Y = 33.6 .. 43.4 m): Twin upper belfry openings below the octagonal transition
+        const sTop = createTowerBelfryLancetBay(
+          2.1,
+          9.2,
+          6.4,
+          mats.wroughtIronMat,
+          mats.darkOakWoodMat,
+          mats.beauceStoneMat
+        );
+        sTop.position.set(tx + ox, 33.6, WEST_FACADE_Z + 0.25);
+        group.add(sTop);
+
+        const sFlankUpper = createTowerBelfryLancetBay(
+          2.1,
+          8.6,
+          6.0,
+          mats.wroughtIronMat,
+          mats.darkOakWoodMat,
+          mats.beauceStoneMat
+        );
+        sFlankUpper.position.set(tx + side * 5.42, 22.4, TOWERS_Z + ox);
+        sFlankUpper.rotation.y = Math.PI * 0.5;
+        group.add(sFlankUpper);
+
+        const sFlankTop = createTowerBelfryLancetBay(
+          2.1,
+          9.0,
+          6.3,
+          mats.wroughtIronMat,
+          mats.darkOakWoodMat,
+          mats.beauceStoneMat
+        );
+        sFlankTop.position.set(tx + side * 5.42, 33.6, TOWERS_Z + ox);
+        sFlankTop.rotation.y = Math.PI * 0.5;
+        group.add(sFlankTop);
+      }
     }
   }
 
@@ -1261,46 +1534,99 @@ export function buildChartresCathedral(
   // 3E. SOUTH SPIRE: CLOCHER VIEUX (1140–1160, 105 m Romanesque Stone Pyramid)
   // -------------------------------------------------------------------------
   const southTowerZ = TOWERS_Z;
-  // 4 Tall Corner Pinnacles at the square-to-octagon transition (Y = 47.0 .. 58.5 m)
-  for (const cx of [-4.5, 4.5]) {
-    for (const cz of [-4.5, 4.5]) {
-      const cornerTurret = createPinnacle(11.5, 1.0, mats.beauceStoneMat);
-      cornerTurret.position.set(SOUTH_TOWER_X + cx, 47.0, southTowerZ + cz);
+  // 4 Tall Corner Pinnacles at the square-to-octagon transition (Y = 45.0 .. 57.5 m)
+  for (const cx of [-4.6, 4.6]) {
+    for (const cz of [-4.6, 4.6]) {
+      const cornerTurret = createPinnacle(12.5, 1.05, mats.beauceStoneMat);
+      cornerTurret.position.set(SOUTH_TOWER_X + cx, 45.0, southTowerZ + cz);
       group.add(cornerTurret);
     }
   }
 
-  // Octagonal Transition Drum (Y = 47.0 .. 56.5 m) with 8 Steep Gabled Lucarnes
+  // Octagonal Transition Drum (Y = 45.0 .. 55.5 m) with 8 Steep Gabled Lucarnes & Dark Arched Belfry Openings
   const southDrum = new THREE.Mesh(
-    new THREE.CylinderGeometry(4.8, 5.35, 9.5, 8),
+    new THREE.CylinderGeometry(4.85, 5.4, 10.5, 8),
     mats.beauceAshlarMat
   );
-  southDrum.position.set(SOUTH_TOWER_X, 51.75, southTowerZ);
+  southDrum.position.set(SOUTH_TOWER_X, 50.25, southTowerZ);
   group.add(southDrum);
 
   for (let a = 0; a < 8; a++) {
     const ang = (a * Math.PI) / 4;
-    const lx = SOUTH_TOWER_X + Math.cos(ang) * 4.65;
-    const lz = southTowerZ + Math.sin(ang) * 4.65;
-    const lucarneBody = new THREE.Mesh(new THREE.BoxGeometry(2.3, 6.2, 1.5), mats.beauceAshlarMat);
-    lucarneBody.position.set(lx, 50.1, lz);
+    const isCardinal = a % 2 === 0;
+    const rLucarne = isCardinal ? 4.85 : 4.55;
+    const lx = SOUTH_TOWER_X + Math.cos(ang) * rLucarne;
+    const lz = southTowerZ + Math.sin(ang) * rLucarne;
+    const lucW = isCardinal ? 2.8 : 2.1;
+    const lucH = isCardinal ? 7.4 : 5.6;
+
+    const lucarneBody = new THREE.Mesh(
+      new THREE.BoxGeometry(lucW, lucH, 1.6),
+      mats.beauceAshlarMat
+    );
+    lucarneBody.position.set(lx, 45.0 + lucH * 0.5, lz);
     lucarneBody.rotation.y = -ang + Math.PI * 0.5;
     group.add(lucarneBody);
 
-    const lucarneGable = createPointedGable(2.4, 5.8, 1.55, mats.beauceStoneMat);
-    lucarneGable.position.set(lx, 53.2, lz);
+    // Dark arched belfry opening inside each cardinal lucarne (matching reference photo!)
+    if (isCardinal) {
+      const lucOpening = createTowerBelfryLancetBay(
+        1.55,
+        5.8,
+        3.9,
+        mats.wroughtIronMat,
+        mats.darkOakWoodMat,
+        mats.beauceStoneMat
+      );
+      lucOpening.position.set(
+        SOUTH_TOWER_X + Math.cos(ang) * (rLucarne + 0.72),
+        45.4,
+        southTowerZ + Math.sin(ang) * (rLucarne + 0.72)
+      );
+      lucOpening.rotation.y = -ang + Math.PI * 0.5;
+      group.add(lucOpening);
+    }
+
+    const lucarneGable = createPointedGable(
+      lucW + 0.2,
+      isCardinal ? 6.8 : 5.2,
+      1.65,
+      mats.beauceStoneMat
+    );
+    lucarneGable.position.set(lx, 45.0 + lucH, lz);
     lucarneGable.rotation.y = -ang + Math.PI * 0.5;
     group.add(lucarneGable);
   }
 
-  // 105 m Octagonal Stone Pyramid with imbricated stone scales
+  // 105 m Octagonal Stone Pyramid with seamless high-relief imbricated fish-scales + 8 3D stone corner ribs (arêtes)
+  const southSpireH = 52.5;
+  const southSpireBaseY = 53.0;
+  const southSpireR = 4.9;
   const southSpire = new THREE.Mesh(
-    new THREE.ConeGeometry(4.85, 50.5, 8),
+    new THREE.ConeGeometry(southSpireR, southSpireH, 8),
     mats.clocherVieuxScalesMat
   );
-  southSpire.position.set(SOUTH_TOWER_X, 79.5, southTowerZ);
+  southSpire.position.set(SOUTH_TOWER_X, southSpireBaseY + southSpireH * 0.5, southTowerZ);
   southSpire.castShadow = true;
   group.add(southSpire);
+
+  // 8 3D stone arris ribs along the octagonal edges of Clocher Vieux
+  const southRibLen = Math.hypot(southSpireR, southSpireH);
+  const southRibTilt = Math.atan2(southSpireR, southSpireH);
+  for (let a = 0; a < 8; a++) {
+    const ang = (a * Math.PI) / 4;
+    const ribHolder = new THREE.Group();
+    ribHolder.position.set(SOUTH_TOWER_X, southSpireBaseY + southSpireH, southTowerZ);
+    ribHolder.rotation.y = -ang;
+    const ribMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.18, southRibLen, 6),
+      mats.beauceStoneMat
+    );
+    ribMesh.position.set(southSpireR * 0.5, -southSpireH * 0.5, 0);
+    ribMesh.rotation.z = southRibTilt;
+    ribHolder.add(ribMesh);
+    group.add(ribHolder);
+  }
 
   addBox(group, 0.36, 3.2, 0.36, SOUTH_TOWER_X, 105.6, southTowerZ, mats.gildedGoldMat);
   addBox(group, 1.45, 0.32, 0.32, SOUTH_TOWER_X, 106.2, southTowerZ, mats.gildedGoldMat);
@@ -1309,22 +1635,22 @@ export function buildChartresCathedral(
   // 3F. NORTH SPIRE: CLOCHER NEUF (Jehan de Beauce, 1507–1513, 113 m Flamboyant Spire)
   // -------------------------------------------------------------------------
   const northTowerZ = TOWERS_Z;
-  // Open Flamboyant Gothic Belfry Stage (Y = 49.0 .. 65.0 m) with 4 corner buttress piers,
+  // Open Flamboyant Gothic Belfry Stage (Y = 51.0 .. 66.0 m) with 4 corner buttress piers,
   // 4 open pointed Gothic arches, crocketed gables, corner pinnacles, and visible 3D Bronze Bell!
   for (const cx of [-4.1, 4.1]) {
     for (const cz of [-4.1, 4.1]) {
       addBox(
         group,
         2.0,
-        16.0,
+        15.0,
         2.0,
         NORTH_TOWER_X + cx,
-        57.0,
+        58.5,
         northTowerZ + cz,
         mats.clocherNeufTraceryMat
       );
       const pin = createPinnacle(9.5, 0.9, mats.beauceStoneMat);
-      pin.position.set(NORTH_TOWER_X + cx * 1.1, 65.0, northTowerZ + cz * 1.1);
+      pin.position.set(NORTH_TOWER_X + cx * 1.1, 66.0, northTowerZ + cz * 1.1);
       group.add(pin);
     }
   }
@@ -1337,65 +1663,93 @@ export function buildChartresCathedral(
     [4.15, 0, Math.PI * 0.5],
   ];
   for (const [fx, fz, rotY] of belfryFaces) {
-    const archFrame = createGothicArchPortalFrame(5.4, 13.8, 9.2, 1.2, 3, mats.beauceStoneMat);
-    archFrame.position.set(NORTH_TOWER_X + fx, 49.0, northTowerZ + fz);
+    const archFrame = createGothicArchPortalFrame(5.2, 13.2, 8.8, 1.2, 3, mats.beauceStoneMat);
+    archFrame.position.set(NORTH_TOWER_X + fx, 51.0, northTowerZ + fz);
     archFrame.rotation.y = rotY;
     group.add(archFrame);
 
-    const belfryGable = createPointedGable(7.0, 5.8, 0.9, mats.clocherNeufTraceryMat);
-    belfryGable.position.set(NORTH_TOWER_X + fx, 63.2, northTowerZ + fz);
+    const belfryGable = createPointedGable(6.8, 5.6, 0.9, mats.clocherNeufTraceryMat);
+    belfryGable.position.set(NORTH_TOWER_X + fx, 64.2, northTowerZ + fz);
     belfryGable.rotation.y = rotY;
     group.add(belfryGable);
   }
 
-  // Physical 3D Bronze Cathedral Bell suspended inside the open North Belfry at Y = 57.5 m
+  // Physical 3D Bronze Cathedral Bell suspended inside the open North Belfry at Y = 58.2 m
   const bellBody = new THREE.Mesh(
     new THREE.CylinderGeometry(0.78, 1.48, 2.25, 20),
     mats.bronzeBellMat
   );
-  bellBody.position.set(NORTH_TOWER_X, 57.5, northTowerZ);
+  bellBody.position.set(NORTH_TOWER_X, 58.2, northTowerZ);
   group.add(bellBody);
   const bellLip = new THREE.Mesh(
     new THREE.TorusGeometry(1.45, 0.16, 10, 24),
     mats.bronzeBellMat
   );
   bellLip.rotation.x = Math.PI * 0.5;
-  bellLip.position.set(NORTH_TOWER_X, 56.4, northTowerZ);
+  bellLip.position.set(NORTH_TOWER_X, 57.1, northTowerZ);
   group.add(bellLip);
-  addBox(group, 3.6, 0.58, 0.68, NORTH_TOWER_X, 58.9, northTowerZ, mats.darkOakWoodMat);
+  addBox(group, 3.6, 0.58, 0.68, NORTH_TOWER_X, 59.6, northTowerZ, mats.darkOakWoodMat);
 
-  // Upper Two-Tier Flamboyant Octagonal Lantern (Y = 65.0 .. 78.5 m) with 8 radial pinnacles
+  // Upper Two-Tier Flamboyant Octagonal Lantern (Y = 66.0 .. 79.0 m) with 8 radial pinnacles & flying buttress flyers
   const northLanternLower = new THREE.Mesh(
-    new THREE.CylinderGeometry(3.9, 4.5, 7.5, 8),
+    new THREE.CylinderGeometry(3.9, 4.5, 7.2, 8),
     mats.clocherNeufTraceryMat
   );
-  northLanternLower.position.set(NORTH_TOWER_X, 68.75, northTowerZ);
+  northLanternLower.position.set(NORTH_TOWER_X, 69.6, northTowerZ);
   group.add(northLanternLower);
 
   const northLanternUpper = new THREE.Mesh(
-    new THREE.CylinderGeometry(3.3, 3.8, 6.5, 8),
+    new THREE.CylinderGeometry(3.3, 3.8, 6.2, 8),
     mats.clocherNeufTraceryMat
   );
-  northLanternUpper.position.set(NORTH_TOWER_X, 75.5, northTowerZ);
+  northLanternUpper.position.set(NORTH_TOWER_X, 76.1, northTowerZ);
   group.add(northLanternUpper);
 
   for (let a = 0; a < 8; a++) {
     const ang = (a * Math.PI) / 4;
     const px = NORTH_TOWER_X + Math.cos(ang) * 4.45;
     const pz = northTowerZ + Math.sin(ang) * 4.45;
-    const lanPin = createPinnacle(6.2, 0.56, mats.beauceStoneMat);
-    lanPin.position.set(px, 71.5, pz);
+    const lanPin = createPinnacle(6.4, 0.56, mats.beauceStoneMat);
+    lanPin.position.set(px, 72.0, pz);
     group.add(lanPin);
   }
 
-  // Slender Flamboyant Openwork Spire Cone (Y = 78.5 .. 113.2 m)
+  // Slender Flamboyant Openwork Spire Cone (Y = 79.0 .. 113.4 m) with 8 3D crocketed stone ribs
+  const northSpireH = 34.4;
+  const northSpireBaseY = 79.0;
+  const northSpireR = 3.45;
   const northSpire = new THREE.Mesh(
-    new THREE.ConeGeometry(3.45, 35.0, 8),
+    new THREE.ConeGeometry(northSpireR, northSpireH, 8),
     mats.clocherNeufTraceryMat
   );
-  northSpire.position.set(NORTH_TOWER_X, 96.0, northTowerZ);
+  northSpire.position.set(NORTH_TOWER_X, northSpireBaseY + northSpireH * 0.5, northTowerZ);
   northSpire.castShadow = true;
   group.add(northSpire);
+
+  const northRibLen = Math.hypot(northSpireR, northSpireH);
+  const northRibTilt = Math.atan2(northSpireR, northSpireH);
+  const spireCrocketGeo = new THREE.SphereGeometry(0.22, 6, 6);
+  for (let a = 0; a < 8; a++) {
+    const ang = (a * Math.PI) / 4;
+    const ribHolder = new THREE.Group();
+    ribHolder.position.set(NORTH_TOWER_X, northSpireBaseY + northSpireH, northTowerZ);
+    ribHolder.rotation.y = -ang;
+    const ribMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.16, northRibLen, 6),
+      mats.beauceStoneMat
+    );
+    ribMesh.position.set(northSpireR * 0.5, -northSpireH * 0.5, 0);
+    ribMesh.rotation.z = northRibTilt;
+    ribHolder.add(ribMesh);
+
+    for (let c = 1; c <= 7; c++) {
+      const t = c / 8;
+      const crocket = new THREE.Mesh(spireCrocketGeo, mats.beauceStoneMat);
+      crocket.position.set(northSpireR * t + 0.14, -northSpireH * t, 0);
+      ribHolder.add(crocket);
+    }
+    group.add(ribHolder);
+  }
 
   // Golden Sun & Cross crowning Clocher Neuf at Y = 114.0 m
   addBox(group, 0.38, 3.6, 0.38, NORTH_TOWER_X, 114.2, northTowerZ, mats.gildedGoldMat);
@@ -1435,8 +1789,15 @@ export function buildChartresCathedral(
     }
   }
 
-  // Quadripartite Vaults along the Crossing & North/South Transept Arms (oriented along X)
-  const crossingVault = buildVaultedBayZ(16.6, 17.5, 27.5, VAULT_APEX_Y, mats.quadVaultMat, mats.beauceStoneMat);
+  // True 4-Way Crossing Vault open on all 4 cardinal sides (±X towards Transept Roses, ±Z towards Nave/Choir)
+  const crossingVault = buildFourWayCrossingVault(
+    16.6,
+    17.5,
+    27.5,
+    VAULT_APEX_Y,
+    mats.quadVaultMat,
+    mats.beauceStoneMat
+  );
   crossingVault.position.set(0, 0, CROSSING_CENTER_Z);
   group.add(crossingVault);
 
@@ -1470,15 +1831,61 @@ export function buildChartresCathedral(
 
   for (const side of [-1, 1]) {
     const tx = side * 32.0;
-    // Transept end walls leaving open ground portal (Z = -5.0..+7.0, Y <= 9.5 open)
-    addBox(group, 1.4, 37.0, 4.5, tx, 18.5, -7.2, mats.beauceAshlarMat);
-    addBox(group, 1.4, 37.0, 4.5, tx, 18.5, 9.2, mats.beauceAshlarMat);
-    addBox(group, 1.4, 27.5, 13.0, tx, 23.5, CROSSING_CENTER_Z, mats.beauceAshlarMat);
+    const faceRotY = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+
+    // Transept 3-Portal Ground Wall (Y = 0 .. 11.2 m):
+    // Central Bay (Z = 1.0) has a true pointed-arch portal opening so you can walk through!
+    const trCenterPortalWall = createWallWithPointedArch(
+      5.2,
+      11.2,
+      1.4,
+      3.8,
+      8.8,
+      5.2,
+      mats.beauceAshlarMat
+    );
+    trCenterPortalWall.rotation.y = faceRotY;
+    trCenterPortalWall.position.set(tx, 0, CROSSING_CENTER_Z);
+    group.add(trCenterPortalWall);
+
+    // Open central transept oak door leaves swung back into the reveal
+    for (const dSide of [-1, 1]) {
+      const trLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.6, 4.9, 0.22), mats.portalOakDoorMat);
+      trLeaf.position.set(tx - side * 0.2, 2.45, CROSSING_CENTER_Z + dSide * 1.82);
+      group.add(trLeaf);
+    }
+
+    // Lateral Transept Portal Bays (Z = -4.0 and Z = +6.0) with recessed pointed-arch openings & closed oak doors
+    for (const bz of [-5.0, 5.0]) {
+      const trSideWall = createWallWithPointedArch(
+        4.9,
+        11.2,
+        1.4,
+        3.2,
+        8.2,
+        4.8,
+        mats.beauceAshlarMat
+      );
+      trSideWall.rotation.y = faceRotY;
+      trSideWall.position.set(tx, 0, CROSSING_CENTER_Z + bz);
+      group.add(trSideWall);
+
+      const trSideDoor = new THREE.Mesh(new THREE.PlaneGeometry(3.15, 4.7), mats.portalOakDoorMat);
+      trSideDoor.rotation.y = faceRotY;
+      trSideDoor.position.set(tx + side * 0.35, 2.35, CROSSING_CENTER_Z + bz);
+      group.add(trSideDoor);
+      addBox(group, 0.4, 4.75, 3.2, tx, 2.38, CROSSING_CENTER_Z + bz, mats.darkOakWoodMat);
+    }
+
+    // Outer flanking wall corners (Z = -8.25 and Z = +10.25) & upper Transept Rose/Lancet wall (Y = 11.2 .. 37.2 m)
+    addBox(group, 1.4, 37.2, 2.2, tx, 18.6, -8.3, mats.beauceAshlarMat);
+    addBox(group, 1.4, 37.2, 2.2, tx, 18.6, 10.3, mats.beauceAshlarMat);
+    addBox(group, 1.4, 26.0, 18.4, tx, 24.2, CROSSING_CENTER_Z, mats.beauceAshlarMat);
 
     // Triangular Stone Transept Roof Gable (Y = 37.2 .. 50.4 m) + Flanking Octagonal Corner Turrets
     const transeptGable = createPointedGable(18.2, 13.0, 1.4, mats.beauceAshlarMat);
     transeptGable.position.set(tx, 37.2, CROSSING_CENTER_Z);
-    transeptGable.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+    transeptGable.rotation.y = faceRotY;
     group.add(transeptGable);
 
     for (const tz of [TRANSEPT_WEST_Z, TRANSEPT_EAST_Z]) {
@@ -1493,75 +1900,137 @@ export function buildChartresCathedral(
       group.add(cornerSpire);
     }
 
-    // Transept Side Walls closing X = ±8.2 .. ±32.0 at Z = +10.0 and -8.0
-    addBox(group, 24.0, 37.2, 1.1, side * 20.0, 18.6, TRANSEPT_WEST_Z, mats.beauceAshlarMat);
-    addBox(group, 24.0, 37.2, 1.1, side * 20.0, 18.6, TRANSEPT_EAST_Z, mats.beauceAshlarMat);
+    // Transept West Wall at Z = +10.0:
+    // OPEN over the Nave Side Aisles (|X| = 8.2 .. 16.2, Y = 0 .. 14.6 m) with a pointed Gothic arch!
+    const aisleTransitionArch = createWallWithPointedArch(
+      8.0,
+      15.2,
+      1.1,
+      6.4,
+      13.6,
+      9.2,
+      mats.beauceAshlarMat
+    );
+    aisleTransitionArch.position.set(side * 12.2, 0, TRANSEPT_WEST_Z);
+    group.add(aisleTransitionArch);
+    // Upper wall above Nave Side Aisle roof (|X| = 8.2 .. 16.2, Y = 15.2 .. 37.2 m)
+    addBox(group, 8.0, 22.0, 1.1, side * 12.2, 26.2, TRANSEPT_WEST_Z, mats.beauceAshlarMat);
+    // Outer Transept West Wall outside the Nave Side Aisles (|X| = 16.2 .. 32.0, Y = 0 .. 37.2 m)
+    addBox(group, 15.8, 37.2, 1.1, side * 24.1, 18.6, TRANSEPT_WEST_Z, mats.beauceAshlarMat);
 
-    // North & South Transept Plate-Tracery Rose Windows (Y = 25.8 m) on both interior & exterior
-    const tRoseIn = createPlateTraceryRoseWindow(5.4, mats.transeptRoseMat, mats.beauceStoneMat);
-    tRoseIn.position.set(tx - side * 0.78, 25.8, CROSSING_CENTER_Z);
+    // Transept East Wall at Z = -8.0:
+    // OPEN over BOTH the Inner Choir Ambulatory (|X| = 8.2 .. 14.8) and Outer Choir Ambulatory (|X| = 14.8 .. 22.2)
+    // so you can walk and look straight into the Double Ambulatory and Vierge du Pilier!
+    const innerAmbArch = createWallWithPointedArch(
+      6.6,
+      15.2,
+      1.1,
+      5.4,
+      13.6,
+      9.2,
+      mats.beauceAshlarMat
+    );
+    innerAmbArch.position.set(side * 11.5, 0, TRANSEPT_EAST_Z);
+    group.add(innerAmbArch);
+
+    const outerAmbArch = createWallWithPointedArch(
+      7.4,
+      15.2,
+      1.1,
+      6.0,
+      13.6,
+      9.2,
+      mats.beauceAshlarMat
+    );
+    outerAmbArch.position.set(side * 18.5, 0, TRANSEPT_EAST_Z);
+    group.add(outerAmbArch);
+
+    // Upper wall above Choir Double Ambulatory roof (|X| = 8.2 .. 22.2, Y = 15.2 .. 37.2 m)
+    addBox(group, 14.0, 22.0, 1.1, side * 15.2, 26.2, TRANSEPT_EAST_Z, mats.beauceAshlarMat);
+    // Outer Transept East Wall outside the Choir Double Ambulatory (|X| = 22.2 .. 32.0, Y = 0 .. 37.2 m)
+    addBox(group, 9.8, 37.2, 1.1, side * 27.1, 18.6, TRANSEPT_EAST_Z, mats.beauceAshlarMat);
+
+    // North & South Transept Plate-Tracery Rose Windows (Y = 26.8 m, R = 5.0 m) on both interior & exterior
+    const tRoseIn = createPlateTraceryRoseWindow(5.0, mats.transeptRoseMat, mats.beauceStoneMat);
+    tRoseIn.position.set(tx - side * 0.78, 26.8, CROSSING_CENTER_Z);
     tRoseIn.rotation.y = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
     group.add(tRoseIn);
 
-    const tRoseOut = createPlateTraceryRoseWindow(5.4, mats.transeptRoseMat, mats.beauceStoneMat);
-    tRoseOut.position.set(tx + side * 0.78, 25.8, CROSSING_CENTER_Z);
-    tRoseOut.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+    const tRoseOut = createPlateTraceryRoseWindow(5.0, mats.transeptRoseMat, mats.beauceStoneMat);
+    tRoseOut.position.set(tx + side * 0.78, 26.8, CROSSING_CENTER_Z);
+    tRoseOut.rotation.y = faceRotY;
     group.add(tRoseOut);
 
-    // 5 Stained-Glass Lancets below each Transept Rose (Y = 15.2 m) on BOTH interior & exterior!
-    for (const lz of [-3.6, -1.8, 0, 1.8, 3.6]) {
-      const tLancetIn = new THREE.Mesh(lancetGeoAisle, mats.chartresLancetMat);
-      tLancetIn.position.set(tx - side * 0.76, 15.2, CROSSING_CENTER_Z + lz);
+    // 5 Stained-Glass Lancets below each Transept Rose (Y = 17.6 m, completely clear above the Porch Gables!)
+    const transeptLancetGeo = createPointedLancetGlassGeometry(1.85, 6.6);
+    for (const lz of [-4.8, -2.4, 0, 2.4, 4.8]) {
+      const tLancetIn = new THREE.Mesh(transeptLancetGeo, mats.chartresLancetMat);
+      tLancetIn.position.set(tx - side * 0.76, 17.6, CROSSING_CENTER_Z + lz);
       tLancetIn.rotation.y = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
       group.add(tLancetIn);
 
-      const tLancetOut = new THREE.Mesh(lancetGeoAisle, mats.chartresLancetMat);
-      tLancetOut.position.set(tx + side * 0.76, 15.2, CROSSING_CENTER_Z + lz);
-      tLancetOut.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+      const tLancetOut = new THREE.Mesh(transeptLancetGeo, mats.chartresLancetMat);
+      tLancetOut.position.set(tx + side * 0.76, 17.6, CROSSING_CENTER_Z + lz);
+      tLancetOut.rotation.y = faceRotY;
       group.add(tLancetOut);
     }
 
-    // Monumental 3-Bay Projecting Sculpted Transept Porch (X = ±32.0 .. ±37.6)
+    // Monumental 3-Bay Projecting Sculpted Transept Porch (X = ±32.0 .. ±37.6, roof at Y = 9.2 m)
     const porchCenterX = side * 34.8;
     addBox(group, 6.2, 0.55, 17.6, porchCenterX, 0.27, CROSSING_CENTER_Z, mats.beauceStoneMat);
-    addBox(group, 5.8, 0.95, 16.8, porchCenterX, 10.1, CROSSING_CENTER_Z, mats.beauceStoneMat);
+    addBox(group, 5.8, 0.85, 16.8, porchCenterX, 9.2, CROSSING_CENTER_Z, mats.beauceStoneMat);
 
-    // 3 Vaulted Porch Bays with Open 3D Gothic Archivolts & True Triangular Pointed Gables!
+    // 3 Vaulted Porch Bays with Open 3D Gothic Archivolts & True Triangular Pointed Gables (Y = 9.4 .. 13.2 m)!
     for (const bz of [-5.0, 0, 5.0]) {
-      const porchArch = createGothicArchPortalFrame(4.1, 9.4, 5.4, 1.3, 3, mats.beauceStoneMat);
+      const porchArch = createGothicArchPortalFrame(4.1, 8.6, 5.0, 1.3, 3, mats.beauceStoneMat);
       porchArch.position.set(side * 37.3, 0.55, CROSSING_CENTER_Z + bz);
-      porchArch.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+      porchArch.rotation.y = faceRotY;
       group.add(porchArch);
 
       const porchGable = createPointedGable(
-        5.2,
-        4.6,
+        5.0,
+        3.8,
         0.95,
         mats.beauceStoneMat,
         mats.transeptPorchGableMat
       );
-      porchGable.position.set(side * 37.35, 10.2, CROSSING_CENTER_Z + bz);
-      porchGable.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+      porchGable.position.set(side * 37.35, 9.4, CROSSING_CENTER_Z + bz);
+      porchGable.rotation.y = faceRotY;
       group.add(porchGable);
 
-      // Sculpted Pointed Tympanum on the inner transept portal wall behind each porch bay
-      const porchTymp = createPointedTympanum(3.8, 8.8, 5.2, mats.royalPortalTympanumMat);
-      porchTymp.position.set(side * 32.75, 0.55, CROSSING_CENTER_Z + bz);
-      porchTymp.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+      // Sculpted Pointed Tympanum & Lintel on the inner transept portal wall behind each porch bay
+      const porchTymp = createPointedTympanum(
+        bz === 0 ? 3.8 : 3.2,
+        bz === 0 ? 8.8 : 8.2,
+        bz === 0 ? 5.2 : 4.8,
+        mats.royalPortalTympanumMat
+      );
+      porchTymp.position.set(side * 32.72, 0, CROSSING_CENTER_Z + bz);
+      porchTymp.rotation.y = faceRotY;
       group.add(porchTymp);
+      addBox(
+        group,
+        0.75,
+        0.45,
+        bz === 0 ? 3.9 : 3.3,
+        side * 32.5,
+        bz === 0 ? 5.2 : 4.8,
+        CROSSING_CENTER_Z + bz,
+        mats.beauceStoneMat
+      );
     }
 
     // Outer porch colonnette clusters, pinnacles & 3D volumetric jamb statues
     for (const pz of [-7.4, -2.5, 2.5, 7.4]) {
       const porchCol = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.42, 0.48, 9.6, 12),
+        new THREE.CylinderGeometry(0.42, 0.48, 8.8, 12),
         mats.beauceStoneMat
       );
-      porchCol.position.set(side * 37.2, 5.3, CROSSING_CENTER_Z + pz);
+      porchCol.position.set(side * 37.2, 4.9, CROSSING_CENTER_Z + pz);
       group.add(porchCol);
 
-      const porchPin = createPinnacle(4.2, 0.52, mats.beauceStoneMat);
-      porchPin.position.set(side * 37.2, 10.5, CROSSING_CENTER_Z + pz);
+      const porchPin = createPinnacle(3.4, 0.48, mats.beauceStoneMat);
+      porchPin.position.set(side * 37.2, 9.6, CROSSING_CENTER_Z + pz);
       group.add(porchPin);
 
       const porchStatue = createVolumetricSculptureMesh(
@@ -1576,7 +2045,7 @@ export function buildChartresCathedral(
         sculptureCache
       );
       porchStatue.position.set(side * 36.4, 1.4, CROSSING_CENTER_Z + pz);
-      porchStatue.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+      porchStatue.rotation.y = faceRotY;
       group.add(porchStatue);
     }
   }
@@ -1584,45 +2053,64 @@ export function buildChartresCathedral(
   // =========================================================================
   // 6. CHOIR, DOUBLE AMBULATORY, CLÔTURE DU CHŒUR, HIGH ALTAR & SCULPTURES
   // =========================================================================
-  const choirBayZs = [-12.0, -20.4, -28.8, -37.2];
-  for (let b = 0; b < choirBayZs.length; b++) {
-    const bz = choirBayZs[b];
-    const choirVault = buildVaultedBayZ(16.6, 8.6, 27.5, VAULT_APEX_Y, mats.quadVaultMat, mats.beauceStoneMat);
-    choirVault.position.set(0, 0, bz);
-    group.add(choirVault);
-
+  // 6A. Choir Piers & Spoked-Wheel Flying Buttresses at the bay divisions (Z = [-11.8, -21.0, -30.2, -39.4])
+  //     leaving the Choir bay centers (including Belle Verrière at Z = -16.5) 100% clear!
+  const choirPierZs = [-11.8, -21.0, -30.2, -39.4];
+  for (const cpz of choirPierZs) {
     for (const side of [-1, 1]) {
       const cPier = new THREE.Mesh(
         new THREE.CylinderGeometry(0.76, 0.82, 14.5, 16),
         mats.beauceStoneMat
       );
-      cPier.position.set(side * 8.2, NAVE_FLOOR_Y + 7.25, bz);
+      cPier.position.set(side * 8.2, NAVE_FLOOR_Y + 7.25, cpz);
       group.add(cPier);
 
       const ambPier = new THREE.Mesh(
         new THREE.CylinderGeometry(0.55, 0.62, 14.2, 14),
         mats.beauceStoneMat
       );
-      ambPier.position.set(side * 14.8, NAVE_FLOOR_Y + 7.1, bz);
+      ambPier.position.set(side * 14.8, NAVE_FLOOR_Y + 7.1, cpz);
       group.add(ambPier);
 
-      // Spoked-wheel flying buttress along the Choir bays (isChoir = true -> outer pier at |X| = 24.4)
-      group.add(createSpokedWheelFlyingButtress(side, bz, mats.beauceStoneMat, mats.beauceAshlarMat, true));
+      // Spoked-wheel flying buttress at each Choir pier line (isChoir = true -> outer pier at |X| = 24.4)
+      group.add(
+        createSpokedWheelFlyingButtress(side, cpz, mats.beauceStoneMat, mats.beauceAshlarMat, true)
+      );
+    }
+  }
 
-      // Choir Ground Arcade Pointed Arch & 3D Triforium Colonnette Gallery
-      const choirArch = createGothicArchPortalFrame(6.2, 3.8, 1.2, 0.72, 2, mats.beauceStoneMat);
+  // 6B. 4 Choir Bays centered at Z = [-11.8.. -> -16.4, -25.6, -34.8] + transition bays at -9.8 & -41.0
+  const choirBayCentersZ = [-16.4, -25.6, -34.8];
+  for (let b = 0; b < choirBayCentersZ.length; b++) {
+    const bz = choirBayCentersZ[b];
+    const choirVault = buildVaultedBayZ(16.6, 9.2, 27.5, VAULT_APEX_Y, mats.quadVaultMat, mats.beauceStoneMat);
+    choirVault.position.set(0, 0, bz);
+    group.add(choirVault);
+
+    for (const side of [-1, 1]) {
+      // Stone Quadripartite Vaults over Inner Ambulatory (X = ±11.5) & Outer Ambulatory (X = ±18.5)
+      const innerAmbVault = buildVaultedBayZ(6.6, 9.2, 10.5, 14.8, mats.quadVaultMat, mats.beauceStoneMat);
+      innerAmbVault.position.set(side * 11.5, 0, bz);
+      group.add(innerAmbVault);
+
+      const outerAmbVault = buildVaultedBayZ(7.4, 9.2, 10.5, 14.8, mats.quadVaultMat, mats.beauceStoneMat);
+      outerAmbVault.position.set(side * 18.5, 0, bz);
+      group.add(outerAmbVault);
+
+      // Choir Ground Arcade Pointed Arch & 3D Triforium Colonnette Gallery spanning pier-to-pier
+      const choirArch = createGothicArchPortalFrame(6.8, 3.8, 1.2, 0.72, 2, mats.beauceStoneMat);
       choirArch.rotation.y = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
       choirArch.position.set(side * 8.2, 11.0, bz);
       group.add(choirArch);
 
-      // Outer Choir Wall at X = ±22.2 & Ambulatory Roof
-      addBox(group, 0.9, 15.6, 8.8, side * 22.2, 7.8, bz, mats.beauceAshlarMat);
-      addBox(group, 14.2, 0.8, 8.8, side * 15.2, 15.4, bz, mats.copperRoofMat);
-      addBox(group, 0.75, 20.4, 8.8, side * 8.4, 24.8, bz, mats.beauceAshlarMat);
+      // Outer Choir Wall at X = ±22.2 & Ambulatory Copper Roof at Y = 15.35 m (above the 14.8 m stone vaults!)
+      addBox(group, 0.9, 15.6, 9.3, side * 22.2, 7.8, bz, mats.beauceAshlarMat);
+      addBox(group, 14.2, 0.65, 9.3, side * 15.2, 15.45, bz, mats.copperRoofMat);
+      addBox(group, 0.75, 20.4, 9.3, side * 8.4, 24.8, bz, mats.beauceAshlarMat);
 
-      addBox(group, 0.45, 0.32, 8.6, side * 8.02, 14.8, bz, mats.beauceStoneMat);
-      addBox(group, 0.45, 0.35, 8.6, side * 8.02, 18.4, bz, mats.beauceStoneMat);
-      for (const tz of [-2.7, -0.9, 0.9, 2.7]) {
+      addBox(group, 0.45, 0.32, 9.2, side * 8.02, 14.8, bz, mats.beauceStoneMat);
+      addBox(group, 0.45, 0.35, 9.2, side * 8.02, 18.4, bz, mats.beauceStoneMat);
+      for (const tz of [-3.0, -1.0, 1.0, 3.0]) {
         const triCol = new THREE.Mesh(
           new THREE.CylinderGeometry(0.11, 0.12, 3.3, 8),
           mats.beauceStoneMat
@@ -1631,16 +2119,18 @@ export function buildChartresCathedral(
         group.add(triCol);
       }
 
-      // Dual-sided Choir Clerestory Lancets + Oculus Rose
-      const clIn = new THREE.Mesh(lancetGeoTall, mats.chartresLancetMat);
-      clIn.position.set(side * 7.98, 23.4, bz);
-      clIn.rotation.y = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
-      group.add(clIn);
+      // Paired Dual-Sided Choir Clerestory Lancets (bz ± 1.75) + Oculus Rose (bz) between the flying buttresses!
+      for (const lz of [-1.75, 1.75]) {
+        const clIn = new THREE.Mesh(lancetGeoTall, mats.chartresLancetMat);
+        clIn.position.set(side * 7.98, 23.4, bz + lz);
+        clIn.rotation.y = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        group.add(clIn);
 
-      const clOut = new THREE.Mesh(lancetGeoTall, mats.chartresLancetMat);
-      clOut.position.set(side * 8.84, 23.4, bz);
-      clOut.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
-      group.add(clOut);
+        const clOut = new THREE.Mesh(lancetGeoTall, mats.chartresLancetMat);
+        clOut.position.set(side * 8.84, 23.4, bz + lz);
+        clOut.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+        group.add(clOut);
+      }
 
       const chOcIn = new THREE.Mesh(clerestoryOculusGeo, mats.transeptRoseMat);
       chOcIn.position.set(side * 7.98, 30.6, bz);
@@ -1652,7 +2142,7 @@ export function buildChartresCathedral(
       chOcOut.rotation.y = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
       group.add(chOcOut);
 
-      // Famous NOTRE-DAME DE LA BELLE VERRIÈRE at South Choir Ambulatory (side = +1, Z = -16.5)
+      // Famous NOTRE-DAME DE LA BELLE VERRIÈRE at South Choir Ambulatory Bay 1 (side = +1, Z = -16.5)
       if (side > 0 && b === 0) {
         const belleIn = new THREE.Mesh(lancetGeoBelle, mats.belleVerriereMat);
         belleIn.position.set(21.65, 8.2, -16.5);
@@ -1677,8 +2167,30 @@ export function buildChartresCathedral(
     }
   }
 
+  // Seal Choir West & East transition bays (Z = -9.9, len = 3.8 and Z = -40.8, len = 3.2)
+  for (const [endBz, endLen] of [
+    [-9.9, 3.8],
+    [-40.8, 3.2],
+  ] as const) {
+    const endChoirVault = buildVaultedBayZ(16.6, endLen, 27.5, VAULT_APEX_Y, mats.quadVaultMat, mats.beauceStoneMat);
+    endChoirVault.position.set(0, 0, endBz);
+    group.add(endChoirVault);
+    for (const side of [-1, 1]) {
+      const endInnerAmb = buildVaultedBayZ(6.6, endLen, 10.5, 14.8, mats.quadVaultMat, mats.beauceStoneMat);
+      endInnerAmb.position.set(side * 11.5, 0, endBz);
+      group.add(endInnerAmb);
+      const endOuterAmb = buildVaultedBayZ(7.4, endLen, 10.5, 14.8, mats.quadVaultMat, mats.beauceStoneMat);
+      endOuterAmb.position.set(side * 18.5, 0, endBz);
+      group.add(endOuterAmb);
+
+      addBox(group, 0.9, 15.6, endLen, side * 22.2, 7.8, endBz, mats.beauceAshlarMat);
+      addBox(group, 14.2, 0.65, endLen, side * 15.2, 15.45, endBz, mats.copperRoofMat);
+      addBox(group, 0.75, 20.4, endLen, side * 8.4, 24.8, endBz, mats.beauceAshlarMat);
+    }
+  }
+
   // Seal Choir Vaults & Pitched Copper Roof (Z = -42 .. -8)
-  addBox(group, 17.6, 0.8, 36.0, 0, VAULT_APEX_Y + 0.3, -25.0, mats.beauceStoneMat);
+  addBox(group, 17.2, 0.8, 36.0, 0, VAULT_APEX_Y + 0.3, -25.0, mats.beauceStoneMat);
   const choirRoof = buildPitchedCopperRoofZ(17.8, 35.5, 37.5, 50.5, mats.copperRoofMat);
   choirRoof.position.set(0, 0, -25.0);
   group.add(choirRoof);
@@ -1737,15 +2249,38 @@ export function buildChartresCathedral(
     group.add(clGlassOut);
   }
 
-  const chevetCeiling = new THREE.Mesh(
-    new THREE.CylinderGeometry(22.4, 22.4, 0.9, 24),
-    mats.quadVaultMat
-  );
-  chevetCeiling.position.set(0, 15.4, CHEVET_CENTER_Z);
-  group.add(chevetCeiling);
+  // Semicircular Eastern Chevet Ambulatory Annulus Ceiling (R = 8.4 .. 22.4 ONLY for Z <= CHEVET_CENTER_Z,
+  // leaving the central 37.4 m Choir and Sanctuary 100% open to the High Vaults!)
+  const chevetAnnulusShape = new THREE.Shape();
+  chevetAnnulusShape.absarc(0, 0, 22.4, 0, Math.PI, false);
+  chevetAnnulusShape.lineTo(-8.3, 0);
+  chevetAnnulusShape.absarc(0, 0, 8.3, Math.PI, 0, true);
+  chevetAnnulusShape.closePath();
+
+  const chevetVaultGeo = new THREE.ExtrudeGeometry(chevetAnnulusShape, {
+    depth: 0.55,
+    bevelEnabled: false,
+    curveSegments: 24,
+  });
+  scaleExtrudeUVs(chevetVaultGeo, 0.06);
+  const chevetVaultMesh = new THREE.Mesh(chevetVaultGeo, mats.quadVaultMat);
+  chevetVaultMesh.rotation.x = -Math.PI * 0.5;
+  chevetVaultMesh.position.set(0, 14.75, CHEVET_CENTER_Z);
+  group.add(chevetVaultMesh);
+
+  const chevetCopperRoofGeo = new THREE.ExtrudeGeometry(chevetAnnulusShape, {
+    depth: 0.65,
+    bevelEnabled: false,
+    curveSegments: 24,
+  });
+  scaleExtrudeUVs(chevetCopperRoofGeo, 0.06);
+  const chevetCopperRoofMesh = new THREE.Mesh(chevetCopperRoofGeo, mats.copperRoofMat);
+  chevetCopperRoofMesh.rotation.x = -Math.PI * 0.5;
+  chevetCopperRoofMesh.position.set(0, 15.32, CHEVET_CENTER_Z);
+  group.add(chevetCopperRoofMesh);
 
   const highApseCeiling = new THREE.Mesh(
-    new THREE.CylinderGeometry(8.8, 8.8, 0.9, 24),
+    new THREE.CylinderGeometry(8.6, 8.6, 0.9, 24),
     mats.quadVaultMat
   );
   highApseCeiling.position.set(0, VAULT_APEX_Y, CHEVET_CENTER_Z);

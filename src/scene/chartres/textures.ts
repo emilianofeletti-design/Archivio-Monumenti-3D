@@ -130,6 +130,165 @@ function createBeauceStoneTextures(
   return { map, normalMap };
 }
 
+/**
+ * Seamless high-relief imbricated Beauce limestone fish-scales (écailles de pierre)
+ * for the 105 m octagonal pyramid of Clocher Vieux (zero white sky corners!).
+ */
+function createImbricatedScalesTextures(
+  anisotropy: number,
+  repeatX = 6,
+  repeatY = 14
+): { map: THREE.CanvasTexture; normalMap: THREE.DataTexture } {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+
+  const hCan = document.createElement('canvas');
+  hCan.width = size;
+  hCan.height = size;
+  const hCtx = hCan.getContext('2d')!;
+
+  ctx.fillStyle = '#cfc5b0';
+  ctx.fillRect(0, 0, size, size);
+  hCtx.fillStyle = '#808080';
+  hCtx.fillRect(0, 0, size, size);
+
+  const rows = 10;
+  const cols = 8;
+  const rowH = size / rows;
+  const colW = size / cols;
+
+  for (let r = rows; r >= -1; r--) {
+    const cy = r * rowH;
+    const offset = (Math.abs(r) % 2) * (colW * 0.5);
+    for (let k = -1; k <= cols + 1; k++) {
+      const cx = k * colW + offset;
+      const shade = Math.round((seededRand(r * 23 + k * 41) - 0.5) * 18);
+      const R = 208 + shade;
+      const G = 198 + shade;
+      const B = 177 + shade;
+
+      ctx.beginPath();
+      ctx.moveTo(cx - colW * 0.48, cy - rowH * 0.5);
+      ctx.lineTo(cx + colW * 0.48, cy - rowH * 0.5);
+      ctx.lineTo(cx + colW * 0.48, cy + rowH * 0.15);
+      ctx.quadraticCurveTo(cx, cy + rowH * 0.68, cx - colW * 0.48, cy + rowH * 0.15);
+      ctx.closePath();
+
+      ctx.fillStyle = `rgb(${R},${G},${B})`;
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(92, 84, 70, 0.55)';
+      ctx.stroke();
+
+      hCtx.beginPath();
+      hCtx.moveTo(cx - colW * 0.48, cy - rowH * 0.5);
+      hCtx.lineTo(cx + colW * 0.48, cy - rowH * 0.5);
+      hCtx.lineTo(cx + colW * 0.48, cy + rowH * 0.15);
+      hCtx.quadraticCurveTo(cx, cy + rowH * 0.68, cx - colW * 0.48, cy + rowH * 0.15);
+      hCtx.closePath();
+      hCtx.fillStyle = `rgb(${155 + shade},${155 + shade},${155 + shade})`;
+      hCtx.fill();
+      hCtx.lineWidth = 3;
+      hCtx.strokeStyle = '#383838';
+      hCtx.stroke();
+    }
+  }
+
+  const map = configureTexture(new THREE.CanvasTexture(c), anisotropy, true, repeatX, repeatY);
+  const normalMap = heightCanvasToNormalTexture(hCan, 2.4, anisotropy, repeatX, repeatY);
+  return { map, normalMap };
+}
+
+/**
+ * Seamless high-relief carved Flamboyant Gothic stone tracery (mouchette & lancet stone ribs
+ * over recessed shadow) for Jehan de Beauce's 113 m Clocher Neuf (zero white sky corners!).
+ */
+function createFlamboyantTraceryTextures(
+  anisotropy: number,
+  repeatX = 4,
+  repeatY = 8
+): { map: THREE.CanvasTexture; normalMap: THREE.DataTexture } {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+
+  const hCan = document.createElement('canvas');
+  hCan.width = size;
+  hCan.height = size;
+  const hCtx = hCan.getContext('2d')!;
+
+  // Warm Beauce limestone base
+  ctx.fillStyle = '#d3c8b2';
+  ctx.fillRect(0, 0, size, size);
+  hCtx.fillStyle = '#a8a8a8';
+  hCtx.fillRect(0, 0, size, size);
+
+  const baysX = 4;
+  const baysY = 4;
+  const bw = size / baysX;
+  const bh = size / baysY;
+
+  for (let by = 0; by < baysY; by++) {
+    for (let bx = 0; bx < baysX; bx++) {
+      const x0 = bx * bw;
+      const y0 = by * bh;
+      const cx = x0 + bw * 0.5;
+
+      // Deeply carved Gothic pointed-arch tracery recess
+      ctx.beginPath();
+      ctx.moveTo(x0 + 14, y0 + bh - 10);
+      ctx.lineTo(x0 + 14, y0 + bh * 0.38);
+      ctx.quadraticCurveTo(x0 + 14, y0 + 12, cx, y0 + 10);
+      ctx.quadraticCurveTo(x0 + bw - 14, y0 + 12, x0 + bw - 14, y0 + bh * 0.38);
+      ctx.lineTo(x0 + bw - 14, y0 + bh - 10);
+      ctx.closePath();
+      ctx.fillStyle = '#5a5245';
+      ctx.fill();
+
+      hCtx.beginPath();
+      hCtx.moveTo(x0 + 14, y0 + bh - 10);
+      hCtx.lineTo(x0 + 14, y0 + bh * 0.38);
+      hCtx.quadraticCurveTo(x0 + 14, y0 + 12, cx, y0 + 10);
+      hCtx.quadraticCurveTo(x0 + bw - 14, y0 + 12, x0 + bw - 14, y0 + bh * 0.38);
+      hCtx.lineTo(x0 + bw - 14, y0 + bh - 10);
+      hCtx.closePath();
+      hCtx.fillStyle = '#303030';
+      hCtx.fill();
+
+      // Carved stone mullion & Flamboyant oculus rings inside each bay
+      ctx.strokeStyle = '#ddd3be';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(cx, y0 + bh * 0.32);
+      ctx.lineTo(cx, y0 + bh - 10);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, y0 + bh * 0.28, bw * 0.18, 0, Math.PI * 2);
+      ctx.stroke();
+
+      hCtx.strokeStyle = '#e0e0e0';
+      hCtx.lineWidth = 8;
+      hCtx.beginPath();
+      hCtx.moveTo(cx, y0 + bh * 0.32);
+      hCtx.lineTo(cx, y0 + bh - 10);
+      hCtx.stroke();
+      hCtx.beginPath();
+      hCtx.arc(cx, y0 + bh * 0.28, bw * 0.18, 0, Math.PI * 2);
+      hCtx.stroke();
+    }
+  }
+
+  const map = configureTexture(new THREE.CanvasTexture(c), anisotropy, true, repeatX, repeatY);
+  const normalMap = heightCanvasToNormalTexture(hCan, 2.6, anisotropy, repeatX, repeatY);
+  return { map, normalMap };
+}
+
 export function createChartresMaterialLibrary(
   anisotropy: number
 ): ChartresMaterialLibrary {
@@ -185,44 +344,32 @@ export function createChartresMaterialLibrary(
     trackMat
   );
 
-  const clocherVieuxScalesMat = createArchitecturalReliefMaterial(
-    CHARTRES_ATLAS_URLS.facadeSpires,
-    [0.515, 0.145, 0.105, 0.330],
-    {
-      width: 512,
-      height: 768,
-      tileable: true,
-      repeatX: 3,
-      repeatY: 4,
-      normalStrength: 3.1,
+  const vieuxScalesTex = createImbricatedScalesTextures(anisotropy, 6, 14);
+  trackTex(vieuxScalesTex.map);
+  trackTex(vieuxScalesTex.normalMap);
+  const clocherVieuxScalesMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: vieuxScalesTex.map,
+      normalMap: vieuxScalesTex.normalMap,
+      normalScale: new THREE.Vector2(1.4, 1.4),
       roughness: 0.75,
       metalness: 0.04,
       side: THREE.DoubleSide,
-      fallbackColor: '#c9bfab',
-    },
-    anisotropy,
-    trackTex,
-    trackMat
+    })
   );
 
-  const clocherNeufTraceryMat = createArchitecturalReliefMaterial(
-    CHARTRES_ATLAS_URLS.facadeSpires,
-    [0.645, 0.045, 0.225, 0.435],
-    {
-      width: 768,
-      height: 768,
-      tileable: true,
-      repeatX: 2,
-      repeatY: 2,
-      normalStrength: 3.2,
+  const neufTraceryTex = createFlamboyantTraceryTextures(anisotropy, 4, 8);
+  trackTex(neufTraceryTex.map);
+  trackTex(neufTraceryTex.normalMap);
+  const clocherNeufTraceryMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: neufTraceryTex.map,
+      normalMap: neufTraceryTex.normalMap,
+      normalScale: new THREE.Vector2(1.5, 1.5),
       roughness: 0.72,
       metalness: 0.05,
       side: THREE.DoubleSide,
-      fallbackColor: '#d2c8b4',
-    },
-    anisotropy,
-    trackTex,
-    trackMat
+    })
   );
 
   const royalPortalTympanumMat = createArchitecturalReliefMaterial(

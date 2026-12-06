@@ -123,8 +123,8 @@ export const CHARTRES_DETAILS: ArchitecturalDetail[] = [
     cameraFocus: {
       mode: 'explore',
       pos: [-13.4, 2.7, -9.2],
-      yaw: -0.68,
-      pitch: 0.18,
+      yaw: -0.85,
+      pitch: 0.22,
       toastLabel: 'Dettaglio 3D — Cappella di Notre-Dame du Pilier (1508)',
     },
   },

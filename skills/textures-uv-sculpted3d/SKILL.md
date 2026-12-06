@@ -59,3 +59,10 @@ Questa skill codifica tutte le soluzioni tecniche per l'uso corretto degli atlan
 - Registrare sempre ogni `Texture` e `Material` creati negli helper `trackTex` / `trackMat` e invocarne il `dispose()` completo all'uscita dal monumento (inclusi i `backMap` / `backNormalMap` collegati via `attachSculptureBackAtlas`).
 - Precaricare tutte le URL degli atlanti — sia frontali sia posteriori (`*_back_*.jpg`) — tramite `preloadAtlasUrls` prima dell'ingresso in scena per evitare flash grigi o texture mancanti al primo frame.
 - Prima di concludere qualsiasi modifica, verificare programmaticamente che **ogni percorso `/src/assets/images/...`** citato in texture, tour o schede dettagli esista realmente su disco (`0` collegamenti rotti).
+---
+
+## 8. Texture Procedurali Senza Sky-Bleed per Guglie Coniche e Costoloni 3D (Lezione da Chartres)
+
+1. **Zero Sky-Bleed sui Coni delle Guglie (`ConeGeometry`)**:
+   - I ritagli fotografici rettangolari di guglie contro il cielo contengono inevitabilmente triangoli di cielo chiaro agli angoli superiori; se mappati direttamente su un `ConeGeometry`, producono bande bianche/azzurre irreali sulla pietra della guglia.
+   - Per guglie rivestite di scaglie litiche (*imbricated fish-scales* del `Clocher Vieux`) o trafori gotici (*Flamboyant tracery* del `Clocher Neuf`), generare texture `CanvasTexture` seamless 100% stone-only ad alto rilievo con normal map Sobel + bump map dedicate (`createImbricatedScalesTextures`, `createFlamboyantTraceryTextures`) e aggiungere **8 costoloni lapidei 3D (`arêtes`)** con `crochet` lungo gli spigoli dell'ottagono.
