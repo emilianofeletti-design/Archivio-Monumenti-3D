@@ -35,10 +35,10 @@ function quintoAcutoApothem(t: number, aBase: number, aTop: number): number {
 }
 
 function isInsideCathedralInterior(x: number, y: number, z: number): boolean {
-  // 1. Nave & Side Aisles
-  if (z >= -35.5 && z <= DUOMO_FACADE_Z - 1.2) {
+  // 1. Nave (overlaps cleanly into Crossing Octagon beyond z = -37.7!) & Side Aisles (stop before z = -33 wall)
+  if (z >= -40.5 && z <= DUOMO_FACADE_Z - 0.6) {
     if (Math.abs(x) <= 9.6 && y <= 34.5) return true;
-    if (Math.abs(x) <= 19.0 && y <= 21.5) return true;
+    if (z >= -32.2 && Math.abs(x) <= 19.0 && y <= 21.5) return true;
   }
 
   // 2. Open Central West Portal Vestibule
@@ -61,19 +61,19 @@ function isInsideCathedralInterior(x: number, y: number, z: number): boolean {
   // 4. Three Radiating Polygonal Tribune Apses (North -X, East -Z, South +X)
   if (y <= 24.5) {
     // South Tribune (+X)
-    if (dxOct >= 18.5 && dxOct <= 32.8 && Math.abs(dzOct) <= 9.4) {
+    if (dxOct >= 18.5 && dxOct <= 33.0 && Math.abs(dzOct) <= 10.6) {
       const rApse = Math.hypot(dxOct - 22.8, dzOct);
-      if (rApse <= 10.6) return true;
+      if (rApse <= 10.5) return true;
     }
     // North Tribune (-X)
-    if (dxOct <= -18.5 && dxOct >= -32.8 && Math.abs(dzOct) <= 9.4) {
+    if (dxOct <= -18.5 && dxOct >= -33.0 && Math.abs(dzOct) <= 10.6) {
       const rApse = Math.hypot(dxOct + 22.8, dzOct);
-      if (rApse <= 10.6) return true;
+      if (rApse <= 10.5) return true;
     }
     // East High Altar Tribune (-Z)
-    if (dzOct <= -18.5 && dzOct >= -32.8 && Math.abs(dxOct) <= 9.4) {
+    if (dzOct <= -18.5 && dzOct >= -33.0 && Math.abs(dxOct) <= 10.6) {
       const rApse = Math.hypot(dxOct, dzOct + 22.8);
-      if (rApse <= 10.6) return true;
+      if (rApse <= 10.5) return true;
     }
   }
 
@@ -182,22 +182,32 @@ export function resolveFirenzeCollision(pos: THREE.Vector3): void {
       }
     }
 
-    // Bandinelli's Octagonal Marble Choir ring (R = 8.4 around (0, -58.2)) with open West/East portals
+    // Bandinelli's Octagonal Marble Choir ring (R = 8.4 around (0, -58.2)) with wide open cardinal portals
     const dxC = pos.x;
     const dzC = pos.z - DUOMO_OCTAGON_CENTER_Z;
     const choirDist = octApothemDist(dxC, dzC);
-    const inChoirWestGate = Math.abs(dxC) <= 2.0 && dzC >= 7.0 && dzC <= 9.6;
-    const inChoirEastGate = Math.abs(dxC) <= 2.0 && dzC <= -7.0 && dzC >= -9.6;
-    if (pos.y <= 3.7 && choirDist >= 7.65 && choirDist <= 9.25 && !inChoirWestGate && !inChoirEastGate) {
-      const targetDist = choirDist < 8.4 ? 7.55 : 9.35;
+    const inChoirWestGate = Math.abs(dxC) <= 1.72 && dzC >= 7.0 && dzC <= 9.6;
+    const inChoirEastGate = Math.abs(dxC) <= 1.72 && dzC <= -7.0 && dzC >= -9.6;
+    const inChoirSouthGate = Math.abs(dzC) <= 1.72 && dxC >= 7.0 && dxC <= 9.6;
+    const inChoirNorthGate = Math.abs(dzC) <= 1.72 && dxC <= -7.0 && dxC >= -9.6;
+    if (
+      pos.y <= 3.3 &&
+      choirDist >= 7.75 &&
+      choirDist <= 9.15 &&
+      !inChoirWestGate &&
+      !inChoirEastGate &&
+      !inChoirSouthGate &&
+      !inChoirNorthGate
+    ) {
+      const targetDist = choirDist < 8.4 ? 7.65 : 9.25;
       const scale = targetDist / Math.max(0.01, choirDist);
       pos.x = dxC * scale;
       pos.z = DUOMO_OCTAGON_CENTER_Z + dzC * scale;
     }
 
     // High Altar mensa table inside Choir (0, -60.0)
-    if (pos.y <= 3.8) {
-      pushOutsideBox(pos, 0, DUOMO_OCTAGON_CENTER_Z - 1.8, 2.5, 1.35);
+    if (pos.y <= 3.9) {
+      pushOutsideBox(pos, 0, DUOMO_OCTAGON_CENTER_Z - 1.8, 2.35, 1.05);
     }
 
     return;

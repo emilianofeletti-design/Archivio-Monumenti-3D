@@ -1413,11 +1413,11 @@ export function buildDuomoDiFirenze(mats: FirenzeMaterialLibrary): DuomoBuildRes
     cHolder.rotation.y = cAng;
     choirGroup.add(cHolder);
 
-    // Leave open ceremonial portals on West (c=0) and East (c=4) so visitors can walk right inside!
-    const isPortal = c === 0 || c === 4;
+    // Leave wide open ceremonial portals on all 4 cardinal axes (West, South, East, North) so visitors can enter the Altar freely!
+    const isPortal = c % 2 === 0;
     if (isPortal) {
-      [-choirSideW * 0.34, choirSideW * 0.34].forEach((px) => {
-        addBox(cHolder, 1.85, 2.55, 0.55, px, 1.275, choirR, mats.carraraMarbleMat, true);
+      [-choirSideW * 0.37, choirSideW * 0.37].forEach((px) => {
+        addBox(cHolder, 1.65, 2.55, 0.55, px, 1.275, choirR, mats.carraraMarbleMat, true);
       });
     } else {
       addBox(cHolder, choirSideW + 0.25, 0.35, 0.62, 0, 0.175, choirR, mats.carraraMarbleMat, true);
@@ -1659,24 +1659,54 @@ export function buildDuomoDiFirenze(mats: FirenzeMaterialLibrary): DuomoBuildRes
     octGroup.add(ribMesh);
   }
 
-  // Solid Octagonal Oculus Collar Platform sealing gap between inner & outer cupola shells at Y = 90.0 m
+  // Hollow Octagonal Oculus Collar helper so the Lantern shaft stays genuinely open to daylight
+  const createHollowOctagonalCollar = (outerApothem: number, innerApothem: number, height: number) => {
+    const outerR = outerApothem / COS_PI_8;
+    const innerR = innerApothem / COS_PI_8;
+    const outerShape = new THREE.Shape();
+    const innerHole = new THREE.Path();
+    for (let i = 0; i < 8; i++) {
+      const ang = (i + 0.5) * (Math.PI / 4);
+      const ox = Math.cos(ang) * outerR;
+      const oy = Math.sin(ang) * outerR;
+      if (i === 0) outerShape.moveTo(ox, oy);
+      else outerShape.lineTo(ox, oy);
+    }
+    outerShape.closePath();
+
+    for (let i = 7; i >= 0; i--) {
+      const ang = (i + 0.5) * (Math.PI / 4);
+      const ix = Math.cos(ang) * innerR;
+      const iy = Math.sin(ang) * innerR;
+      if (i === 7) innerHole.moveTo(ix, iy);
+      else innerHole.lineTo(ix, iy);
+    }
+    innerHole.closePath();
+    outerShape.holes.push(innerHole);
+
+    const gCollar = new THREE.ExtrudeGeometry(outerShape, { depth: height, bevelEnabled: false });
+    gCollar.rotateX(-Math.PI / 2);
+    gCollar.computeVertexNormals();
+    return gCollar;
+  };
+
+  // Hollow Octagonal Oculus Collar sealing gap between inner & outer cupola shells at Y = 90.0 m
   const lanternPlatform = new THREE.Mesh(
-    new THREE.CylinderGeometry(5.55, 5.85, 1.45, 8),
+    createHollowOctagonalCollar(5.55, 3.12, 1.45),
     mats.carraraMarbleMat
   );
-  lanternPlatform.rotation.y = Math.PI / 8;
-  lanternPlatform.position.y = DUOMO_DOME_TOP_Y - 0.15;
+  lanternPlatform.position.y = DUOMO_DOME_TOP_Y - 0.85;
   lanternPlatform.castShadow = true;
   octGroup.add(lanternPlatform);
 
-  // Inner oculus bright heavenly aperture opening below Lantern
+  // Inner oculus carved Carrara marble collar frame marking the open Lantern skylight
   const lanternInnerRing = new THREE.Mesh(
-    new THREE.TorusGeometry(3.25, 0.38, 10, 8),
+    new THREE.TorusGeometry(3.25, 0.36, 10, 8),
     mats.carraraMarbleMat
   );
   lanternInnerRing.rotation.order = 'YXZ';
   lanternInnerRing.rotation.x = Math.PI / 2;
-  lanternInnerRing.position.y = DUOMO_DOME_TOP_Y - 0.45;
+  lanternInnerRing.position.y = DUOMO_DOME_TOP_Y - 0.35;
   octGroup.add(lanternInnerRing);
 
   // =========================================================================
@@ -1686,10 +1716,12 @@ export function buildDuomoDiFirenze(mats: FirenzeMaterialLibrary): DuomoBuildRes
   lanternGroup.position.y = DUOMO_DOME_TOP_Y + 0.55;
   octGroup.add(lanternGroup);
 
-  // Octagonal carved white marble Lantern drum stylobate (Y = 90.55 .. 93.0 m)
-  const lBase = new THREE.Mesh(new THREE.CylinderGeometry(4.45, 4.85, 2.45, 8), mats.carraraMarbleMat);
-  lBase.rotation.y = Math.PI / 8;
-  lBase.position.y = 1.22;
+  // Hollow octagonal carved white marble Lantern drum stylobate (Y = 90.55 .. 93.0 m)
+  const lBase = new THREE.Mesh(
+    createHollowOctagonalCollar(4.45, 3.12, 2.45),
+    mats.carraraMarbleMat
+  );
+  lBase.position.y = 0;
   lBase.castShadow = true;
   lanternGroup.add(lBase);
 
@@ -1722,21 +1754,39 @@ export function buildDuomoDiFirenze(mats: FirenzeMaterialLibrary): DuomoBuildRes
     scrollCrest.position.set(0, 2.4, 4.45);
     pHolder.add(scrollCrest);
 
-    // Tall glowing pointed-arch lantern window panel between piers (zero black corners)
+    // Tall pointed-arch lantern window panel between piers (exterior stained glass + bright sunlit interior glow)
     const wHolder = new THREE.Group();
     wHolder.rotation.y = l * (Math.PI / 4);
     lanternGroup.add(wHolder);
     const lWin = new THREE.Mesh(createPointedLancetGlassGeometry(1.75, 6.6), mats.lancetGlassMat);
-    lWin.position.set(0, 6.9, 3.35);
+    lWin.position.set(0, 6.9, 3.42);
     wHolder.add(lWin);
+    const lWinInnerGlow = new THREE.Mesh(
+      createPointedLancetGlassGeometry(1.75, 6.6),
+      mats.lanternGlassGlowMat
+    );
+    lWinInnerGlow.rotation.y = Math.PI;
+    lWinInnerGlow.position.set(0, 6.9, 3.24);
+    wHolder.add(lWinInnerGlow);
     addBox(wHolder, 2.05, 0.25, 0.32, 0, 3.55, 3.4, mats.carraraMarbleMat, false);
   }
 
-  // Lantern Entablature & Ribbed Marble Conical Spire (Y = 102.0 .. 109.2 m)
+  // Lantern Entablature, Interior Vault Rosette & Ribbed Marble Conical Spire (Y = 102.0 .. 109.2 m)
   const lEntab = new THREE.Mesh(new THREE.CylinderGeometry(3.85, 4.15, 1.15, 8), mats.carraraMarbleMat);
   lEntab.rotation.y = Math.PI / 8;
   lEntab.position.y = 11.8;
   lanternGroup.add(lEntab);
+
+  // Sunlit gilded ceiling rosette visible inside the top of the open Lantern shaft
+  const lanternCeilingRosette = new THREE.Mesh(
+    new THREE.CircleGeometry(2.35, 8),
+    mats.lanternGlassGlowMat
+  );
+  lanternCeilingRosette.rotation.order = 'YXZ';
+  lanternCeilingRosette.rotation.y = Math.PI / 8;
+  lanternCeilingRosette.rotation.x = Math.PI / 2;
+  lanternCeilingRosette.position.y = 11.18;
+  lanternGroup.add(lanternCeilingRosette);
 
   const lSpire = new THREE.Mesh(new THREE.ConeGeometry(3.65, 6.9, 8), mats.carraraMarbleMat);
   lSpire.rotation.y = Math.PI / 8;
@@ -1784,21 +1834,27 @@ export function buildDuomoDiFirenze(mats: FirenzeMaterialLibrary): DuomoBuildRes
   oculusTarget.position.set(0, DUOMO_FLOOR_Y, DUOMO_OCTAGON_CENTER_Z);
   group.add(oculusTarget);
 
-  const oculusSpotLight = new THREE.SpotLight(0xffeacc, 160, 120, Math.PI * 0.22, 0.45, 1.05);
-  oculusSpotLight.position.set(0, DUOMO_DOME_TOP_Y - 1.5, DUOMO_OCTAGON_CENTER_Z);
+  const oculusSpotLight = new THREE.SpotLight(0xffeacc, 180, 125, Math.PI * 0.22, 0.45, 1.05);
+  oculusSpotLight.position.set(0, DUOMO_DOME_TOP_Y + 6.5, DUOMO_OCTAGON_CENTER_Z);
   oculusSpotLight.target = oculusTarget;
   group.add(oculusSpotLight);
+
+  // Bright daylight point light inside the open Lantern shaft pouring onto Vasari's upper registers
+  const lanternShaftLight = new THREE.PointLight(0xfff4dd, 14.0, 75, 1.05);
+  lanternShaftLight.position.set(0, DUOMO_DOME_TOP_Y + 6.2, DUOMO_OCTAGON_CENTER_Z);
+  group.add(lanternShaftLight);
+  interiorLights.push(lanternShaftLight);
 
   // Upward warm dome light ring illuminating Vasari's Last Judgment fresco uniformly
   for (let d = 0; d < 4; d++) {
     const a = (d / 4) * Math.PI * 2 + Math.PI / 4;
-    const domeLight = new THREE.PointLight(0xffdfad, 3.6, 56, 1.15);
-    domeLight.position.set(Math.sin(a) * 12, 49.0, DUOMO_OCTAGON_CENTER_Z + Math.cos(a) * 12);
+    const domeLight = new THREE.PointLight(0xffe7c2, 7.2, 68, 1.08);
+    domeLight.position.set(Math.sin(a) * 12, 51.0, DUOMO_OCTAGON_CENTER_Z + Math.cos(a) * 12);
     group.add(domeLight);
     interiorLights.push(domeLight);
   }
 
-  const crossingFill = new THREE.PointLight(0xfff0d4, 3.8, 52, 1.2);
+  const crossingFill = new THREE.PointLight(0xfff0d4, 4.2, 54, 1.15);
   crossingFill.position.set(0, 22.0, DUOMO_OCTAGON_CENTER_Z);
   group.add(crossingFill);
   interiorLights.push(crossingFill);

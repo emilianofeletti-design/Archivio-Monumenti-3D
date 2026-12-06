@@ -1,8 +1,12 @@
 # Archivio Monumenti 3D
 
-Collezione interattiva di ricostruzioni architettoniche in **scala reale 1:1** navigabili direttamente nel browser tramite WebGL/Three.js, inaugurata con la **Cattedrale di Notre-Dame de Paris** (esplorazione libera, orbita 360°, 3 condizioni di luce, tour guidato in 13 tappe con voce narrante italiana, schede fotografiche e piantina interattiva).
+Collezione interattiva di ricostruzioni architettoniche in **scala reale 1:1** navigabili direttamente nel browser tramite WebGL/Three.js (tra cui **Santa Maria del Fiore a Firenze**, **Pantheon di Roma** e **Notre-Dame de Paris**), con esplorazione libera, orbita 360°, 3 condizioni di luce, tour guidati con voce narrante italiana, schede fotografiche e piantine interattive.
 
 L'applicazione è **100% statica lato client** e utilizza esclusivamente risorse gratuite senza server, database o API a pagamento.
+
+## Skills e standard di qualità 3D (`skills/`)
+
+Il repository include in [`skills/README.md`](skills/README.md) le **skills operative di progetto** con tutte le regole geometriche, di UV mapping/scultura 3D, checklist pre-rilascio a 360° e il registro storico delle soluzioni ai difetti riscontrati (`skills/KNOWN_ISSUES_LOG.md`), per garantire che ogni nuova struttura (es. *Sainte-Chapelle* o *Chartres*) nasca priva degli errori già risolti in precedenza.
 
 ## Sviluppo locale
 

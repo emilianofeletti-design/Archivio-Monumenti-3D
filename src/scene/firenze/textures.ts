@@ -163,9 +163,10 @@ function createVeinedStoneTextures(
 }
 
 /**
- * Creates a seamless horizontally mirrored polar-friendly strip for the interior
- * Vasari & Zuccari Last Judgment dome fresco so all 8 octagonal cupola webs
- * align without vertical cut seams and display Christ in Majesty & celestial choirs cleanly.
+ * Polar-unwarps the upward-looking octagonal dome photograph in atlas_firenze_cupola_interna
+ * into a crisp 2-web gore strip (Left half = Central Christ the Judge web, Right half =
+ * adjacent Choirs of Saints & Angels web) with upright UVs (flipY=true, repeat=1x1) so all
+ * 8 Quinto Acuto webs display crisp, properly proportioned concentric Vasari fresco tiers.
  */
 function createSeamlessVasariDomeMaterial(
   url: string,
@@ -173,9 +174,8 @@ function createSeamlessVasariDomeMaterial(
   trackTex: <T extends THREE.Texture>(t: T) => T,
   trackMat: <T extends THREE.Material>(m: T) => T
 ): THREE.MeshStandardMaterial {
-  const w = 1024;
-  const h = 512;
-  const halfW = w / 2;
+  const w = 1536;
+  const h = 768;
 
   const colCan = document.createElement('canvas');
   colCan.width = w;
@@ -188,33 +188,114 @@ function createSeamlessVasariDomeMaterial(
   const lumCtx = lumCan.getContext('2d')!;
 
   const paintFresco = (img: HTMLImageElement) => {
-    const sx = Math.round(0.085 * img.naturalWidth);
-    const sy = Math.round(0.055 * img.naturalHeight);
-    const sw = Math.max(1, Math.round(0.325 * img.naturalWidth));
-    const sh = Math.max(1, Math.round(0.375 * img.naturalHeight));
+    const iw = img.naturalWidth;
+    const ih = img.naturalHeight;
+    if (iw <= 0 || ih <= 0) return;
 
-    // Left half normal, right half mirrored for mathematically seamless horizontal wrapping around 8 webs
-    colCtx.save();
-    colCtx.drawImage(img, sx, sy, sw, sh, 0, 0, halfW, h);
-    colCtx.translate(w, 0);
-    colCtx.scale(-1, 1);
-    colCtx.drawImage(img, sx, sy, sw, sh, 0, 0, halfW, h);
-    colCtx.restore();
+    const srcCan = document.createElement('canvas');
+    srcCan.width = iw;
+    srcCan.height = ih;
+    const srcCtx = srcCan.getContext('2d')!;
+    srcCtx.drawImage(img, 0, 0, iw, ih);
+    const srcData = srcCtx.getImageData(0, 0, iw, ih).data;
 
-    const imgData = colCtx.getImageData(0, 0, w, h);
+    const outImg = colCtx.createImageData(w, h);
     const lumImg = lumCtx.createImageData(w, h);
-    for (let i = 0; i < w * h; i++) {
-      const idx = i * 4;
-      const lum = Math.round(
-        imgData.data[idx] * 0.299 +
-          imgData.data[idx + 1] * 0.587 +
-          imgData.data[idx + 2] * 0.114
-      );
-      lumImg.data[idx] = lum;
-      lumImg.data[idx + 1] = lum;
-      lumImg.data[idx + 2] = lum;
-      lumImg.data[idx + 3] = 255;
+    const outData = outImg.data;
+    const lumData = lumImg.data;
+
+    // Measured vanishing center & octagonal rib angles of the top-left Vasari dome photo
+    const cx = 0.2455;
+    const cy = -0.001;
+
+    const rInnerForTheta = (theta: number): number => {
+      const absT = Math.abs(theta);
+      if (absT <= 0.22) return 0.056;
+      const k = Math.min(1, (absT - 0.22) / 0.356);
+      return 0.056 - 0.008 * k;
+    };
+
+    const rOuterForTheta = (theta: number): number => {
+      if (theta <= 0) {
+        const k = Math.min(1, -theta / 0.218);
+        return 0.436 + 0.018 * k;
+      }
+      if (theta <= 0.218) {
+        const k = theta / 0.218;
+        return 0.436 + 0.018 * k;
+      }
+      const k = Math.min(1, (theta - 0.218) / 0.358);
+      return 0.454 - 0.018 * k;
+    };
+
+    for (let py = 0; py < h; py++) {
+      // flipY = true: py = 0 is v = 1 (Lantern oculus), py = h-1 is v = 0 (Drum cornice)
+      const vNorm = 1 - py / (h - 1);
+
+      for (let px = 0; px < w; px++) {
+        const u = px / (w - 1);
+        const theta =
+          u < 0.5
+            ? THREE.MathUtils.lerp(-0.218, 0.218, u * 2)
+            : THREE.MathUtils.lerp(0.218, 0.576, (u - 0.5) * 2);
+
+        const rIn = rInnerForTheta(theta);
+        const rOut = rOuterForTheta(theta);
+        const r = THREE.MathUtils.lerp(rOut, rIn, vNorm);
+
+        const nx = THREE.MathUtils.clamp(cx + r * Math.sin(theta), 0.004, 0.492);
+        const ny = THREE.MathUtils.clamp(cy + r * Math.cos(theta), 0.004, 0.492);
+
+        const fx = nx * (iw - 1);
+        const fy = ny * (ih - 1);
+        const x0 = Math.floor(fx);
+        const y0 = Math.floor(fy);
+        const x1 = Math.min(iw - 1, x0 + 1);
+        const y1 = Math.min(ih - 1, y0 + 1);
+        const tx = fx - x0;
+        const ty = fy - y0;
+
+        const i00 = (y0 * iw + x0) * 4;
+        const i10 = (y0 * iw + x1) * 4;
+        const i01 = (y1 * iw + x0) * 4;
+        const i11 = (y1 * iw + x1) * 4;
+
+        const w00 = (1 - tx) * (1 - ty);
+        const w10 = tx * (1 - ty);
+        const w01 = (1 - tx) * ty;
+        const w11 = tx * ty;
+
+        const rVal = Math.round(
+          srcData[i00] * w00 + srcData[i10] * w10 + srcData[i01] * w01 + srcData[i11] * w11
+        );
+        const gVal = Math.round(
+          srcData[i00 + 1] * w00 +
+            srcData[i10 + 1] * w10 +
+            srcData[i01 + 1] * w01 +
+            srcData[i11 + 1] * w11
+        );
+        const bVal = Math.round(
+          srcData[i00 + 2] * w00 +
+            srcData[i10 + 2] * w10 +
+            srcData[i01 + 2] * w01 +
+            srcData[i11 + 2] * w11
+        );
+
+        const outIdx = (py * w + px) * 4;
+        outData[outIdx] = rVal;
+        outData[outIdx + 1] = gVal;
+        outData[outIdx + 2] = bVal;
+        outData[outIdx + 3] = 255;
+
+        const lum = Math.round(rVal * 0.299 + gVal * 0.587 + bVal * 0.114);
+        lumData[outIdx] = lum;
+        lumData[outIdx + 1] = lum;
+        lumData[outIdx + 2] = lum;
+        lumData[outIdx + 3] = 255;
+      }
     }
+
+    colCtx.putImageData(outImg, 0, 0);
     lumCtx.putImageData(lumImg, 0, 0);
   };
 
@@ -229,18 +310,18 @@ function createSeamlessVasariDomeMaterial(
   }
 
   const mapTex = trackTex(
-    configureTexture(new THREE.CanvasTexture(colCan), anisotropy, true, 4, 1, false)
+    configureTexture(new THREE.CanvasTexture(colCan), anisotropy, true, 1, 1, true)
   );
-  const normTex = trackTex(heightCanvasToNormalTexture(lumCan, 1.5, anisotropy, 4, 1, false));
+  const normTex = trackTex(heightCanvasToNormalTexture(lumCan, 1.35, anisotropy, 1, 1, true));
 
   const mat = trackMat(
     new THREE.MeshStandardMaterial({
       map: mapTex,
       normalMap: normTex,
-      normalScale: new THREE.Vector2(1.1, 1.1),
-      roughness: 0.72,
-      metalness: 0.05,
-      emissive: new THREE.Color(0x3a2610),
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughness: 0.74,
+      metalness: 0.04,
+      emissive: new THREE.Color(0xffffff),
       emissiveMap: mapTex,
       emissiveIntensity: 0.28,
       side: THREE.DoubleSide,
@@ -251,7 +332,7 @@ function createSeamlessVasariDomeMaterial(
     loadCachedAtlasImage(url, (img) => {
       paintFresco(img);
       mapTex.needsUpdate = true;
-      const updatedNorm = heightCanvasToNormalTexture(lumCan, 1.5, anisotropy, 4, 1, false);
+      const updatedNorm = heightCanvasToNormalTexture(lumCan, 1.35, anisotropy, 1, 1, true);
       normTex.image = updatedNorm.image;
       normTex.needsUpdate = true;
       updatedNorm.dispose();
