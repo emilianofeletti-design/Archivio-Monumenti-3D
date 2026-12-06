@@ -38,21 +38,24 @@ Questa skill codifica tutte le soluzioni tecniche per l'uso corretto degli atlan
 
 ## 3. Statue e Sculture a Tutto Tondo Veramente 3D (`sculpted3D.ts`)
 
-- **Problema noto (Notre-Dame, Pantheon & Sainte-Chapelle):**
+- **Problema noto (Notre-Dame, Pantheon, Firenze & Sainte-Chapelle):**
   - Sagome bidimensionali o piani alpha-testati appaiono sottili come cartone se osservati di lato e lasciano aloni neri lungo i bordi di scontorno.
-  - Inoltre, applicare al guscio posteriore un materiale uniforme in pietra o colore grigio-tortora piatto rende il **retro delle statue** innaturale quando osservato in orbita o da dietro nel cortile/santuario.
-- **Soluzione standard:**
-  - Tutte le statue e i coronamenti traforati (interne, portali, contrafforti, creste metalliche, guglie, fontane, finestre, campanili) devono essere generate come **mesh volumetriche chiuse 3D** (`createVolumetricSculptureMesh`) con:
+  - Inoltre, ricostruire il retro delle statue *a tutto tondo* (cortili, contrafforti, pinnacoli, cori, piazze) unicamente dal bordo del ritaglio frontale fa perdere i dettagli iconografici posteriori reali (es. il mantello azzurro con gigli d'oro di San Luigi IX visto dalle spalle, armature dorsali, ali viste da dietro, code/criniere dei leoni, mitre e infule posteriori).
+- **Soluzione standard (Multi-Angolo / Foto 180° dal Retro):**
+  - Tutte le statue e i coronamenti traforati devono essere generati come **mesh volumetriche chiuse 3D** (`createVolumetricSculptureMesh`) con:
     - Rimozione rigorosa sia dello sfondo scuro sia di eventuali sfondi chiari/crema da studio (`backdropTone: 'light'` per evitare residui su dorature, bronzi o calcare chiaro), calibrando anche `isStrictInteriorBg` così che **tutti gli occhielli e trafori chiusi** (es. riccioli delle creste in ferro battuto, spazi tra braccia e ali) vengano forati puliti;
-    - Mappa di profondità anatomica frontale e **pieghe posteriori scolpite (`draperyBack`)**;
+    - **Atlanti fotografici dedicati del retro (180° posteriore) per ogni statua isolata a 360°:**
+      1. Generare un atlante studio ortografico dedicato (`*_back_*.jpg`, usando l'atlante frontale come riferimento stilistico/cromatico e mantenendo lo stesso `backdropTone`, zero volti visibili dietro la testa) che mostri ciascuna scultura da **180° esattamente alle spalle**, rispettando l'esatta posizione sinistra-destra di attributi asimmetrici (es. modellino della cappella, stendardo, pastorale, spada);
+      2. Precaricare tutti gli atlanti posteriori insieme a quelli principali (`PRELOAD_*_URLS` / `preloadAtlasUrls`) e misurare al pixel `[sx, sy, sw, sh]` escludendo qualsiasi divisore, piedistallo o didascalia;
+      3. Collegare la vista posteriore al materiale frontale con **`attachSculptureBackAtlas(frontMat, url, crop, materialKind, resolution?, backdropTone?)`** (che attiva `attachSculptureBackPhoto` e popola `frontMat.userData.sculptureBackUrl`). `sculpted3D.ts` proietta la foto posteriore in parità orizzontale esatta (`tBack = 1 - t` tra i contorni reali `topY..botY` riga per riga), sfuma progressivamente il margine laterale (~6.5%) nei colori perimetrali del fronte, genera la **normal map posteriore via filtro di Sobel** dalla luminanza reale e scolpisce direttamente la profondità fisica `zB` sul guscio posteriore;
     - **Divieto di `mirrorBackTexture: true` su figure umane, angeli e animali (leoni/Marzocco):** L'opzione `mirrorBackTexture: true` va riservata *solo* a creste metalliche, croci o elementi traforati bifacciali. Su tutte le sculture figurative o direzionali impostare sempre `{ draperyBack: true, mirrorBackTexture: false }` per evitare che un volto o muso specchiato compaia dietro la nuca!
-    - **Armonizzazione cromatica 360° del retro (`paintHarmonizedBackTextures`):** generare proceduralmente `backMap` e `backNormal` campionando i toni reali del soggetto estratto tramite `bgMask`, applicando *radial chromatic bleed* sui margini della silhouette, ombreggiatura verticale naturale su mantelli/capigliature/vesti/criniere e nervature verticali morbide sulla normal map, così che il retro delle statue risulti sempre materico e coerente con fronte e profilo (zero retro grigio/piatto né volti duplicati);
-    - Controllo sistematico della resa anche di profilo e dal retro.
+    - **Fallback cromatico (`paintHarmonizedBackTextures` senza `backPhoto`):** Da usare *esclusivamente* su rilievi o statue incassate in nicchie murarie/edicole chiuse sul retro (portali, facciate a muro, edicole d'altare), dove campiona i toni reali del soggetto con *radial chromatic bleed* e pieghe morbide in modo comunque privo di zone grigie o piatte;
+    - Controllo sistematico della resa anche di profilo e a 180° esatti dal retro.
 
 ---
 
 ## 4. Memoria WebGL, Normal Map e Verifica Asset su Disco
 
-- Registrare sempre ogni `Texture` e `Material` creati negli helper `trackTex` / `trackMat` e invocarne il `dispose()` completo all'uscita dal monumento.
-- Precaricare tutte le URL degli atlanti (`preloadAtlasUrls`) prima dell'ingresso in scena per evitare flash grigi o texture mancanti al primo frame.
+- Registrare sempre ogni `Texture` e `Material` creati negli helper `trackTex` / `trackMat` e invocarne il `dispose()` completo all'uscita dal monumento (inclusi i `backMap` / `backNormalMap` collegati via `attachSculptureBackAtlas`).
+- Precaricare tutte le URL degli atlanti — sia frontali sia posteriori (`*_back_*.jpg`) — tramite `preloadAtlasUrls` prima dell'ingresso in scena per evitare flash grigi o texture mancanti al primo frame.
 - Prima di concludere qualsiasi modifica, verificare programmaticamente che **ogni percorso `/src/assets/images/...`** citato in texture, tour o schede dettagli esista realmente su disco (`0` collegamenti rotti).

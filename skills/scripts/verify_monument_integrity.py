@@ -25,10 +25,16 @@ NIGHT_GLASS_RE = re.compile(
     r"(westRoseEmissive|transeptRoseEmissive|lancetEmissive|glassEmissive|roseEmissive):\s*([0-9.]+)"
 )
 
+BACK_ATLAS_CALL_RE = re.compile(
+    r"attachSculptureBackAtlas\([\s\S]*?,\s*\[\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\s*\]"
+)
+
 errors: list[str] = []
 warnings: list[str] = []
 crop_count = 0
+back_atlas_count = 0
 asset_refs = 0
+referenced_assets: set[str] = set()
 
 for dirpath, _, filenames in os.walk(SRC_DIR):
     for fname in sorted(filenames):
@@ -43,6 +49,7 @@ for dirpath, _, filenames in os.walk(SRC_DIR):
         # 1. Verify every referenced /src/assets/images/... exists on disk
         for m in ASSET_RE.finditer(text):
             asset_refs += 1
+            referenced_assets.add(m.group(1))
             disk_path = os.path.join(ROOT, m.group(1).lstrip("/"))
             if not os.path.exists(disk_path):
                 errors.append(f"[MISSING ASSET] {rel}: {m.group(1)}")
@@ -61,6 +68,33 @@ for dirpath, _, filenames in os.walk(SRC_DIR):
             ):
                 errors.append(
                     f"[INVALID CROPRECT] {rel}: [{sx}, {sy}, {sw}, {sh}]"
+                )
+
+        # 2b. Verify every attachSculptureBackAtlas(..., [sx, sy, sw, sh], ...) has valid bounds
+        if fname == "textures.ts":
+            local_back_calls = 0
+            for m in BACK_ATLAS_CALL_RE.finditer(text):
+                local_back_calls += 1
+                back_atlas_count += 1
+                sx, sy, sw, sh = map(float, m.groups())
+                if not (
+                    0.0 <= sx < 1.0
+                    and 0.0 <= sy < 1.0
+                    and sw > 0.0
+                    and sh > 0.0
+                    and sx + sw <= 1.005
+                    and sy + sh <= 1.005
+                ):
+                    errors.append(
+                        f"[INVALID BACK ATLAS CROP] {rel}: [{sx}, {sy}, {sw}, {sh}]"
+                    )
+            if rel in (
+                "src/scene/textures.ts",
+                "src/scene/sainteChapelle/textures.ts",
+                "src/scene/firenze/textures.ts",
+            ) and local_back_calls == 0:
+                errors.append(
+                    f"[MISSING 180-DEG REAR SCULPTURE ATLAS] {rel}: freestanding statues lack attachSculptureBackAtlas"
                 )
 
         # 3. Inspect UI Tour / Details files for multi-panel atlas URLs missing cropRect (both url: and imageUrl:)
@@ -126,7 +160,20 @@ for dirpath, _, filenames in os.walk(SRC_DIR):
                         f"[ANISOTROPIC MINIMAP SCALE] {rel}: mx uses *{mx_scale.group(1)} vs my uses *{my_scale.group(1)}"
                     )
 
-print(f"Scanned src/: {asset_refs} image refs, {crop_count} cropRects.")
+# 7. Verify every *_back_*.jpg studio rear atlas on disk is wired into src/
+images_dir = os.path.join(SRC_DIR, "assets", "images")
+if os.path.isdir(images_dir):
+    for img_name in sorted(os.listdir(images_dir)):
+        if "_back_" in img_name and img_name.endswith((".jpg", ".jpeg", ".png", ".webp")):
+            expected_url = f"/src/assets/images/{img_name}"
+            if expected_url not in referenced_assets:
+                errors.append(
+                    f"[UNREFERENCED REAR STATUE ATLAS] {expected_url} exists on disk but is not wired in src/"
+                )
+
+print(
+    f"Scanned src/: {asset_refs} image refs, {crop_count} cropRects, {back_atlas_count} attachSculptureBackAtlas calls."
+)
 print(f"Errors: {len(errors)} | Warnings: {len(warnings)}")
 for w in warnings:
     print("  WARN:", w)

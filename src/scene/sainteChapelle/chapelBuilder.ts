@@ -1160,7 +1160,7 @@ export function buildSainteChapelle(
       frontRatio: 0.54,
       reliefStrength: 0.25,
       draperyBack: false,
-      mirrorBackTexture: true,
+      mirrorBackTexture: false,
     },
     sculptureCache
   );

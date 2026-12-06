@@ -389,7 +389,8 @@ export const PANTHEON_TOUR_STOPS: TourStop[] = [
     lookAt: [0, 22, 6],
     dwellAngles: [
       { cameraPos: [44, 48, 52], lookAt: [0, 22, 6], label: 'Volumi Puri: Pronao, Avancorpo e Cupola' },
-      { cameraPos: [-48, 42, -32], lookAt: [0, 22, 0], label: 'Tamburo in Laterizio e Archi di Scarico' },
+      { cameraPos: [50, 46, -12], lookAt: [0, 22, 0], label: 'Tamburo in Laterizio e Archi di Scarico' },
+      { cameraPos: [-46, 52, -36], lookAt: [0, 24, 0], label: 'Sette Gradoni e Calotta in Piombo' },
       { cameraPos: [28, 62, 22], lookAt: [0, 38, 0], label: 'Oculo Zenitale e Sette Gradoni' },
     ],
     approachFromPrev: [

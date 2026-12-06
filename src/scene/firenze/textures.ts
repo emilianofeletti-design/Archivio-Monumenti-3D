@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  attachSculptureBackAtlas,
   configureTexture,
   createArchitecturalReliefMaterial,
   createSculptureReliefMaterial,
@@ -15,6 +16,7 @@ export const FIRENZE_ATLAS_URLS = {
   campanileBattistero: '/src/assets/images/atlas_firenze_campanile_battistero_1796514175899.jpg',
   altareCoro: '/src/assets/images/atlas_firenze_altare_coro_1796514176493.jpg',
   scultureStatue: '/src/assets/images/atlas_firenze_sculture_statue_1796514178492.jpg',
+  scultureBack: '/src/assets/images/firenze_statues_back_1796563119897.jpg',
   piazzaPalazzi: '/src/assets/images/atlas_firenze_piazza_palazzi_1796514178301.jpg',
 } as const;
 
@@ -1058,6 +1060,14 @@ export function createFirenzeMaterialLibrary(anisotropy: number): FirenzeMateria
     trackMat,
     [320, 640]
   );
+  attachSculptureBackAtlas(
+    statueProphetMat,
+    FIRENZE_ATLAS_URLS.scultureBack,
+    [0.031, 0.050, 0.193, 0.948],
+    'marble',
+    [320, 640],
+    'dark'
+  );
 
   const statueMadonnaMat = createSculptureReliefMaterial(
     FIRENZE_ATLAS_URLS.scultureStatue,
@@ -1068,6 +1078,14 @@ export function createFirenzeMaterialLibrary(anisotropy: number): FirenzeMateria
     trackMat,
     [352, 640]
   );
+  attachSculptureBackAtlas(
+    statueMadonnaMat,
+    FIRENZE_ATLAS_URLS.scultureBack,
+    [0.297, 0.050, 0.165, 0.907],
+    'marble',
+    [352, 640],
+    'dark'
+  );
 
   const statueSanZanobiMat = createSculptureReliefMaterial(
     FIRENZE_ATLAS_URLS.scultureStatue,
@@ -1077,6 +1095,14 @@ export function createFirenzeMaterialLibrary(anisotropy: number): FirenzeMateria
     trackTex,
     trackMat,
     [352, 640]
+  );
+  attachSculptureBackAtlas(
+    statueSanZanobiMat,
+    FIRENZE_ATLAS_URLS.scultureBack,
+    [0.537, 0.050, 0.196, 0.907],
+    'marble',
+    [352, 640],
+    'dark'
   );
 
   const verrocchioCrossMat = createSculptureReliefMaterial(
@@ -1097,6 +1123,14 @@ export function createFirenzeMaterialLibrary(anisotropy: number): FirenzeMateria
     trackTex,
     trackMat,
     [320, 448]
+  );
+  attachSculptureBackAtlas(
+    marzoccoLionMat,
+    FIRENZE_ATLAS_URLS.scultureBack,
+    [0.786, 0.092, 0.186, 0.873],
+    'limestone',
+    [320, 448],
+    'dark'
   );
 
   const lanternCrestMat = createSculptureReliefMaterial(

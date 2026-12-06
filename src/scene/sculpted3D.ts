@@ -2,6 +2,15 @@ import * as THREE from 'three';
 
 export type SculptureMaterialKind = 'marble' | 'bronze' | 'limestone' | 'copper';
 
+export interface SculptureBackPhotoSource {
+  width: number;
+  height: number;
+  insideMask: Uint8Array;
+  lum: Float32Array;
+  /** Clean background-keyed & 20-pass edge-dilated RGBA pixels (length = width * height * 4) */
+  rgbPixels: Uint8ClampedArray;
+}
+
 export interface SculptureVolumeSource {
   width: number;
   height: number;
@@ -14,6 +23,8 @@ export interface SculptureVolumeSource {
   kind: SculptureMaterialKind;
   /** Listeners invoked if atlas image finishes loading asynchronously */
   listeners: Array<() => void>;
+  /** Optional dedicated 180-deg rear studio photograph mapped contour-aligned onto back shell */
+  backPhoto?: SculptureBackPhotoSource;
 }
 
 export interface VolumetricSculptureOptions {
@@ -94,7 +105,7 @@ export class Sculpture3DCache {
 
     const backBundle = createHarmonizedBackMaterial(stdMat, src, draperyBack);
 
-    // If atlas loads asynchronously after first build, rebuild the shared geometry & rear textures in place
+    // If front or back atlas finishes loading asynchronously after first build, rebuild geometry & rear textures in place
     src.listeners.push(() => {
       populateVolumetricSculptureGeometry(geometry, src, {
         cols,
@@ -148,6 +159,7 @@ export function attachSculptureVolumeSource(
   mat: THREE.Material,
   src: SculptureVolumeSource
 ): void {
+  const pendingBack = mat.userData.pendingSculptureBackPhoto as SculptureBackPhotoSource | undefined;
   const prev = mat.userData.sculptureVolume as SculptureVolumeSource | undefined;
   if (prev) {
     prev.width = src.width;
@@ -156,11 +168,33 @@ export function attachSculptureVolumeSource(
     prev.lum = src.lum;
     prev.avgRgb = src.avgRgb;
     prev.kind = src.kind;
+    if (src.backPhoto) {
+      prev.backPhoto = src.backPhoto;
+    } else if (!prev.backPhoto && pendingBack) {
+      prev.backPhoto = pendingBack;
+    }
     for (const cb of prev.listeners) {
       cb();
     }
   } else {
+    if (!src.backPhoto && pendingBack) {
+      src.backPhoto = pendingBack;
+    }
     mat.userData.sculptureVolume = src;
+  }
+}
+
+export function attachSculptureBackPhoto(
+  mat: THREE.Material,
+  backPhoto: SculptureBackPhotoSource
+): void {
+  mat.userData.pendingSculptureBackPhoto = backPhoto;
+  const prev = mat.userData.sculptureVolume as SculptureVolumeSource | undefined;
+  if (prev) {
+    prev.backPhoto = backPhoto;
+    for (const cb of prev.listeners) {
+      cb();
+    }
   }
 }
 
@@ -170,11 +204,74 @@ export function getSculptureVolumeSource(
   return mat.userData.sculptureVolume as SculptureVolumeSource | undefined;
 }
 
+interface ContourSpanSummary {
+  leftX: Int32Array;
+  rightX: Int32Array;
+  topY: number;
+  botY: number;
+}
+
+function summarizeMaskSpans(mask: Uint8Array, w: number, h: number): ContourSpanSummary {
+  const leftX = new Int32Array(h).fill(-1);
+  const rightX = new Int32Array(h).fill(-1);
+  let topY = h;
+  let botY = -1;
+  for (let y = 0; y < h; y++) {
+    const rowOff = y * w;
+    let lx = -1;
+    let rx = -1;
+    for (let x = 0; x < w; x++) {
+      if (mask[rowOff + x] > 0) {
+        if (lx < 0) lx = x;
+        rx = x;
+      }
+    }
+    leftX[y] = lx;
+    rightX[y] = rx;
+    if (lx >= 0) {
+      if (y < topY) topY = y;
+      if (y > botY) botY = y;
+    }
+  }
+  return { leftX, rightX, topY, botY };
+}
+
+function getNearestValidSpan(
+  summary: ContourSpanSummary,
+  y: number,
+  fallbackW: number
+): [number, number] {
+  const h = summary.leftX.length;
+  const yc = Math.max(0, Math.min(h - 1, y));
+  if (summary.leftX[yc] >= 0) {
+    return [summary.leftX[yc], summary.rightX[yc]];
+  }
+  if (summary.botY < summary.topY) {
+    return [0, fallbackW - 1];
+  }
+  if (yc < summary.topY) {
+    return [summary.leftX[summary.topY], summary.rightX[summary.topY]];
+  }
+  if (yc > summary.botY) {
+    return [summary.leftX[summary.botY], summary.rightX[summary.botY]];
+  }
+  for (let d = 1; d < 16; d++) {
+    if (yc - d >= 0 && summary.leftX[yc - d] >= 0) {
+      return [summary.leftX[yc - d], summary.rightX[yc - d]];
+    }
+    if (yc + d < h && summary.leftX[yc + d] >= 0) {
+      return [summary.leftX[yc + d], summary.rightX[yc + d]];
+    }
+  }
+  return [0, fallbackW - 1];
+}
+
 /**
- * Synthesizes a 360-degree sculpted rear color texture and Sobel normal map directly from the
- * front sculpture's silhouette contours & dilated RGB edges so the cloak, veil, hair, bronze,
- * gold, and limestone pedestal wrap seamlessly around the back of every statue without any
- * flat gray slab or harsh vertical seam at z = 0.
+ * Generates the rear shell texture & Sobel normal map.
+ * - When a dedicated 180° rear studio photo (`src.backPhoto`) is attached, warps it contour-aligned
+ *   onto the front silhouette with exact left-right parity (`tBack = 1 - t`), crown-to-feet alignment,
+ *   seamless edge feathering into front rim pixels at z = 0, and real Sobel normal carving from back luminance.
+ * - Otherwise falls back to harmonized chromatic wrapping + sculpted classical drapery folds.
  */
 function paintHarmonizedBackTextures(
   frontStdMat: THREE.MeshStandardMaterial,
@@ -216,33 +313,24 @@ function paintHarmonizedBackTextures(
 
   const [avgR, avgG, avgB] = src.avgRgb;
   const mask = src.insideMask;
+  const frontSummary = summarizeMaskSpans(mask, w, h);
+  const rowLeftX = frontSummary.leftX;
+  const rowRightX = frontSummary.rightX;
 
-  // Locate horizontal silhouette spans per row & sample left/right rim colors strictly inside clean flesh/robe edges
-  const rowLeftX = new Int32Array(h).fill(-1);
-  const rowRightX = new Int32Array(h).fill(-1);
   const leftRgb = new Float32Array(h * 3);
   const rightRgb = new Float32Array(h * 3);
   const midCloakRgb = new Float32Array(h * 3);
 
   for (let y = 0; y < h; y++) {
     const rowOff = y * w;
-    let lx = -1;
-    let rx = -1;
-    for (let x = 0; x < w; x++) {
-      if (mask[rowOff + x] > 0) {
-        if (lx < 0) lx = x;
-        rx = x;
-      }
-    }
-    rowLeftX[y] = lx;
-    rowRightX[y] = rx;
+    const lx = rowLeftX[y];
+    const rx = rowRightX[y];
 
     if (lx >= 0 && rx >= lx && frontPixels) {
       const span = rx - lx + 1;
       const inset = Math.min(8, Math.max(1, Math.floor(span * 0.08)));
       const slx = Math.min(rx, lx + inset);
       const srx = Math.max(lx, rx - inset);
-      // Sample deeper outer sleeve/cloak tones (~15% in from rims) while skipping face/book center
       const clx = Math.min(rx, lx + Math.max(inset, Math.floor(span * 0.16)));
       const crx = Math.max(lx, rx - Math.max(inset, Math.floor(span * 0.16)));
 
@@ -307,6 +395,16 @@ function paintHarmonizedBackTextures(
   const out = outImg.data;
   const backHeight = new Float32Array(w * h);
 
+  // Check for true 180-deg rear photographic texture
+  const bp = src.backPhoto;
+  const bpSummary = bp ? summarizeMaskSpans(bp.insideMask, bp.width, bp.height) : null;
+  const useRealBackPhoto = Boolean(
+    bp &&
+      bpSummary &&
+      bpSummary.botY > bpSummary.topY + 4 &&
+      frontSummary.botY > frontSummary.topY + 4
+  );
+
   // Fast deterministic spatial noise for natural stone/bronze chisel micro-grain
   const hashGrain = (x: number, y: number): number => {
     const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
@@ -315,9 +413,8 @@ function paintHarmonizedBackTextures(
 
   for (let y = 0; y < h; y++) {
     const v = 1 - y / Math.max(1, h - 1);
-    const lx = rowLeftX[y];
-    const rx = rowRightX[y];
-    const span = rx > lx ? rx - lx : w;
+    const [lx, rx] = getNearestValidSpan(frontSummary, y, w);
+    const span = Math.max(1, rx - lx);
 
     const lR = leftRgb[y * 3];
     const lG = leftRgb[y * 3 + 1];
@@ -329,58 +426,129 @@ function paintHarmonizedBackTextures(
     const mG = midCloakRgb[y * 3 + 1];
     const mB = midCloakRgb[y * 3 + 2];
 
+    // Precompute vertical mapping into real rear photograph if active
+    let by0 = 0;
+    let by1 = 0;
+    let bty = 0;
+    let bxL0 = 0;
+    let bxSpan0 = 1;
+    let bxL1 = 0;
+    let bxSpan1 = 1;
+    if (useRealBackPhoto && bp && bpSummary) {
+      const fSpanY = Math.max(1, frontSummary.botY - frontSummary.topY);
+      const vFrac = Math.max(0, Math.min(1, (y - frontSummary.topY) / fSpanY));
+      const bSpanY = bpSummary.botY - bpSummary.topY;
+      const byF = bpSummary.topY + vFrac * bSpanY;
+      by0 = Math.max(0, Math.min(bp.height - 1, Math.floor(byF)));
+      by1 = Math.max(0, Math.min(bp.height - 1, by0 + 1));
+      bty = byF - by0;
+      const s0 = getNearestValidSpan(bpSummary, by0, bp.width);
+      const s1 = getNearestValidSpan(bpSummary, by1, bp.width);
+      bxL0 = s0[0];
+      bxSpan0 = Math.max(1, s0[1] - s0[0]);
+      bxL1 = s1[0];
+      bxSpan1 = Math.max(1, s1[1] - s1[0]);
+    }
+
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       const idx = i * 4;
-      const t = lx >= 0 ? Math.max(0, Math.min(1, (x - lx) / Math.max(1, span))) : x / Math.max(1, w - 1);
-      // Smoothstep across back ensures tangent continuity right at left & right seams (t=0 & t=1)
-      const smoothT = t * t * (3 - 2 * t);
+      const t = Math.max(0, Math.min(1, (x - lx) / span));
       const seamFade = Math.sin(t * Math.PI);
 
-      // Base pigment matches exact left/right silhouette rim at seamFade=0, blending outer mantle inward
-      let baseR = lR + (rR - lR) * smoothT;
-      let baseG = lG + (rG - lG) * smoothT;
-      let baseB = lB + (rB - lB) * smoothT;
-      const cloakMix = 0.28 * seamFade;
-      baseR = baseR * (1 - cloakMix) + mR * cloakMix;
-      baseG = baseG * (1 - cloakMix) + mG * cloakMix;
-      baseB = baseB * (1 - cloakMix) + mB * cloakMix;
+      if (useRealBackPhoto && bp) {
+        // True 180° anatomical parity: screen left (t = 0) of front mesh = screen right (tBack = 1) of rear photo
+        const tBack = 1 - t;
+        const bxF0 = Math.max(0, Math.min(bp.width - 1, bxL0 + tBack * bxSpan0));
+        const bxF1 = Math.max(0, Math.min(bp.width - 1, bxL1 + tBack * bxSpan1));
 
-      let relief = 0;
-      if (draperyBack) {
-        if (v < 0.085) {
-          // Architectural pedestal / plinth block: subtle masonry grain without drapery ripples
-          relief = hashGrain(x * 0.5, y * 0.5) * 0.05;
-        } else if (v > 0.78) {
-          // Back of head: carved hair strands / veil / stone hood folds
-          const tc = t - 0.5;
-          relief =
-            0.38 * Math.sin(tc * Math.PI * 11.0 + v * 3.2) +
-            0.22 * Math.cos(tc * Math.PI * 18.0 - v * 4.5);
-        } else {
-          // Torso & legs: sculpted vertical Gothic/Renaissance cloak folds matching populateVolumetricSculptureGeometry
-          const tc = t - 0.5;
-          const vTaper = Math.sin(((v - 0.08) / 0.72) * Math.PI);
-          relief =
-            (0.58 * Math.sin(tc * Math.PI * 5.2 + v * 1.4) +
-              0.28 * Math.cos(tc * Math.PI * 9.5 - v * 2.2) +
-              0.14 * Math.sin(tc * Math.PI * 14.0 + v * 0.9)) *
-            (0.55 + 0.45 * vTaper);
+        const x00 = Math.floor(bxF0);
+        const x10 = Math.min(bp.width - 1, x00 + 1);
+        const tx0 = bxF0 - x00;
+
+        const x01 = Math.floor(bxF1);
+        const x11 = Math.min(bp.width - 1, x01 + 1);
+        const tx1 = bxF1 - x01;
+
+        const p00 = (by0 * bp.width + x00) * 4;
+        const p10 = (by0 * bp.width + x10) * 4;
+        const p01 = (by1 * bp.width + x01) * 4;
+        const p11 = (by1 * bp.width + x11) * 4;
+
+        const w00 = (1 - tx0) * (1 - bty);
+        const w10 = tx0 * (1 - bty);
+        const w01 = (1 - tx1) * bty;
+        const w11 = tx1 * bty;
+
+        const bR = bp.rgbPixels[p00] * w00 + bp.rgbPixels[p10] * w10 + bp.rgbPixels[p01] * w01 + bp.rgbPixels[p11] * w11;
+        const bG = bp.rgbPixels[p00 + 1] * w00 + bp.rgbPixels[p10 + 1] * w10 + bp.rgbPixels[p01 + 1] * w01 + bp.rgbPixels[p11 + 1] * w11;
+        const bB = bp.rgbPixels[p00 + 2] * w00 + bp.rgbPixels[p10 + 2] * w10 + bp.rgbPixels[p01 + 2] * w01 + bp.rgbPixels[p11 + 2] * w11;
+        const bLum =
+          bp.lum[by0 * bp.width + x00] * w00 +
+          bp.lum[by0 * bp.width + x10] * w10 +
+          bp.lum[by1 * bp.width + x01] * w01 +
+          bp.lum[by1 * bp.width + x11] * w11;
+
+        // Smooth feather across outer 6.5% rim ensures exact pigment continuity at z = 0 while preserving 100% pure back photography inside
+        const edgeDist = Math.min(t, 1 - t);
+        const rimT = Math.min(1, edgeDist / 0.065);
+        const photoWeight = rimT * rimT * (3 - 2 * rimT);
+        const rimR = t < 0.5 ? lR : rR;
+        const rimG = t < 0.5 ? lG : rG;
+        const rimB = t < 0.5 ? lB : rB;
+
+        const finalR = rimR * (1 - photoWeight) + bR * photoWeight;
+        const finalG = rimG * (1 - photoWeight) + bG * photoWeight;
+        const finalB = rimB * (1 - photoWeight) + bB * photoWeight;
+
+        out[idx] = Math.max(0, Math.min(255, Math.round(finalR)));
+        out[idx + 1] = Math.max(0, Math.min(255, Math.round(finalG)));
+        out[idx + 2] = Math.max(0, Math.min(255, Math.round(finalB)));
+        out[idx + 3] = 255;
+
+        backHeight[i] = 0.5 + (bLum - 0.46) * 0.9 * (0.2 + 0.8 * Math.min(1, seamFade * 3.0));
+      } else {
+        // Harmonized chromatic wrapping + sculpted vertical drapery fallback
+        const smoothT = t * t * (3 - 2 * t);
+        let baseR = lR + (rR - lR) * smoothT;
+        let baseG = lG + (rG - lG) * smoothT;
+        let baseB = lB + (rB - lB) * smoothT;
+        const cloakMix = 0.28 * seamFade;
+        baseR = baseR * (1 - cloakMix) + mR * cloakMix;
+        baseG = baseG * (1 - cloakMix) + mG * cloakMix;
+        baseB = baseB * (1 - cloakMix) + mB * cloakMix;
+
+        let relief = 0;
+        if (draperyBack) {
+          if (v < 0.085) {
+            relief = hashGrain(x * 0.5, y * 0.5) * 0.05;
+          } else if (v > 0.78) {
+            const tc = t - 0.5;
+            relief =
+              0.38 * Math.sin(tc * Math.PI * 11.0 + v * 3.2) +
+              0.22 * Math.cos(tc * Math.PI * 18.0 - v * 4.5);
+          } else {
+            const tc = t - 0.5;
+            const vTaper = Math.sin(((v - 0.08) / 0.72) * Math.PI);
+            relief =
+              (0.58 * Math.sin(tc * Math.PI * 5.2 + v * 1.4) +
+                0.28 * Math.cos(tc * Math.PI * 9.5 - v * 2.2) +
+                0.14 * Math.sin(tc * Math.PI * 14.0 + v * 0.9)) *
+              (0.55 + 0.45 * vTaper);
+          }
         }
+
+        const grain = hashGrain(x, y) * 0.06;
+        const shadeMul = 1.0 + (relief * 0.14 + grain) * seamFade;
+        const liftMul = (src.kind === 'bronze' ? 1.02 : 1.04) * shadeMul;
+
+        out[idx] = Math.max(0, Math.min(255, Math.round(baseR * liftMul)));
+        out[idx + 1] = Math.max(0, Math.min(255, Math.round(baseG * liftMul)));
+        out[idx + 2] = Math.max(0, Math.min(255, Math.round(baseB * liftMul)));
+        out[idx + 3] = 255;
+
+        backHeight[i] = 0.5 + (relief * 0.34 + grain * 0.5) * seamFade;
       }
-
-      const grain = hashGrain(x, y) * 0.06;
-      // Preserve exact front pixel RGB along the boundary (seamFade -> 0) and apply sculptural chiaroscuro inside back shell
-      const shadeMul = 1.0 + (relief * 0.14 + grain) * seamFade;
-      // Subtle warm mid-back ambient lift prevents rear faces looking darker than sides under directional sun
-      const liftMul = (src.kind === 'bronze' ? 1.02 : 1.04) * shadeMul;
-
-      out[idx] = Math.max(0, Math.min(255, Math.round(baseR * liftMul)));
-      out[idx + 1] = Math.max(0, Math.min(255, Math.round(baseG * liftMul)));
-      out[idx + 2] = Math.max(0, Math.min(255, Math.round(baseB * liftMul)));
-      out[idx + 3] = 255;
-
-      backHeight[i] = 0.5 + (relief * 0.34 + grain * 0.5) * seamFade;
     }
   }
 
@@ -716,6 +884,18 @@ function populateVolumetricSculptureGeometry(
   const invCols = 1 / Math.max(1, cols - 1);
   const invRows = 1 / Math.max(1, rows - 1);
 
+  // Precompute contour spans if a dedicated 180-deg rear photo is attached for physical zB carving
+  const bp = src.backPhoto;
+  const frontSpanSummary = bp ? summarizeMaskSpans(insideMask, srcW, srcH) : null;
+  const bpSpanSummary = bp ? summarizeMaskSpans(bp.insideMask, bp.width, bp.height) : null;
+  const useRealBackRelief = Boolean(
+    bp &&
+      frontSpanSummary &&
+      bpSpanSummary &&
+      frontSpanSummary.botY > frontSpanSummary.topY + 4 &&
+      bpSpanSummary.botY > bpSpanSummary.topY + 4
+  );
+
   for (let y = 0; y < gh; y++) {
     const rowRef = Math.max(1.8, rowMaxDist[y]);
     for (let x = 0; x < gw; x++) {
@@ -762,13 +942,34 @@ function populateVolumetricSculptureGeometry(
 
         const uRaw = (cx - 1) * invCols;
         const vRaw = 1 - (cy - 1) * invRows;
-        const backFolds =
-          draperyBack && vRaw > 0.085
-            ? (Math.sin((uRaw - 0.5) * Math.PI * 5.2 + vRaw * 1.4) * 0.032 +
-                Math.cos((uRaw - 0.5) * Math.PI * 9.5 - vRaw * 2.2) * 0.014) *
-              edgeFade
-            : 0;
-        zB = -Math.max(0.008 * edgeFade, circularProfile * backRatio + backFolds);
+        let backRelief = 0;
+        if (useRealBackRelief && bp && frontSpanSummary && bpSpanSummary) {
+          const fy = Math.max(0, Math.min(srcH - 1, Math.round((1 - vRaw) * (srcH - 1))));
+          const fx = Math.max(0, Math.min(srcW - 1, uRaw * (srcW - 1)));
+          const [flx, frx] = getNearestValidSpan(frontSpanSummary, fy, srcW);
+          const tFront = Math.max(0, Math.min(1, (fx - flx) / Math.max(1, frx - flx)));
+          const vFrac = Math.max(
+            0,
+            Math.min(1, (fy - frontSpanSummary.topY) / Math.max(1, frontSpanSummary.botY - frontSpanSummary.topY))
+          );
+          const by = Math.max(
+            0,
+            Math.min(
+              bp.height - 1,
+              Math.round(bpSpanSummary.topY + vFrac * (bpSpanSummary.botY - bpSpanSummary.topY))
+            )
+          );
+          const [blx, brx] = getNearestValidSpan(bpSpanSummary, by, bp.width);
+          const bx = Math.max(0, Math.min(bp.width - 1, Math.round(blx + (1 - tFront) * Math.max(1, brx - blx))));
+          const bpLumCentered = bp.lum[by * bp.width + bx] - 0.45;
+          backRelief = bpLumCentered * reliefStrength * 0.85 * edgeFade;
+        } else if (draperyBack && vRaw > 0.085) {
+          backRelief =
+            (Math.sin((uRaw - 0.5) * Math.PI * 5.2 + vRaw * 1.4) * 0.032 +
+              Math.cos((uRaw - 0.5) * Math.PI * 9.5 - vRaw * 2.2) * 0.014) *
+            edgeFade;
+        }
+        zB = -Math.max(0.008 * edgeFade, circularProfile * backRatio + backRelief);
       }
 
       // Map snapped grid coords [1..cols] x [1..rows] to unit sculpture space:

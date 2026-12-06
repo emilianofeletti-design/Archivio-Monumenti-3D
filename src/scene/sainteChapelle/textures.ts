@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  attachSculptureBackAtlas,
   configureTexture,
   createArchitecturalReliefMaterial,
   createSculptureReliefMaterial,
@@ -13,6 +14,7 @@ export const SAINTE_CHAPELLE_ATLAS_URLS = {
   upperPolychromy: '/src/assets/images/atlas_sainte_chapelle_upper_polychromy_1796554191204.jpg',
   lowerChapel: '/src/assets/images/atlas_sainte_chapelle_lower_chapel_1796554193368.jpg',
   relicsApostles: '/src/assets/images/atlas_sainte_chapelle_relics_apostles_1796554193554.jpg',
+  statuesBack: '/src/assets/images/sainte_chapelle_back_1796563118932.jpg',
   coverPlate: '/src/assets/images/monument_sainte_chapelle_1796458840686.jpg',
 } as const;
 
@@ -22,6 +24,7 @@ const PRELOAD_SAINTE_CHAPELLE_URLS: readonly string[] = [
   SAINTE_CHAPELLE_ATLAS_URLS.upperPolychromy,
   SAINTE_CHAPELLE_ATLAS_URLS.lowerChapel,
   SAINTE_CHAPELLE_ATLAS_URLS.relicsApostles,
+  SAINTE_CHAPELLE_ATLAS_URLS.statuesBack,
 ];
 
 export async function preloadSainteChapelleTextureAssets(
@@ -561,6 +564,14 @@ export function createSainteChapelleMaterialLibrary(
     [288, 640],
     'light'
   );
+  attachSculptureBackAtlas(
+    apostleStatueMat,
+    SAINTE_CHAPELLE_ATLAS_URLS.statuesBack,
+    [0.028, 0.068, 0.180, 0.875],
+    'limestone',
+    [288, 640],
+    'light'
+  );
 
   const saintLouisStatueMat = createSculptureReliefMaterial(
     SAINTE_CHAPELLE_ATLAS_URLS.relicsApostles,
@@ -569,6 +580,14 @@ export function createSainteChapelleMaterialLibrary(
     anisotropy,
     trackTex,
     trackMat,
+    [288, 640],
+    'light'
+  );
+  attachSculptureBackAtlas(
+    saintLouisStatueMat,
+    SAINTE_CHAPELLE_ATLAS_URLS.statuesBack,
+    [0.252, 0.068, 0.180, 0.875],
+    'limestone',
     [288, 640],
     'light'
   );
@@ -583,6 +602,14 @@ export function createSainteChapelleMaterialLibrary(
     [384, 512],
     'light'
   );
+  attachSculptureBackAtlas(
+    grandeChasseMat,
+    SAINTE_CHAPELLE_ATLAS_URLS.statuesBack,
+    [0.463, 0.068, 0.325, 0.857],
+    'bronze',
+    [384, 512],
+    'light'
+  );
 
   // Crop strictly the gilded Archangel Michael crowning statue (not the lower spire!)
   const flecheSpireMat = createSculptureReliefMaterial(
@@ -592,6 +619,14 @@ export function createSainteChapelleMaterialLibrary(
     anisotropy,
     trackTex,
     trackMat,
+    [192, 384],
+    'light'
+  );
+  attachSculptureBackAtlas(
+    flecheSpireMat,
+    SAINTE_CHAPELLE_ATLAS_URLS.statuesBack,
+    [0.842, 0.048, 0.114, 0.180],
+    'bronze',
     [192, 384],
     'light'
   );

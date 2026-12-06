@@ -42,8 +42,9 @@ export const FIRENZE_TOUR_STOPS: TourStop[] = [
     lookAt: [0, 5.2, 78.5],
     dwellAngles: [
       { cameraPos: [4.2, 3.8, 69.2], lookAt: [0, 4.2, 76.4], label: 'Porta del Paradiso di Ghiberti' },
-      { cameraPos: [19.5, 4.2, 92.0], lookAt: [0, 12.5, 92.0], label: 'Interno a Mosaico d’Oro del Battistero' },
-      { cameraPos: [-6.0, 5.0, 72.5], lookAt: [4, 18.0, 45.0], label: 'Asse Piazza del Duomo — Cattedrale' },
+      { cameraPos: [18.8, 4.0, 88.5], lookAt: [0, 5.2, 92.0], label: 'Marmi Policromi del Battistero' },
+      { cameraPos: [17.4, 4.2, 92.0], lookAt: [0, 12.5, 92.0], label: 'Interno a Mosaico d’Oro del Battistero' },
+      { cameraPos: [18.8, 4.5, 86.0], lookAt: [0, 18.0, 45.0], label: 'Asse Piazza del Duomo — Cattedrale' },
     ],
     approachFromPrev: [
       [0, 68, 72],
@@ -357,7 +358,8 @@ export const FIRENZE_TOUR_STOPS: TourStop[] = [
     dwellAngles: [
       { cameraPos: [0, 2.8, -50.2], lookAt: [0, 2.2, -60.0], label: 'Ingresso al Coro di Baccio Bandinelli' },
       { cameraPos: [0, 2.6, -54.5], lookAt: [0, 2.2, -60.0], label: 'Altare Maggiore e Candelabri Dorati' },
-      { cameraPos: [10.5, 3.2, -52.5], lookAt: [0, 2.4, -58.2], label: 'Balaustre e Rilievi Esterni del Coro' },
+      { cameraPos: [4.8, 3.55, -53.2], lookAt: [0, 2.3, -59.0], label: 'Bassorilievi e Colonnette Ioniche' },
+      { cameraPos: [10.5, 3.5, -52.5], lookAt: [0, 2.4, -58.2], label: 'Balaustre e Rilievi Esterni del Coro' },
     ],
     approachFromPrev: [
       [0, 8.0, -52.0],
@@ -455,8 +457,8 @@ export const FIRENZE_TOUR_STOPS: TourStop[] = [
     dwellAngles: [
       { cameraPos: [62.0, 96.0, 26.0], lookAt: [0, 72.0, -58.2], label: 'Cupola a Quinto Acuto e Costoloni Bianchi' },
       { cameraPos: [26.0, 108.0, -32.0], lookAt: [0, 98.0, -58.2], label: 'Lanterna del Brunelleschi e Palla del Verrocchio' },
-      { cameraPos: [-56.0, 62.0, -28.0], lookAt: [0, 38.0, -58.2], label: 'Tribune Morte e Tre Bracci Absidali' },
-      { cameraPos: [58.0, 82.0, 74.0], lookAt: [4.0, 32.0, 14.0], label: 'Complesso Completo: Duomo, Campanile e Battistero' },
+      { cameraPos: [-56.0, 88.0, -28.0], lookAt: [0, 38.0, -58.2], label: 'Tribune Morte e Tre Bracci Absidali' },
+      { cameraPos: [58.0, 92.0, 74.0], lookAt: [4.0, 32.0, 14.0], label: 'Complesso Completo: Duomo, Campanile e Battistero' },
     ],
     approachFromPrev: [
       [0, 3.2, 34.0],

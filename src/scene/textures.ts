@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { resolveAssetUrl } from '../utils/assetUrl';
+import { attachSculptureBackAtlas, preloadAtlasUrls } from './atlasUtils';
 import { attachSculptureVolumeSource } from './sculpted3D';
 
 export type StatueMaterialKey =
@@ -585,6 +586,15 @@ const SCENE_TEXTURE_ASSET_URLS: readonly string[] = [
   '/src/assets/images/atlas_nave_oak_pews_seating_1796464146755.jpg',
   '/src/assets/images/atlas_grand_orgue_louis_xv_1796464923936.jpg',
   '/src/assets/images/atlas_chandeliers_point_zero_1796464923966.jpg',
+  '/src/assets/images/notredame_spire_back_1796563123353.jpg',
+  '/src/assets/images/notredame_choir_back_1796563124627.jpg',
+  '/src/assets/images/notredame_kings_back_1796563160904.jpg',
+];
+
+const NOTRE_DAME_BACK_ATLAS_URLS: readonly string[] = [
+  '/src/assets/images/notredame_spire_back_1796563123353.jpg',
+  '/src/assets/images/notredame_choir_back_1796563124627.jpg',
+  '/src/assets/images/notredame_kings_back_1796563160904.jpg',
 ];
 
 const atlasImageCache = new Map<
@@ -672,13 +682,14 @@ export async function preloadSceneTextureAssets(
   let loaded = 0;
   onProgress?.(0, total);
 
-  await Promise.all(
-    SCENE_TEXTURE_ASSET_URLS.map(async (url) => {
+  await Promise.all([
+    ...SCENE_TEXTURE_ASSET_URLS.map(async (url) => {
       await ensureAtlasImagePromise(url);
       loaded += 1;
       onProgress?.(loaded, total);
-    })
-  );
+    }),
+    preloadAtlasUrls(NOTRE_DAME_BACK_ATLAS_URLS),
+  ]);
 }
 
 /**
@@ -3906,6 +3917,25 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
     ),
   };
 
+  // Dedicated 180-deg rear studio photographs for all freestanding 360-visible Notre-Dame statues
+  const spireBackAtlasUrl = '/src/assets/images/notredame_spire_back_1796563123353.jpg';
+  const choirBackAtlasUrl = '/src/assets/images/notredame_choir_back_1796563124627.jpg';
+  const kingsBackAtlasUrl = '/src/assets/images/notredame_kings_back_1796563160904.jpg';
+
+  attachSculptureBackAtlas(statueMats.viergeDeParis, choirBackAtlasUrl, [0.002, 0.042, 0.264, 0.956], 'marble', [384, 512], 'dark');
+  attachSculptureBackAtlas(statueMats.angeCeroferaire, choirBackAtlasUrl, [0.276, 0.076, 0.224, 0.922], 'limestone', [256, 512], 'dark');
+  attachSculptureBackAtlas(statueMats.jeanneDArc, choirBackAtlasUrl, [0.510, 0.032, 0.171, 0.967], 'marble', [256, 512], 'dark');
+  attachSculptureBackAtlas(statueMats.pietaCoustou, choirBackAtlasUrl, [0.692, 0.079, 0.308, 0.912], 'marble', [512, 512], 'dark');
+
+  attachSculptureBackAtlas(statueMats.louisXIII, kingsBackAtlasUrl, [0.002, 0.034, 0.243, 0.964], 'marble', [384, 512], 'dark');
+  attachSculptureBackAtlas(statueMats.louisXIV, kingsBackAtlasUrl, [0.255, 0.039, 0.239, 0.959], 'marble', [384, 512], 'dark');
+  attachSculptureBackAtlas(statueMats.saintDenis, kingsBackAtlasUrl, [0.505, 0.034, 0.239, 0.964], 'limestone', [256, 512], 'dark');
+
+  attachSculptureBackAtlas(statueMats.thomasSpire, spireBackAtlasUrl, [0.034, 0.084, 0.225, 0.870], 'copper', [256, 512], 'dark');
+  attachSculptureBackAtlas(statueMats.copperApostle, spireBackAtlasUrl, [0.270, 0.081, 0.225, 0.873], 'copper', [256, 512], 'dark');
+  attachSculptureBackAtlas(statueMats.leStryge, spireBackAtlasUrl, [0.505, 0.110, 0.225, 0.844], 'limestone', [256, 512], 'dark');
+  attachSculptureBackAtlas(statueMats.wingedLion, spireBackAtlasUrl, [0.741, 0.157, 0.259, 0.797], 'copper', [256, 512], 'dark');
+
   // Exterior Wall Sculptural & Architectural Relief Materials
   const transeptTympanumsAtlasUrl =
     '/src/assets/images/atlas_transept_tympanums_porte_rouge_1796452490278.jpg';
@@ -4756,6 +4786,14 @@ export function createMaterialLibrary(anisotropy: number): MaterialLibrary {
   organFinialAngelMat.metalness = 0.84;
   organFinialAngelMat.roughness = 0.26;
   organFinialAngelMat.normalScale.set(1.95, 1.95);
+  attachSculptureBackAtlas(
+    organFinialAngelMat,
+    kingsBackAtlasUrl,
+    [0.755, 0.071, 0.245, 0.927],
+    'bronze',
+    [384, 640],
+    'dark'
+  );
 
   const coronaChandelierMat = createExteriorArchitecturalReliefMaterial(
     chandeliersPointZeroUrl,
