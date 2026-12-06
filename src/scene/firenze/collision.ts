@@ -101,10 +101,15 @@ function pushOutsideBox(
 }
 
 export function resolveFirenzeCollision(pos: THREE.Vector3): void {
-  // Global Piazza del Duomo & Florentine urban bounds
-  pos.x = THREE.MathUtils.clamp(pos.x, -41.5, 43.5);
-  pos.z = THREE.MathUtils.clamp(pos.z, -110.0, 120.0);
+  // Global Piazza del Duomo bounds at ground/nave elevation; expand cleanly for aerial flyovers above roofs
   pos.y = THREE.MathUtils.clamp(pos.y, MIN_Y, MAX_Y);
+  if (pos.y > 24.0) {
+    pos.x = THREE.MathUtils.clamp(pos.x, -115.0, 115.0);
+    pos.z = THREE.MathUtils.clamp(pos.z, -135.0, 145.0);
+  } else {
+    pos.x = THREE.MathUtils.clamp(pos.x, -41.5, 43.5);
+    pos.z = THREE.MathUtils.clamp(pos.z, -110.0, 120.0);
+  }
 
   // 1. Campanile di Giotto solid tower volume (keeps clean alley next to Cathedral)
   if (pos.y <= 86.5) {

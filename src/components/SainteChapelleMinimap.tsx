@@ -7,21 +7,22 @@ interface SainteChapelleMinimapProps {
   onTeleport: (worldX: number, worldZ: number, floor?: 'lower' | 'upper') => void;
 }
 
-const MAP_W = 176;
+const MAP_W = 192;
 const MAP_H = 228;
+const MAP_SCALE = 2.15;
 
-// Map Z = [-22 .. +48] top-to-bottom, X = [-24 .. +24] left-to-right
+// Strictly 1:1 isotropic map covering Z = [-22 .. +57] and X = [-21 .. +21]
 function worldToMap(wx: number, wz: number) {
   return {
-    mx: MAP_W / 2 + wx * 2.95,
-    my: 88 + (wz - 4) * 2.55,
+    mx: MAP_W / 2 + wx * MAP_SCALE,
+    my: 114 + (wz - 17.5) * MAP_SCALE,
   };
 }
 
 function mapToWorld(mx: number, my: number) {
   return {
-    wx: (mx - MAP_W / 2) / 2.95,
-    wz: (my - 88) / 2.55 + 4,
+    wx: (mx - MAP_W / 2) / MAP_SCALE,
+    wz: (my - 114) / MAP_SCALE + 17.5,
   };
 }
 
@@ -56,16 +57,44 @@ export const SainteChapelleMinimap: React.FC<SainteChapelleMinimapProps> = ({
     ctx.fillStyle = '#0c1019';
     ctx.fillRect(0, 0, MAP_W, MAP_H);
 
-    // Palais de la Cité Courtyard footprint
+    // Palais de la Cité Courtyard footprint (up to Z = +55.5)
     const cTL = worldToMap(-21, -22);
-    const cBR = worldToMap(21, 51);
+    const cBR = worldToMap(21, 55.5);
     ctx.fillStyle = 'rgba(218, 192, 138, 0.08)';
     ctx.fillRect(cTL.mx, cTL.my, cBR.mx - cTL.mx, cBR.my - cTL.my);
+    ctx.strokeStyle = 'rgba(242, 213, 148, 0.24)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cTL.mx, cTL.my, cBR.mx - cTL.mx, cBR.my - cTL.my);
 
-    // East 7-sided Apse
+    // West Courtyard Entrance Pavilions & Cour du Mai gilded Grille (Z = 54.5)
+    const drawPav = (x1: number, z1: number, x2: number, z2: number) => {
+      const p1 = worldToMap(x1, z1);
+      const p2 = worldToMap(x2, z2);
+      ctx.fillStyle = 'rgba(218, 192, 138, 0.22)';
+      ctx.fillRect(p1.mx, p1.my, p2.mx - p1.mx, p2.my - p1.my);
+      ctx.strokeStyle = 'rgba(242, 213, 148, 0.55)';
+      ctx.strokeRect(p1.mx, p1.my, p2.mx - p1.mx, p2.my - p1.my);
+    };
+    drawPav(-21.0, 52.8, -9.8, 57.5);
+    drawPav(9.8, 52.8, 21.0, 57.5);
+
+    ctx.strokeStyle = '#f2d594';
+    ctx.lineWidth = 1.4;
+    const gL1 = worldToMap(-9.8, 54.5);
+    const gL2 = worldToMap(-4.6, 54.5);
+    const gR1 = worldToMap(4.6, 54.5);
+    const gR2 = worldToMap(9.8, 54.5);
+    ctx.beginPath();
+    ctx.moveTo(gL1.mx, gL1.my);
+    ctx.lineTo(gL2.mx, gL2.my);
+    ctx.moveTo(gR1.mx, gR1.my);
+    ctx.lineTo(gR2.mx, gR2.my);
+    ctx.stroke();
+
+    // East 7-sided Apse (1:1 radius 5.35 m flush with Nave walls)
     const apseC = worldToMap(0, -9.0);
     ctx.beginPath();
-    ctx.arc(apseC.mx, apseC.my, 16, Math.PI, Math.PI * 2);
+    ctx.arc(apseC.mx, apseC.my, 5.35 * MAP_SCALE, Math.PI, Math.PI * 2);
     ctx.closePath();
     ctx.fillStyle = 'rgba(130, 174, 255, 0.25)';
     ctx.fill();
@@ -91,10 +120,10 @@ export const SainteChapelleMinimap: React.FC<SainteChapelleMinimapProps> = ({
     ctx.lineWidth = 1;
     ctx.strokeRect(logTL.mx, logTL.my, logBR.mx - logTL.mx, logBR.my - logTL.my);
 
-    // North-West Spiral Staircase Turret flush outside North wall
+    // North-West Spiral Staircase Turret flush outside North wall (radius 2.25 m)
     const turP = worldToMap(TURRET_CENTER_X, TURRET_CENTER_Z);
     ctx.beginPath();
-    ctx.arc(turP.mx, turP.my, 6.0, 0, Math.PI * 2);
+    ctx.arc(turP.mx, turP.my, 2.25 * MAP_SCALE, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(242, 213, 148, 0.36)';
     ctx.fill();
     ctx.strokeStyle = '#f2d594';
@@ -104,7 +133,7 @@ export const SainteChapelleMinimap: React.FC<SainteChapelleMinimapProps> = ({
     // Tribune des Reliques & Grande Châsse highlight
     const tribP = worldToMap(0, -11.4);
     ctx.beginPath();
-    ctx.arc(tribP.mx, tribP.my, 4.2, 0, Math.PI * 2);
+    ctx.arc(tribP.mx, tribP.my, 3.6, 0, Math.PI * 2);
     ctx.fillStyle = '#f2d594';
     ctx.fill();
 
@@ -113,16 +142,16 @@ export const SainteChapelleMinimap: React.FC<SainteChapelleMinimapProps> = ({
     ctx.strokeStyle = 'rgba(242, 213, 148, 0.72)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(flecheP.mx - 4, flecheP.my);
-    ctx.lineTo(flecheP.mx + 4, flecheP.my);
-    ctx.moveTo(flecheP.mx, flecheP.my - 4);
-    ctx.lineTo(flecheP.mx, flecheP.my + 4);
+    ctx.moveTo(flecheP.mx - 3.5, flecheP.my);
+    ctx.lineTo(flecheP.mx + 3.5, flecheP.my);
+    ctx.moveTo(flecheP.mx, flecheP.my - 3.5);
+    ctx.lineTo(flecheP.mx, flecheP.my + 3.5);
     ctx.stroke();
 
     // Saint Louis IX Statue marker (9.5, 31.0)
     const louisP = worldToMap(9.5, 31.0);
     ctx.beginPath();
-    ctx.arc(louisP.mx, louisP.my, 3, 0, Math.PI * 2);
+    ctx.arc(louisP.mx, louisP.my, 2.8, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(242, 213, 148, 0.85)';
     ctx.fill();
 
@@ -131,13 +160,13 @@ export const SainteChapelleMinimap: React.FC<SainteChapelleMinimapProps> = ({
     ctx.font = '500 9.5px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('Abside · Reliquie (Est)', MAP_W / 2, 14);
-    ctx.fillText('Cour du Mai · Ovest', MAP_W / 2, MAP_H - 7);
+    ctx.fillText('Cour du Mai · Griglia (Ovest)', MAP_W / 2, MAP_H - 7);
 
-    // Live camera marker & view cone
+    // Live camera marker & view cone (strictly isotropic angle)
     const p = worldToMap(telemetry.x, telemetry.z);
     const cx = clamp(p.mx, 8, MAP_W - 8);
     const cy = clamp(p.my, 8, MAP_H - 8);
-    const ang = Math.atan2(telemetry.dirZ * 2.55, telemetry.dirX * 2.95);
+    const ang = Math.atan2(telemetry.dirZ, telemetry.dirX);
 
     ctx.beginPath();
     ctx.moveTo(cx, cy);
@@ -167,11 +196,11 @@ export const SainteChapelleMinimap: React.FC<SainteChapelleMinimapProps> = ({
 
   return (
     <div className="bg-[#0d111a]/92 border border-[#e4c686]/30 rounded-xl p-3 shadow-2xl pointer-events-auto">
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-[11px] font-semibold text-[#f2d594] tracking-wide">
-          Piantina · {telemetry.altitude < 7.4 ? 'Piano Inf.' : 'Piano Sup.'}
+      <div className="flex items-center justify-between gap-3 mb-2">
+        <span className="text-[11px] font-semibold text-[#f2d594] tracking-wide whitespace-nowrap">
+          Piantina · {telemetry.altitude < 7.4 ? 'Inf.' : 'Sup.'}
         </span>
-        <div className="flex items-center gap-1 rounded border border-[#e4c686]/25 bg-[#121826] p-0.5">
+        <div className="flex items-center gap-1 rounded border border-[#e4c686]/25 bg-[#121826] p-0.5 shrink-0">
           <button
             type="button"
             onClick={() => setTargetFloor('lower')}

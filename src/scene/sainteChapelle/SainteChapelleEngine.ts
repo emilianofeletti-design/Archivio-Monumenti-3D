@@ -762,7 +762,7 @@ export class SainteChapelleEngine {
 
   public teleportFromMinimap(worldX: number, worldZ: number, floor: 'lower' | 'upper' = 'upper') {
     const clampedX = THREE.MathUtils.clamp(worldX, -28, 28);
-    const clampedZ = THREE.MathUtils.clamp(worldZ, -26, 52);
+    const clampedZ = THREE.MathUtils.clamp(worldZ, -26, 53.5);
 
     const insideFootprint = isInsideChapelPlan(clampedX, clampedZ);
 

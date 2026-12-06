@@ -110,6 +110,9 @@ const CYLINDERS: ObstacleCylinder[] = [
   // Spire Core Volume
   { id: 'spire-core', cx: 0, cz: -3.0, radius: 4.9, minY: 41.0, maxY: 96.5 },
 
+  // Croix du Chevet (12 m monumental cross atop the Apse roof apex at (0, -40))
+  { id: 'croix-du-chevet', cx: 0, cz: -40.0, radius: 2.35, minY: 42.0, maxY: 53.5 },
+
   // Interior Sculpted Monuments (Baptistery Font, Vierge de Paris, Jeanne d'Arc, Saint Denis)
   { id: 'bardet-baptismal-font', cx: 0, cz: 48.2, radius: 1.65, minY: 0, maxY: 1.55 },
   { id: 'vierge-de-paris-pillar', cx: 5.25, cz: -9.5, radius: 0.65, minY: 0, maxY: 4.4 },

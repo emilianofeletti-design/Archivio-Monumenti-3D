@@ -668,8 +668,8 @@ export function buildPiazzaDelDuomo(mats: FirenzeMaterialLibrary): FirenzePiazza
         rows: 62,
         frontRatio: 0.56,
         reliefStrength: 0.25,
-        draperyBack: false,
-        mirrorBackTexture: true,
+        draperyBack: true,
+        mirrorBackTexture: false,
       },
       sculptureCache
     );

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
 Automated Project Integrity Verifier for Archivio Monumenti 3D.
-Checks asset paths on disk, cropRect bounds, uncropped atlas usage in UI galleries/details,
-and common 3D builder / disposal pitfalls across src/.
+Checks asset paths on disk, cropRect bounds, uncropped atlas usage in UI galleries/details
+(both url: and imageUrl:), mirrorBackTexture: true on statues, night stained-glass emissive caps,
+1:1 isotropic minimap scales, and common 3D builder / disposal pitfalls across src/.
 """
 
 import os
@@ -16,8 +17,13 @@ ASSET_RE = re.compile(r"(/src/assets/images/[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|web
 CROP_RE = re.compile(
     r"cropRect:\s*\[\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\s*\]"
 )
-ATLAS_URL_LINE_RE = re.compile(r"url:\s*([^,\n]+)")
+ATLAS_URL_LINE_RE = re.compile(r"(?:imageUrl|url):\s*([^,\n]+)")
 CYL4_RE = re.compile(r"CylinderGeometry\([^)]*,\s*4\s*[,)]")
+MIRROR_BACK_TRUE_RE = re.compile(r"mirrorBackTexture:\s*true")
+NIGHT_BLOCK_RE = re.compile(r"night:\s*\{([\s\S]*?)\}", re.MULTILINE)
+NIGHT_GLASS_RE = re.compile(
+    r"(westRoseEmissive|transeptRoseEmissive|lancetEmissive|glassEmissive|roseEmissive):\s*([0-9.]+)"
+)
 
 errors: list[str] = []
 warnings: list[str] = []
@@ -57,7 +63,7 @@ for dirpath, _, filenames in os.walk(SRC_DIR):
                     f"[INVALID CROPRECT] {rel}: [{sx}, {sy}, {sw}, {sh}]"
                 )
 
-        # 3. Inspect UI Tour / Details files for multi-panel atlas URLs missing cropRect
+        # 3. Inspect UI Tour / Details files for multi-panel atlas URLs missing cropRect (both url: and imageUrl:)
         if fname.endswith(("Tour.ts", "Details.ts")):
             for idx, line in enumerate(lines):
                 m_url = ATLAS_URL_LINE_RE.search(line)
@@ -69,21 +75,56 @@ for dirpath, _, filenames in os.walk(SRC_DIR):
                         continue
                     window = "\n".join(lines[idx : min(len(lines), idx + 9)])
                     if "cropRect:" not in window:
-                        warnings.append(
+                        errors.append(
                             f"[UNCROPPED ATLAS IN UI] {rel}:{idx + 1} -> {url_expr.strip()}"
                         )
 
-        # 4. Warn if 4-sided CylinderGeometry is used for a roof (potential rotated diamond roof pitfall)
+        # 4. Warn if 4-sided CylinderGeometry is used for a roof or mirrorBackTexture: true is set on sculptures
         if fname.endswith("Builder.ts"):
             for idx, line in enumerate(lines):
-                if CYL4_RE.search(line) and re.search(r"roof|tetto|padiglione", "\n".join(lines[max(0, idx - 2) : idx + 3]), re.IGNORECASE):
+                if CYL4_RE.search(line) and re.search(
+                    r"roof|tetto|padiglione",
+                    "\n".join(lines[max(0, idx - 2) : idx + 3]),
+                    re.IGNORECASE,
+                ):
                     warnings.append(
                         f"[4-SIDED CYLINDER ROOF CHECK] {rel}:{idx + 1} — verify roof uses createHippedRoofGeometry and does not protrude as diamond"
                     )
+                if MIRROR_BACK_TRUE_RE.search(line):
+                    ctx_win = "\n".join(lines[max(0, idx - 10) : idx + 3]).lower()
+                    if any(k in ctx_win for k in ("angel", "lion", "marzocco", "statu", "apost", "saint", "louis", "prophet")):
+                        errors.append(
+                            f"[MIRROR BACK ON FIGURATIVE STATUE] {rel}:{idx + 1} — use draperyBack: true, mirrorBackTexture: false"
+                        )
 
-        # 5. Ensure every Engine has dispose()
-        if fname.endswith("Engine.ts") and "dispose(" not in text:
-            errors.append(f"[MISSING DISPOSE] {rel}: 3D Engine lacks dispose() method")
+        # 5. Ensure every Engine has dispose() and calibrated night glass emissive (<= 0.55)
+        if fname.endswith("Engine.ts"):
+            if "dispose(" not in text:
+                errors.append(f"[MISSING DISPOSE] {rel}: 3D Engine lacks dispose() method")
+            for nm in NIGHT_BLOCK_RE.finditer(text):
+                block = nm.group(1)
+                for gm in NIGHT_GLASS_RE.finditer(block):
+                    prop_name, val_str = gm.groups()
+                    val = float(val_str)
+                    if val > 0.55:
+                        errors.append(
+                            f"[NIGHT GLASS OVEREXPOSED] {rel}: night.{prop_name} = {val} (> 0.55)"
+                        )
+
+        # 6. Verify 1:1 isotropic scaling in every *Minimap.tsx worldToMap()
+        if fname.endswith("Minimap.tsx"):
+            m_wtm = re.search(
+                r"function worldToMap\([^)]*\)\s*\{([\s\S]*?)\}",
+                text,
+            )
+            if m_wtm:
+                body = m_wtm.group(1)
+                mx_scale = re.search(r"mx:[^,\n]*\*\s*([A-Za-z0-9_.]+)", body)
+                my_scale = re.search(r"my:[^,\n]*\*\s*([A-Za-z0-9_.]+)", body)
+                if mx_scale and my_scale and mx_scale.group(1) != my_scale.group(1):
+                    errors.append(
+                        f"[ANISOTROPIC MINIMAP SCALE] {rel}: mx uses *{mx_scale.group(1)} vs my uses *{my_scale.group(1)}"
+                    )
 
 print(f"Scanned src/: {asset_refs} image refs, {crop_count} cropRects.")
 print(f"Errors: {len(errors)} | Warnings: {len(warnings)}")
@@ -93,3 +134,4 @@ for e in errors:
     print("  ERR :", e)
 
 sys.exit(1 if errors else 0)
+

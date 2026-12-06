@@ -8,18 +8,19 @@ interface MinimapProps {
 
 const MAP_W = 176;
 const MAP_H = 224;
+const MAP_SCALE = 0.94;
 
 function worldToMap(wx: number, wz: number) {
   return {
-    mx: MAP_W / 2 + wx * 1.15,
-    my: MAP_H * 0.45 + wz * 0.92,
+    mx: MAP_W / 2 + wx * MAP_SCALE,
+    my: MAP_H * 0.44 + wz * MAP_SCALE,
   };
 }
 
 function mapToWorld(mx: number, my: number) {
   return {
-    wx: (mx - MAP_W / 2) / 1.15,
-    wz: (my - MAP_H * 0.45) / 0.92,
+    wx: (mx - MAP_W / 2) / MAP_SCALE,
+    wz: (my - MAP_H * 0.44) / MAP_SCALE,
   };
 }
 
@@ -74,10 +75,10 @@ export const Minimap: React.FC<MinimapProps> = ({ telemetry, onTeleport }) => {
       }
     };
 
-    // Apse semicircle
+    // Apse semicircle (exact 1:1 flush match to ±21.75 m cathedral width)
     const apseCtr = worldToMap(0, -40);
     ctx.beginPath();
-    ctx.arc(apseCtr.mx, apseCtr.my, 22.2 * 1.04, Math.PI, 0, false);
+    ctx.arc(apseCtr.mx, apseCtr.my, 21.75 * MAP_SCALE, Math.PI, 0, false);
     ctx.fillStyle = 'rgba(218, 192, 138, 0.22)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(242, 213, 148, 0.72)';

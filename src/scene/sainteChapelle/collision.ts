@@ -111,9 +111,10 @@ function isInsideUpperChapelZone(x: number, y: number, z: number): boolean {
 }
 
 export function resolveSainteChapelleCollision(pos: THREE.Vector3): void {
-  // Global Palais de la Cité Courtyard bounds
-  pos.x = THREE.MathUtils.clamp(pos.x, -30.5, 30.5);
-  pos.z = THREE.MathUtils.clamp(pos.z, -29.0, 56.0);
+  // Global Palais de la Cité Courtyard bounds (expand cleanly for aerial exploration above rooftops)
+  const isAerial = pos.y > 28.0;
+  pos.x = THREE.MathUtils.clamp(pos.x, isAerial ? -75.0 : -30.5, isAerial ? 75.0 : 30.5);
+  pos.z = THREE.MathUtils.clamp(pos.z, isAerial ? -55.0 : -29.0, isAerial ? 78.0 : 56.0);
   pos.y = THREE.MathUtils.clamp(pos.y, MIN_Y, MAX_Y);
 
   // 1. Inside North-West Spiral Stair Turret (continuous Y bridge from Lower 2.2 m to Upper 9.75 m)
@@ -208,20 +209,25 @@ export function resolveSainteChapelleCollision(pos: THREE.Vector3): void {
         pos.z = TURRET_CENTER_Z + dzT * s;
       }
     } else if (pos.y <= 76.5) {
-      // 75 m Lassus Flèche at crossing bay (0, -4.5)
+      // 75 m Lassus Flèche at crossing bay (0, -3.5)
       const dxF = pos.x;
-      const dzF = pos.z - -4.5;
+      const dzF = pos.z - -3.5;
       const rF = Math.hypot(dxF, dzF);
       const minRF = THREE.MathUtils.lerp(3.2, 1.1, (pos.y - 39.8) / 36.7);
       if (rF < minRF) {
         const s = minRF / Math.max(0.05, rF);
         pos.x = dxF * s;
-        pos.z = -4.5 + dzF * s;
+        pos.z = -3.5 + dzF * s;
       }
     }
   }
 
-  // 6. Palais de la Cité Courtyard Wings (East, North, South, West Entrance)
+  // 6. Palais de la Cité Courtyard Wings, West Entrance Pavilions & Cour du Mai Grille
+  if (pos.y <= 6.2) {
+    // Wrought-iron Cour du Mai grille wings & gilded piers at Z = +54.5 (leaving central |X| <= 3.85 gate open)
+    pushOutsideBox(pos, -7.2, 54.5, 3.35, 0.85);
+    pushOutsideBox(pos, 7.2, 54.5, 3.35, 0.85);
+  }
   if (pos.y <= 27.5) {
     // North Palais Wing (X <= -20.5)
     if (pos.x <= -20.0 && pos.z >= -28.0 && pos.z <= 52.0) {
@@ -235,5 +241,8 @@ export function resolveSainteChapelleCollision(pos: THREE.Vector3): void {
     if (pos.z <= -22.5) {
       pos.z = -22.2;
     }
+    // West Courtyard Entrance Pavilions flanking the Cour du Mai grille (Z = +57.5)
+    pushOutsideBox(pos, -18.5, 57.5, 9.05, 5.05);
+    pushOutsideBox(pos, 18.5, 57.5, 9.05, 5.05);
   }
 }

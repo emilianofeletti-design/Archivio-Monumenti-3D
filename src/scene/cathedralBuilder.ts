@@ -2525,8 +2525,8 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
           rows: 68,
           frontRatio: 0.5,
           reliefStrength: 0.24,
-          draperyBack: false,
-          mirrorBackTexture: true,
+          draperyBack: true,
+          mirrorBackTexture: false,
         },
         sculptureCache
       );
@@ -2680,8 +2680,8 @@ export function buildNotreDameCathedral(mats: MaterialLibrary): THREE.Group {
         rows: 72,
         frontRatio: 0.5,
         reliefStrength: 0.25,
-        draperyBack: false,
-        mirrorBackTexture: true,
+        draperyBack: true,
+        mirrorBackTexture: false,
       },
       sculptureCache
     );

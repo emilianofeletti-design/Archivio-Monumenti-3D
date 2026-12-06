@@ -8,19 +8,20 @@ interface FirenzeMinimapProps {
 
 const MAP_W = 176;
 const MAP_H = 228;
+const MAP_SCALE = 0.88;
 
-// World bounds: East Tribune top (-93 m) -> Battistero bottom (+108 m), centered at X ~ 0..+4
+// World bounds: East Tribune top (-94 m) -> Battistero bottom (+110 m), strictly 1:1 isotropic X/Z
 function worldToMap(wx: number, wz: number) {
   return {
-    mx: MAP_W / 2 - 4 + wx * 1.66,
-    my: 114 + (wz - 8) * 0.9,
+    mx: MAP_W / 2 - 3 + wx * MAP_SCALE,
+    my: 114 + (wz - 8) * MAP_SCALE,
   };
 }
 
 function mapToWorld(mx: number, my: number) {
   return {
-    wx: (mx - (MAP_W / 2 - 4)) / 1.66,
-    wz: (my - 114) / 0.9 + 8,
+    wx: (mx - (MAP_W / 2 - 3)) / MAP_SCALE,
+    wz: (my - 114) / MAP_SCALE + 8,
   };
 }
 
@@ -85,7 +86,7 @@ export const FirenzeMinimap: React.FC<FirenzeMinimapProps> = ({ telemetry, onTel
     tribCenters.forEach(([tx, tz]) => {
       const tp = worldToMap(tx, tz);
       ctx.beginPath();
-      ctx.arc(tp.mx, tp.my, 15.5, 0, Math.PI * 2);
+      ctx.arc(tp.mx, tp.my, 11.2 * MAP_SCALE, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(218, 192, 138, 0.24)';
       ctx.fill();
       ctx.strokeStyle = 'rgba(242, 213, 148, 0.65)';
@@ -114,22 +115,24 @@ export const FirenzeMinimap: React.FC<FirenzeMinimapProps> = ({ telemetry, onTel
     ctx.lineTo(cR.mx, cR.my);
     ctx.stroke();
 
-    // Crossing Octagon + Brunelleschi Cupola & Lantern marker
-    drawOctagon(ctx, octC.mx, octC.my, 28, 22);
+    // Regular Crossing Octagon + Brunelleschi Cupola & Lantern marker
+    const cupolaR = 23.0 * MAP_SCALE;
+    drawOctagon(ctx, octC.mx, octC.my, cupolaR, cupolaR);
     ctx.fillStyle = 'rgba(205, 114, 72, 0.28)';
     ctx.fill();
     ctx.strokeStyle = '#f2d594';
     ctx.lineWidth = 1.3;
     ctx.stroke();
 
-    // Bandinelli Choir ring & Lantern apex
-    drawOctagon(ctx, octC.mx, octC.my, 11, 8.6);
+    // Regular Bandinelli Choir ring & Lantern apex
+    const choirR = 10.8 * MAP_SCALE;
+    drawOctagon(ctx, octC.mx, octC.my, choirR, choirR);
     ctx.strokeStyle = 'rgba(242, 213, 148, 0.78)';
     ctx.lineWidth = 1;
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(octC.mx, octC.my, 3.4, 0, Math.PI * 2);
+    ctx.arc(octC.mx, octC.my, 3.2, 0, Math.PI * 2);
     ctx.fillStyle = '#f2d594';
     ctx.fill();
 
@@ -142,31 +145,32 @@ export const FirenzeMinimap: React.FC<FirenzeMinimapProps> = ({ telemetry, onTel
     ctx.lineWidth = 1.2;
     ctx.strokeRect(camTL.mx, camTL.my, camBR.mx - camTL.mx, camBR.my - camTL.my);
 
-    // Battistero di San Giovanni (0, 92.0) + Golden Porta del Paradiso highlight
+    // Regular Battistero di San Giovanni (0, 92.0) + Golden Porta del Paradiso highlight
     const bapC = worldToMap(0, 92.0);
-    drawOctagon(ctx, bapC.mx, bapC.my, 21.5, 15.5);
+    const bapR = 16.0 * MAP_SCALE;
+    drawOctagon(ctx, bapC.mx, bapC.my, bapR, bapR);
     ctx.fillStyle = 'rgba(218, 192, 138, 0.26)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(242, 213, 148, 0.82)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    const paraPt = worldToMap(0, 76.4);
+    const paraPt = worldToMap(0, 77.2);
     ctx.fillStyle = '#f2d594';
-    ctx.fillRect(paraPt.mx - 4, paraPt.my - 1.5, 8, 3);
+    ctx.fillRect(paraPt.mx - 3.5, paraPt.my - 1.5, 7, 3);
 
     // Orientation labels
     ctx.fillStyle = 'rgba(235, 225, 206, 0.78)';
     ctx.font = '500 9.5px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Cupola · Est', MAP_W / 2 - 4, 14);
-    ctx.fillText('Battistero · Ovest', MAP_W / 2 - 4, MAP_H - 7);
+    ctx.fillText('Cupola · Est', MAP_W / 2 - 3, 14);
+    ctx.fillText('Battistero · Ovest', MAP_W / 2 - 3, MAP_H - 7);
 
-    // Live camera cone & marker
+    // Live camera cone & marker (isotropic angle)
     const p = worldToMap(telemetry.x, telemetry.z);
     const cx = clamp(p.mx, 8, MAP_W - 8);
     const cy = clamp(p.my, 8, MAP_H - 8);
-    const ang = Math.atan2(telemetry.dirZ * 0.9, telemetry.dirX * 1.66);
+    const ang = Math.atan2(telemetry.dirZ, telemetry.dirX);
 
     ctx.beginPath();
     ctx.moveTo(cx, cy);

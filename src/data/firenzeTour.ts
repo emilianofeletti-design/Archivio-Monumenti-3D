@@ -46,7 +46,8 @@ export const FIRENZE_TOUR_STOPS: TourStop[] = [
       { cameraPos: [-6.0, 5.0, 72.5], lookAt: [4, 18.0, 45.0], label: 'Asse Piazza del Duomo — Cattedrale' },
     ],
     approachFromPrev: [
-      [14, 10, 74],
+      [0, 68, 72],
+      [12, 18, 68],
     ],
     dwellSeconds: 18,
   },
@@ -94,7 +95,8 @@ export const FIRENZE_TOUR_STOPS: TourStop[] = [
       { cameraPos: [8.0, 22.0, 68.0], lookAt: [29.5, 72.0, 39.0], label: 'Trifora Sommitale e Beccatelli' },
     ],
     approachFromPrev: [
-      [8.0, 5.5, 68.0],
+      [18.8, 5.5, 71.5],
+      [16.2, 6.0, 66.5],
     ],
     dwellSeconds: 18,
   },
@@ -231,8 +233,9 @@ export const FIRENZE_TOUR_STOPS: TourStop[] = [
       { cameraPos: [-14.2, 4.4, -14.0], lookAt: [-19.5, 11.5, -13.2], label: 'Monofora e Volte della Navata Nord' },
     ],
     approachFromPrev: [
-      [-6.5, 3.0, 12.0],
-      [-13.5, 3.2, 4.0],
+      [-4.5, 3.0, 12.0],
+      [-14.2, 3.2, 11.5],
+      [-14.2, 3.5, 2.0],
     ],
     dwellSeconds: 16,
   },
@@ -272,7 +275,9 @@ export const FIRENZE_TOUR_STOPS: TourStop[] = [
       { cameraPos: [-11.5, 4.5, -52.0], lookAt: [14.0, 46.5, -62.0], label: 'Oculi Circolari di Donatello e Ghiberti' },
     ],
     approachFromPrev: [
-      [-5.0, 3.0, -24.0],
+      [-13.0, 3.4, -8.2],
+      [-5.5, 3.0, -8.5],
+      [0, 3.0, -24.0],
       [0, 3.0, -34.0],
     ],
     dwellSeconds: 16,
@@ -397,7 +402,8 @@ export const FIRENZE_TOUR_STOPS: TourStop[] = [
       { cameraPos: [0, 6.4, -71.5], lookAt: [0, 12.0, -90.0], label: 'Tribuna Orientale e Cinque Cappelle' },
     ],
     approachFromPrev: [
-      [-8.5, 4.8, -51.0],
+      [0, 3.2, -45.5],
+      [-9.5, 4.8, -46.5],
     ],
     dwellSeconds: 18,
   },
@@ -453,7 +459,8 @@ export const FIRENZE_TOUR_STOPS: TourStop[] = [
       { cameraPos: [58.0, 82.0, 74.0], lookAt: [4.0, 32.0, 14.0], label: 'Complesso Completo: Duomo, Campanile e Battistero' },
     ],
     approachFromPrev: [
-      [0, 3.0, 28.0],
+      [0, 3.2, 34.0],
+      [0, 3.6, 46.5],
       [0, 5.5, 58.0],
       [44.0, 48.0, 68.0],
     ],

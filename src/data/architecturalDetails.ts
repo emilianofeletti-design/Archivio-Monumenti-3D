@@ -190,6 +190,7 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     master: 'Maestri scultori parigini del Trecento',
     dimension: 'Vierge du Pilier h 1,80 m (pilastro sud-est della crociera)',
     imageUrl: '/src/assets/images/atlas_vierge_de_paris_jeanne_1796451137535.jpg',
+    cropRect: [0.020, 0.020, 0.300, 0.960],
     imageAlt:
       'Atlante scultoreo ortografico ad alta definizione de La Vierge de Paris (Vierge du Pilier) con il Bambino e il giglio, dell’Angelo Ceroferario alato e di Santa Giovanna d’Arco in preghiera',
     summary:
@@ -211,6 +212,7 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     master: 'Maestri scultori di Parigi · Adolphe-Victor Geoffroy-Dechaume',
     dimension: 'Trumeaux dei tre portali occidentali e del Portale del Chiostro (h 2,6–2,9 m)',
     imageUrl: '/src/assets/images/atlas_trumeau_statues_1796451127888.jpg',
+    cropRect: [0.010, 0.020, 0.230, 0.960],
     imageAlt:
       'Rilievi scultorei ortografici di Le Beau Dieu benedicente col Libro della Vita, della Vierge du Trumeau che schiaccia il serpente, di San Marcello che trafigge il drago col pastorale e di San Dionigi Cefaloforo che regge la propria testa mitrata',
     summary:
@@ -232,6 +234,7 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     master: 'Botteghe reali dell’Île-de-France · Geoffroy-Dechaume',
     dimension: '4 Grandi Nicchie dei Contrafforti e 28 Statue-Colonna degli Stipiti',
     imageUrl: '/src/assets/images/atlas_buttress_jamb_statues_1796451132171.jpg',
+    cropRect: [0.020, 0.020, 0.230, 0.960],
     imageAlt:
       'Atlante scultoreo ortografico di Ecclesia coronata con calice e asta crucifera, Synagoga col volto bendato e l’asta spezzata, Santa Genoveffa con le trecce e il cero acceso e San Pietro Apostolo con le chiavi del Regno',
     summary:
@@ -274,6 +277,7 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     master: 'Maestri del XIII sec. · Geoffroy-Dechaume · Pierre de Chelles · Jean Ravy',
     dimension: '28 Re monumentali (h 3,5 m) a quota 15 m · Altorilievi policromi nel Coro',
     imageUrl: '/src/assets/images/atlas_kings_of_judah_1796451139799.jpg',
+    cropRect: [0.020, 0.020, 0.230, 0.960],
     imageAlt:
       'Atlante scultoreo ortografico dei Re di Giuda della Galerie des Rois: Re Davide con arpa e scettro, Re Salomone con cartiglio profetico, Re Ezechia con scettro e globo crucigero e Re Giosafat con fermaglio del mantello',
     summary:
@@ -295,6 +299,7 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     master: 'Nicolas e Guillaume Coustou · Antoine Coysevox · Marc Couturier',
     dimension: 'Pietà in marmo di Carrara (1723) · Re inginocchiati · Croce Gloriosa h 8,6 m',
     imageUrl: '/src/assets/images/atlas_pieta_coustou_kings_1796451142529.jpg',
+    cropRect: [0.010, 0.040, 0.350, 0.940],
     imageAlt:
       'Atlante scultoreo ortografico in marmo bianco di Carrara della Pietà di Nicolas Coustou (1723), di Re Luigi XIII inginocchiato di Guillaume Coustou che porge la corona reale e di Re Luigi XIV inginocchiato di Antoine Coysevox',
     summary:
@@ -316,6 +321,7 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     master: 'Guillaume Bardet · Fonderie Barthélémy Art',
     dimension: 'Altare ellittico in bronzo fuso · Ambone · Cattedra arcivescovile · 6 Candelabri',
     imageUrl: '/src/assets/images/atlas_altar_bardet_liturgical_1796461874402.jpg',
+    cropRect: [0.015, 0.250, 0.470, 0.620],
     imageAlt:
       'Atlante ortografico del polo liturgico 2024 di Guillaume Bardet: altare maggiore in bronzo patinato con croce dorata e tovaglia ricamata, ambone con evangelario aperto, cattedra con stemma e candelabri scanalati',
     summary:
@@ -337,6 +343,7 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     master: 'Robert de Cotte · François Vassé · Marc Couturier',
     dimension: 'Altare in marmo di Carrara e Linguadoca · Croce Gloriosa h 7,2 m · 6 Candelabri',
     imageUrl: '/src/assets/images/atlas_baroque_altar_glory_cross_1796461878262.jpg',
+    cropRect: [0.032, 0.354, 0.418, 0.606],
     imageAlt:
       'Atlante ortografico dell’altare barocco del Voto di Luigi XIII in marmo di Carrara e breccia rossa di Linguadoca con cartiglio rocaille in bronzo dorato, della Croce Gloriosa radiante di Marc Couturier e dei grandi candelabri barocchi',
     summary:
@@ -358,6 +365,7 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     master: 'Jean Dugoulon · Louis Marteau · Jean-Baptiste Taupin',
     dimension: '22 m di boiseries su entrambi i lati · Cancellate absidali con gigli dorati',
     imageUrl: '/src/assets/images/atlas_choir_stalls_sanctuary_grilles_1796461878514.jpg',
+    cropRect: [0.004, 0.004, 0.992, 0.484],
     imageAlt:
       'Atlante ortografico delle boiseries settecentesche in quercia intagliata degli Stalli del Coro con paraste corinzie e medaglioni ovali, e delle cancellate in ferro battuto nero e oro del santuario',
     summary:
@@ -379,6 +387,7 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     master: 'Adolphe-Victor Geoffroy-Dechaume · Eugène Viollet-le-Duc',
     dimension: '12 Apostoli e 4 Simboli degli Evangelisti in rame sbalzato (h 3 m) · 56 Chimere',
     imageUrl: '/src/assets/images/atlas_spire_copper_statues_1796451145296.jpg',
+    cropRect: [0.010, 0.020, 0.240, 0.960],
     imageAlt:
       'Atlante scultoreo ortografico di San Tommaso con le fattezze di Viollet-le-Duc e il regolo EVLD in rame patinato verde, degli Apostoli della guglia, della chimera Le Stryge che poggia il mento tra le mani e del Leone alato di San Marco',
     summary:
@@ -442,6 +451,7 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     master: 'François Thierry · François-Henri Clicquot · Aristide Cavaillé-Coll',
     dimension: 'Quasi 8.000 canne (fino a 32 piedi) · 5 torrette · 5 tastiere e pedaliera',
     imageUrl: '/src/assets/images/atlas_grand_orgue_louis_xv_1796464923936.jpg',
+    cropRect: [0.004, 0.006, 0.738, 0.578],
     imageAlt:
       'Atlante ortografico del Grand Orgue Luigi XV di Notre-Dame: boiseries in quercia scolpita con trofei musicali dorati, trafori dorati claire-voies, orologio settecentesco a numeri romani e angeli trombettieri dorati',
     summary:
@@ -463,6 +473,7 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     master: 'Eugène Viollet-le-Duc · Guillaume Bardet',
     dimension: '6 lampadari Ø 3,1 m · Medaglione Point Zéro sul Parvis · Vasca battesimale in bronzo',
     imageUrl: '/src/assets/images/atlas_chandeliers_point_zero_1796464923966.jpg',
+    cropRect: [0.506, 0.012, 0.488, 0.976],
     imageAlt:
       'Atlante ortografico del fregio gotico traforato in bronzo dorato dei lampadari Corona Lucis di Viollet-le-Duc e del medaglione ottagonale in bronzo del Point Zéro des Routes de France sul Parvis',
     summary:
@@ -505,6 +516,7 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     master: 'Maestri muratori del XII–XIII sec. · Rebâtir Notre-Dame',
     dimension: 'Tribune voltate a trifora · Pilastri a fascio alti 33 m · Chiavi di volta dorate',
     imageUrl: '/src/assets/images/atlas_interior_tribune_gallery_1796463305534.jpg',
+    cropRect: [0.004, 0.004, 0.490, 0.992],
     imageAlt:
       'Atlante ortografico delle pareti interne restaurate di Notre-Dame de Paris: galleria delle tribune con trifore e oculo quadrilobato e arcature cieche gotiche in calcare luteziano biondo',
     summary:
@@ -526,6 +538,7 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     master: 'Fabbro Biscornette · Maestri falegnami della Cattedrale',
     dimension: '5 portoni doppi (Facciata Ovest, Transetto Nord/Sud e Porte Rouge)',
     imageUrl: '/src/assets/images/atlas_portal_doors_interior_exterior_1796464146362.jpg',
+    cropRect: [0.536, 0.042, 0.420, 0.920],
     imageAlt:
       'Atlante ortografico fronte e retro dei portoni monumentali di Notre-Dame: esterno con ferramenta in ferro battuto di Biscornette e interno in quercia a specchiature gotiche e barre di chiusura',
     summary:
@@ -547,6 +560,7 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     master: 'Maestri ebanisti di Francia · Quercia massiccia segata di quarto',
     dimension: '32 file di panche lungo la Navata · Schienali gotici e inginocchiatoi',
     imageUrl: '/src/assets/images/atlas_nave_oak_pews_seating_1796464146755.jpg',
+    cropRect: [0.038, 0.075, 0.610, 0.855],
     imageAlt:
       'Atlante ortografico delle panche in quercia bionda della Navata di Notre-Dame con schienali scolpiti a trilobi gotici e plis de serviette, fiancate traforate e venatura naturale della quercia',
     summary:
@@ -568,6 +582,7 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     master: 'Jean de Chelles · Pierre de Montreuil',
     dimension: 'Timpani a 3 registri del Transetto + Portale dei Canonici sul Muro Nord del Coro',
     imageUrl: '/src/assets/images/atlas_transept_tympanums_porte_rouge_1796452490278.jpg',
+    cropRect: [0.670, 0.030, 0.320, 0.890],
     imageAlt:
       'Atlante scultoreo ortografico del Timpano di Santo Stefano (Transetto Sud), del Timpano del Miracolo di Teofilo (Transetto Nord) e de La Porte Rouge sul muro nord del Coro con San Luigi IX e Margherita di Provenza',
     summary:
@@ -589,6 +604,7 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     master: 'Jean de Chelles · Pierre de Montreuil · Jean Ravy',
     dimension: '7 grandi tavole scolpite sul muro nord del Coro + Zoccoli a quadrilobi dei portali',
     imageUrl: '/src/assets/images/atlas_north_choir_bas_reliefs_soubassement_1796452494946.jpg',
+    cropRect: [0.510, 0.540, 0.470, 0.440],
     imageAlt:
       'Atlante scultoreo ortografico dei bassorilievi trecenteschi del muro esterno nord del Coro (Dormitio, Assunzione in mandorla, Incoronazione della Vergine e Teofilo) e dei soubassements con la Vita degli Studenti dell’Università di Parigi, le Virtù, i Vizi e i Mesi',
     summary:
@@ -610,6 +626,7 @@ export const ARCHITECTURAL_DETAILS: ArchitecturalDetail[] = [
     master: 'Jean de Chelles · Pierre de Montreuil · Eugène Viollet-le-Duc',
     dimension: 'Ghimberghe del Transetto (l 14,8 m) · Balaustre traforate · Fregi a fogliami',
     imageUrl: '/src/assets/images/atlas_gothic_gables_blind_tracery_1796452499199.jpg',
+    cropRect: [0.670, 0.030, 0.310, 0.840],
     imageAlt:
       'Atlante ortografico delle ghimberghe gotiche Rayonnant con gattoni fogliati e rosoni ciechi traforati, delle arcature cieche a quadrilobi sui contrafforti e del grande frontone del Transetto di Pierre de Montreuil',
     summary:
